@@ -1,0 +1,33 @@
+{
+  "name": "Natura Pulita — Raccolta Rifiuti",
+  "short_name": "Natura Pulita",
+  "description": "Traccia la raccolta di rifiuti nella natura con il tuo gruppo di amici, stima l'impatto ambientale e mappa le zone ripulite.",
+  "lang": "it",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5F7F4",
+  "theme_color": "#14532D",
+  "categories": ["lifestyle", "utilities", "social"],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

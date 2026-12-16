@@ -1,0 +1,389 @@
+/**
+ * Client API per il backend Google Apps Script e reverse geocoding OpenStreetMap Nominatim.
+ * Nota CORS GAS: tutte le POST usano Content-Type: text/plain;charset=utf-8 e redirect: 'follow'.
+ */
+
+import { calculateImpact } from './impact.js';
+
+export const BACKEND_URL =
+  'https://script.google.com/macros/s/AKfycbyHITFIU4T7I-yoSZ5yT2-qfAMsiRLtLhm7-d_p9VULw4LROudu294I19ekt6PhNyKA/exec';
+
+export const ENVIRONMENTS = [
+  'Bosco/Sentiero',
+  'Fiume/Lago',
+  'Mare/Costa',
+  'Urbano'
+];
+
+function firstDefined(obj, keys, fallback = undefined) {
+  if (!obj || typeof obj !== 'object') return fallback;
+  for (const key of keys) {
+    if (obj[key] !== undefined && obj[key] !== null && obj[key] !== '') {
+      return obj[key];
+    }
+  }
+  return fallback;
+}
+
+function toNum(val, fallback = 0) {
+  if (typeof val === 'number') return Number.isFinite(val) ? val : fallback;
+  if (typeof val === 'string') {
+    const parsed = Number(val.replace(',', '.').trim());
+    return Number.isFinite(parsed) ? parsed : fallback;
+  }
+  return fallback;
+}
+
+function toOptionalCoord(val) {
+  if (val === null || val === undefined || val === '') return null;
+  const n = toNum(val, NaN);
+  return Number.isFinite(n) && n !== 0 ? n : null;
+}
+
+function normalizeEnvironment(raw) {
+  if (!raw) return 'Bosco/Sentiero';
+  const s = String(raw).toLowerCase();
+  if (s.includes('fium') || s.includes('lag') || s.includes('torr') || s.includes('river') || s.includes('lake')) {
+    return 'Fiume/Lago';
+  }
+  if (s.includes('mar') || s.includes('cost') || s.includes('spiagg') || s.includes('sea') || s.includes('beach')) {
+    return 'Mare/Costa';
+  }
+  if (s.includes('urb') || s.includes('citt') || s.includes('parco') || s.includes('strad') || s.includes('city')) {
+    return 'Urbano';
+  }
+  return 'Bosco/Sentiero';
+}
+
+/**
+ * Normalizza un record di raccolta proveniente da Google Sheets / GAS.
+ * Colonne attese da doGet:
+ * ID, DataOra, Utente, Latitudine, Longitudine, Luogo, Ambiente, PesoKg,
+ * PlasticaPz, MetalloPz, VetroPz, MozziconiPz, IndifferenziatoPz,
+ * CO2RisparmiataKg, AcquaSalvataLitri, Note
+ */
+export function normalizeCleanupRecord(raw, idx = 0) {
+  const nome = String(
+    firstDefined(raw, ['Utente', 'utente', 'nome', 'Nome', 'user', 'autore', 'amico'], 'Amico')
+  ).trim();
+
+  const timestamp = String(
+    firstDefined(raw, [
+      'DataOra', 'dataOra', 'timestamp', 'Timestamp', 'data_ora',
+      'data', 'Data', 'date', 'created_at', 'createdAt'
+    ], '')
+  );
+
+  const lat = toOptionalCoord(firstDefined(raw, ['Latitudine', 'latitudine', 'lat', 'Lat', 'latitude']));
+  const lng = toOptionalCoord(firstDefined(raw, ['Longitudine', 'longitudine', 'lng', 'Lng', 'lon', 'Lon', 'longitude']));
+
+  const luogo = String(
+    firstDefined(raw, ['Luogo', 'luogo', 'localita', 'Localita', 'location', 'place', 'indirizzo'], '')
+  ).trim();
+
+  const ambiente = normalizeEnvironment(
+    firstDefined(raw, ['Ambiente', 'ambiente', 'tipo_ambiente', 'tipoAmbiente', 'environment'], 'Bosco/Sentiero')
+  );
+
+  const peso_kg = Math.max(
+    0,
+    toNum(firstDefined(raw, ['PesoKg', 'pesoKg', 'peso_kg', 'peso', 'Peso', 'weight_kg', 'weightKg', 'weight'], 0))
+  );
+
+  const plastica = Math.max(
+    0,
+    Math.round(toNum(firstDefined(raw, ['PlasticaPz', 'plasticaPz', 'plastica', 'Plastica', 'plastic', 'pezzi_plastica', 'pezziPlastica'], 0)))
+  );
+  const metallo = Math.max(
+    0,
+    Math.round(toNum(firstDefined(raw, ['MetalloPz', 'metalloPz', 'metallo', 'Metallo', 'metal', 'pezzi_metallo', 'pezziMetallo'], 0)))
+  );
+  const vetro = Math.max(
+    0,
+    Math.round(toNum(firstDefined(raw, ['VetroPz', 'vetroPz', 'vetro', 'Vetro', 'glass', 'pezzi_vetro', 'pezziVetro'], 0)))
+  );
+  const mozziconi = Math.max(
+    0,
+    Math.round(toNum(firstDefined(raw, ['MozziconiPz', 'mozziconiPz', 'mozziconi', 'Mozziconi', 'butts', 'cigarette_butts', 'sigarette'], 0)))
+  );
+  const indifferenziato = Math.max(
+    0,
+    Math.round(toNum(firstDefined(raw, ['IndifferenziatoPz', 'indifferenziatoPz', 'indifferenziato', 'Indifferenziato', 'altro', 'misto', 'other', 'general'], 0)))
+  );
+
+  const computed = calculateImpact({
+    peso_kg,
+    plastica,
+    metallo,
+    vetro,
+    mozziconi,
+    indifferenziato
+  });
+
+  const rawCo2 = toNum(
+    firstDefined(raw, ['CO2RisparmiataKg', 'co2RisparmiataKg', 'co2_kg', 'co2Kg', 'CO2', 'co2', 'co2_risparmiata', 'co2Risparmiata'], NaN),
+    NaN
+  );
+  const rawWater = toNum(
+    firstDefined(raw, ['AcquaSalvataLitri', 'acquaSalvataLitri', 'acqua_litri', 'acquaLitri', 'Acqua', 'acqua', 'litri_acqua', 'litriAcqua', 'water_liters'], NaN),
+    NaN
+  );
+
+  const co2_kg = Number.isFinite(rawCo2) && rawCo2 > 0 ? rawCo2 : computed.co2_kg;
+  const acqua_litri = Number.isFinite(rawWater) && rawWater > 0 ? Math.round(rawWater) : computed.acqua_litri;
+
+  const note = String(firstDefined(raw, ['Note', 'note', 'descrizione', 'commento', 'notes'], '')).trim();
+  const fotoUrl = String(firstDefined(raw, ['foto_url', 'fotoUrl', 'imageUrl', 'photoUrl', 'foto'], '')).trim();
+
+  return {
+    id: String(firstDefined(raw, ['ID', 'id', 'row'], `${timestamp || 'rec'}-${idx}`)),
+    nome,
+    timestamp,
+    lat,
+    lng,
+    luogo: luogo || (lat !== null && lng !== null ? `${lat.toFixed(4)}, ${lng.toFixed(4)}` : 'Luogo non specificato'),
+    ambiente,
+    peso_kg: Math.round(peso_kg * 100) / 100,
+    plastica,
+    metallo,
+    vetro,
+    mozziconi,
+    indifferenziato,
+    co2_kg: Math.round(co2_kg * 100) / 100,
+    acqua_litri,
+    note,
+    fotoUrl
+  };
+}
+
+async function parseGasResponse(response) {
+  const text = await response.text();
+  if (!response.ok) {
+    throw new Error(`Errore server (${response.status}). Riprova tra qualche istante.`);
+  }
+
+  let json;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    if (text.includes('<!DOCTYPE') || text.includes('<html')) {
+      throw new Error('Risposta HTML dal backend Google Apps Script. Verifica che la Web App sia pubblicata con accesso "Chiunque".');
+    }
+    throw new Error('Risposta non valida dal server.');
+  }
+
+  const explicitFailure =
+    json?.ok === false ||
+    json?.success === false ||
+    json?.authorized === false ||
+    json?.status === 'error' ||
+    json?.status === 'unauthorized' ||
+    Boolean(json?.error);
+
+  if (explicitFailure) {
+    const serverMsg = json?.error || json?.message || json?.messaggio || 'Credenziali non valide o operazione rifiutata.';
+    const err = new Error(serverMsg);
+    err.isAuthError =
+      json?.authorized === false ||
+      json?.status === 'unauthorized' ||
+      /pin|accesso|autorizz|credenzial|unauthorized|forbidden/i.test(serverMsg);
+    throw err;
+  }
+
+  return json;
+}
+
+function extractRecordsArray(json) {
+  if (Array.isArray(json)) return json;
+  const candidates = ['raccolte', 'cleanups', 'data', 'records', 'rows', 'items', 'storico'];
+  for (const key of candidates) {
+    if (Array.isArray(json?.[key])) {
+      return json[key];
+    }
+  }
+  return [];
+}
+
+/**
+ * Normalizza la risposta di analyze_photo:
+ * { ok: true, analisi: { pesoKg, plasticaPz, metalloPz, vetroPz, mozziconiPz, indifferenziatoPz, descrizione } }
+ */
+export function normalizeAnalyzeResponse(json) {
+  const src = json?.analisi || json?.data || json?.result || json?.analysis || json?.stima || json;
+
+  const descrizione = String(
+    firstDefined(src, ['descrizione', 'note', 'summary', 'commento'], '')
+  ).trim();
+
+  return {
+    plastica: Math.max(
+      0,
+      Math.round(toNum(firstDefined(src, ['plasticaPz', 'PlasticaPz', 'plastica', 'plastic', 'pezzi_plastica', 'pezziPlastica'], 0)))
+    ),
+    metallo: Math.max(
+      0,
+      Math.round(toNum(firstDefined(src, ['metalloPz', 'MetalloPz', 'metallo', 'metal', 'pezzi_metallo', 'pezziMetallo'], 0)))
+    ),
+    vetro: Math.max(
+      0,
+      Math.round(toNum(firstDefined(src, ['vetroPz', 'VetroPz', 'vetro', 'glass', 'pezzi_vetro', 'pezziVetro'], 0)))
+    ),
+    mozziconi: Math.max(
+      0,
+      Math.round(toNum(firstDefined(src, ['mozziconiPz', 'MozziconiPz', 'mozziconi', 'butts', 'cigarette_butts', 'sigarette'], 0)))
+    ),
+    indifferenziato: Math.max(
+      0,
+      Math.round(toNum(firstDefined(src, ['indifferenziatoPz', 'IndifferenziatoPz', 'indifferenziato', 'altro', 'misto', 'other', 'general'], 0)))
+    ),
+    peso_kg: Math.max(
+      0,
+      Math.round(
+        toNum(firstDefined(src, ['pesoKg', 'PesoKg', 'peso_kg', 'peso_stimato_kg', 'peso', 'weight_kg', 'weightKg', 'estimated_weight_kg'], 0)) * 100
+      ) / 100
+    ),
+    ambiente: firstDefined(src, ['ambiente', 'Ambiente', 'environment', 'tipo_ambiente'], null)
+      ? normalizeEnvironment(firstDefined(src, ['ambiente', 'Ambiente', 'environment', 'tipo_ambiente']))
+      : null,
+    descrizione,
+    note: descrizione
+  };
+}
+
+/**
+ * Verifica Nome + PIN in GET (?nome=...&pin=...) e scarica le raccolte del gruppo.
+ * Risposta attesa: { ok: true, utente: "...", raccolte: [...] }
+ */
+export async function verifyAndLoadData(nome, pin) {
+  const url = `${BACKEND_URL}?nome=${encodeURIComponent(nome.trim())}&pin=${encodeURIComponent(pin.trim())}`;
+  const response = await fetch(url, {
+    method: 'GET',
+    redirect: 'follow'
+  });
+
+  const json = await parseGasResponse(response);
+  const rawList = extractRecordsArray(json);
+  const cleanups = rawList
+    .map((item, idx) => normalizeCleanupRecord(item, idx))
+    .sort((a, b) => {
+      const ta = Date.parse(a.timestamp) || 0;
+      const tb = Date.parse(b.timestamp) || 0;
+      return tb - ta;
+    });
+
+  return {
+    raw: json,
+    cleanups,
+    user: {
+      nome: String(firstDefined(json, ['utente', 'Utente', 'nome', 'Nome', 'user'], nome)).trim()
+    }
+  };
+}
+
+/**
+ * Invia la foto compressa all'IA tramite POST GAS per stimare materiali e peso.
+ */
+export async function analyzePhoto({ nome, pin, imageBase64, mimeType }) {
+  const payload = {
+    action: 'analyze_photo',
+    nome: nome.trim(),
+    pin: pin.trim(),
+    imageBase64,
+    mimeType
+  };
+
+  const response = await fetch(BACKEND_URL, {
+    method: 'POST',
+    redirect: 'follow',
+    headers: {
+      'Content-Type': 'text/plain;charset=utf-8'
+    },
+    body: JSON.stringify(payload)
+  });
+
+  const json = await parseGasResponse(response);
+  return normalizeAnalyzeResponse(json);
+}
+
+/**
+ * Salva una nuova raccolta sul backend Google Apps Script.
+ */
+export async function saveCleanup({ nome, pin, data }) {
+  const payload = {
+    action: 'save_cleanup',
+    nome: nome.trim(),
+    pin: pin.trim(),
+    data
+  };
+
+  const response = await fetch(BACKEND_URL, {
+    method: 'POST',
+    redirect: 'follow',
+    headers: {
+      'Content-Type': 'text/plain;charset=utf-8'
+    },
+    body: JSON.stringify(payload)
+  });
+
+  return parseGasResponse(response);
+}
+
+/**
+ * Reverse geocoding gratuito tramite OpenStreetMap Nominatim.
+ */
+export async function reverseGeocode(lat, lng) {
+  const url =
+    `https://nominatim.openstreetmap.org/reverse?format=jsonv2` +
+    `&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}` +
+    `&zoom=16&addressdetails=1&accept-language=it`;
+
+  const response = await fetch(url, {
+    headers: {
+      Accept: 'application/json'
+    },
+    referrerPolicy: 'no-referrer'
+  });
+
+  if (!response.ok) {
+    throw new Error('Nominatim non raggiungibile');
+  }
+
+  const data = await response.json();
+  const addr = data?.address || {};
+
+  // Priorità a elementi naturali / aree outdoor, poi strada e località
+  const primary =
+    data?.name ||
+    addr.natural ||
+    addr.park ||
+    addr.leisure ||
+    addr.waterway ||
+    addr.beach ||
+    addr.forest ||
+    addr.road ||
+    addr.pedestrian ||
+    addr.path ||
+    addr.suburb ||
+    addr.hamlet;
+
+  const locality =
+    addr.village ||
+    addr.town ||
+    addr.city ||
+    addr.municipality ||
+    addr.county;
+
+  const parts = [];
+  if (primary) parts.push(primary);
+  if (locality && locality !== primary) parts.push(locality);
+
+  if (parts.length > 0) {
+    return parts.join(', ');
+  }
+
+  if (data?.display_name) {
+    return data.display_name.split(',').slice(0, 3).map((s) => s.trim()).join(', ');
+  }
+
+  return `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}`;
+}

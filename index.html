@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Natura Pulita — Raccolta Rifiuti</title>
+  <meta name="description" content="Progressive Web App per tracciare la raccolta di rifiuti nella natura con il gruppo di amici, analizzare foto con IA e visualizzare impatto ambientale e mappa.">
+  <meta name="theme-color" content="#14532D">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Natura Pulita">
+
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+
+  <!-- Tipografia nitida per uso outdoor -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+    crossorigin="anonymous"
+    referrerpolicy="no-referrer"
+  >
+
+  <!-- Leaflet CSS (versione pinnata) -->
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin="anonymous"
+    referrerpolicy="no-referrer"
+  >
+
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">Vai al contenuto principale</a>
+
+  <!-- Banner stato offline -->
+  <div id="offline-banner" class="status-banner" role="status" hidden>
+    <span aria-hidden="true">📡</span>
+    <span>Modalità offline: alcuni dati potrebbero non essere sincronizzati finché non torna la rete.</span>
+  </div>
+
+  <!-- Banner installazione PWA -->
+  <div id="install-banner" class="install-banner" hidden>
+    <div class="install-banner__inner">
+      <p class="install-banner__text">Installa Natura Pulita sulla schermata Home</p>
+      <div class="install-banner__actions">
+        <button id="btn-install-app" type="button" class="btn btn--primary btn--sm">Installa</button>
+        <button id="btn-dismiss-install" type="button" class="btn btn--secondary btn--sm" aria-label="Chiudi suggerimento installazione">Chiudi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       SCHERMATA 1: ACCESSO LEGGERO (NOME + PIN)
+       ====================================================================== -->
+  <section id="auth-screen" class="auth-screen" aria-labelledby="auth-heading">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <img src="./icon.svg" alt="" width="56" height="56" class="auth-brand__icon">
+        <div>
+          <h1 id="auth-heading" class="auth-brand__title">Natura Pulita</h1>
+          <p class="auth-brand__subtitle">Diario di raccolta del gruppo</p>
+        </div>
+      </div>
+
+      <p class="auth-intro">
+        Inserisci il tuo nome e il PIN condiviso del gruppo per accedere alle raccolte e registrare nuove uscite.
+      </p>
+
+      <form id="login-form" aria-labelledby="auth-heading" novalidate>
+        <div class="field">
+          <label for="login-nome">Nome <span aria-hidden="true">*</span></label>
+          <p id="login-nome-hint" class="field__hint">Il nome con cui comparirai nella classifica del gruppo.</p>
+          <input
+            type="text"
+            id="login-nome"
+            name="nome"
+            class="input"
+            required
+            minlength="2"
+            maxlength="40"
+            autocomplete="name"
+            autocapitalize="words"
+            enterkeyhint="next"
+            aria-describedby="login-nome-hint"
+            data-error="login-nome-error"
+            placeholder="Es. Marco"
+          >
+          <div id="login-nome-error" class="field__error">
+            <span role="img" aria-label="Errore">⚠️</span>
+            <span>Inserisci il tuo nome (almeno 2 caratteri).</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="login-pin">PIN del gruppo <span aria-hidden="true">*</span></label>
+          <p id="login-pin-hint" class="field__hint">Codice numerico verificato sul backend del gruppo.</p>
+          <div class="pin-input-wrap">
+            <input
+              type="password"
+              id="login-pin"
+              name="pin"
+              class="input"
+              required
+              minlength="3"
+              maxlength="20"
+              inputmode="numeric"
+              autocomplete="current-password"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              enterkeyhint="done"
+              aria-describedby="login-pin-hint"
+              data-error="login-pin-error"
+              placeholder="••••"
+            >
+            <button
+              type="button"
+              id="btn-toggle-pin"
+              class="pin-toggle-btn"
+              aria-pressed="false"
+              aria-label="Mostra PIN"
+            >
+              <svg id="icon-pin-show" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+              <svg id="icon-pin-hide" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/>
+                <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/>
+                <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/>
+                <line x1="2" y1="2" x2="22" y2="22"/>
+              </svg>
+            </button>
+          </div>
+          <div id="login-pin-error" class="field__error">
+            <span role="img" aria-label="Errore">⚠️</span>
+            <span>Inserisci il PIN del gruppo.</span>
+          </div>
+        </div>
+
+        <div id="login-server-error" class="ai-feedback ai-feedback--error" role="alert" hidden style="margin-bottom: 1rem;"></div>
+
+        <button id="btn-login-submit" type="submit" class="btn btn--primary btn--full">
+          <span>Accedi al gruppo</span>
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       APP SHELL (POST-ACCESSO)
+       ====================================================================== -->
+  <div id="app-shell" class="app-shell" hidden>
+    <header class="app-header">
+      <div class="app-header__inner">
+        <div class="app-header__brand">
+          <img src="./icon.svg" alt="" width="34" height="34" class="app-header__logo">
+          <span class="app-header__title">Natura Pulita</span>
+        </div>
+
+        <div class="app-header__user">
+          <span id="header-user-name" class="user-chip" title="Utente attivo"></span>
+          <button
+            type="button"
+            id="btn-logout"
+            class="icon-btn icon-btn--on-dark"
+            aria-label="Esci dall'account"
+            title="Cambia utente / Esci"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+              <polyline points="16 17 21 12 16 7"/>
+              <line x1="21" y1="12" x2="9" y2="12"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" class="app-main" tabindex="-1">
+      <!-- ==================================================================
+           SCHERMATA 2: NUOVA RACCOLTA
+           ================================================================== -->
+      <section id="view-new" aria-labelledby="heading-new">
+        <div class="view-header">
+          <div>
+            <h1 id="heading-new" class="view-title">Nuova Raccolta</h1>
+            <p class="view-subtitle">Scatta, pesa con il dinamometro e registra il tuo impatto.</p>
+          </div>
+          <button type="button" id="btn-reset-form" class="btn btn--secondary btn--sm">Pulisci</button>
+        </div>
+
+        <form id="cleanup-form" aria-labelledby="heading-new" novalidate>
+          <!-- 1. FOTO & ANALISI IA -->
+          <div class="card">
+            <div class="card__header">
+              <h2 class="card__title">
+                <span aria-hidden="true">📷</span>
+                <span>Foto della raccolta</span>
+              </h2>
+              <span id="exif-badge" class="card__badge" hidden>EXIF</span>
+            </div>
+
+            <div class="photo-actions">
+              <label for="input-photo-camera" class="photo-trigger">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+                  <circle cx="12" cy="13" r="3"/>
+                </svg>
+                <span>Scatta foto</span>
+              </label>
+              <input
+                type="file"
+                id="input-photo-camera"
+                accept="image/*"
+                capture="environment"
+                class="sr-only"
+              >
+
+              <label for="input-photo-gallery" class="photo-trigger">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>
+                  <circle cx="9" cy="9" r="2"/>
+                  <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
+                </svg>
+                <span>Dalla galleria</span>
+              </label>
+              <input
+                type="file"
+                id="input-photo-gallery"
+                accept="image/*"
+                class="sr-only"
+              >
+            </div>
+
+            <div id="photo-preview-box" class="photo-preview-box" hidden>
+              <img id="photo-preview-img" class="photo-preview-img" alt="Anteprima foto raccolta compressa">
+              <div class="photo-preview-bar">
+                <span id="photo-preview-meta" class="tnum">JPEG ottimizzato</span>
+                <button type="button" id="btn-remove-photo" class="photo-remove-btn">Rimuovi</button>
+              </div>
+            </div>
+
+            <div id="ai-block" class="ai-block" hidden>
+              <button type="button" id="btn-analyze-ai" class="btn btn--ai btn--full">
+                <span aria-hidden="true">✨</span>
+                <span>Analizza con IA</span>
+              </button>
+              <div id="ai-feedback" class="ai-feedback" role="status" hidden></div>
+            </div>
+          </div>
+
+          <!-- 2. POSIZIONE & DATA/ORA -->
+          <div class="card">
+            <div class="card__header">
+              <h2 class="card__title">
+                <span aria-hidden="true">📍</span>
+                <span>Posizione e data</span>
+              </h2>
+              <span id="gps-source-badge" class="card__badge">Da impostare</span>
+            </div>
+
+            <div class="location-meta">
+              <div class="coords-pill-row">
+                <span id="coords-display" class="coord-chip coord-chip--mono">Coordinate non impostate</span>
+              </div>
+
+              <div class="location-actions">
+                <button type="button" id="btn-gps-now" class="btn btn--secondary btn--sm">
+                  <span aria-hidden="true">🧭</span>
+                  <span>Usa GPS attuale</span>
+                </button>
+                <button type="button" id="btn-pick-map" class="btn btn--secondary btn--sm">
+                  <span aria-hidden="true">🗺️</span>
+                  <span>Scegli su mappa</span>
+                </button>
+                <button
+                  type="button"
+                  id="btn-toggle-manual-coords"
+                  class="btn btn--secondary btn--sm"
+                  aria-expanded="false"
+                  aria-controls="manual-coords-panel"
+                >
+                  <span>Lat/Lng manuali</span>
+                </button>
+              </div>
+
+              <div id="manual-coords-panel" hidden>
+                <div class="coords-manual-grid">
+                  <div class="field">
+                    <label for="field-lat">Latitudine</label>
+                    <input
+                      type="text"
+                      id="field-lat"
+                      name="lat"
+                      class="input tnum"
+                      inputmode="decimal"
+                      placeholder="45.46420"
+                    >
+                  </div>
+                  <div class="field">
+                    <label for="field-lng">Longitudine</label>
+                    <input
+                      type="text"
+                      id="field-lng"
+                      name="lng"
+                      class="input tnum"
+                      inputmode="decimal"
+                      placeholder="9.19000"
+                    >
+                  </div>
+                </div>
+                <button type="button" id="btn-apply-manual-coords" class="btn btn--secondary btn--sm" style="margin-top: 0.5rem;">
+                  Risolvi luogo da coordinate
+                </button>
+              </div>
+
+              <div class="field">
+                <label for="field-luogo">Nome del luogo</label>
+                <p id="luogo-hint" class="field__hint">Compilato automaticamente tramite OpenStreetMap, sempre modificabile.</p>
+                <input
+                  type="text"
+                  id="field-luogo"
+                  name="luogo"
+                  class="input"
+                  maxlength="120"
+                  aria-describedby="luogo-hint"
+                  placeholder="Es. Sentiero Bosco del Ticino, Pavia"
+                >
+              </div>
+
+              <div class="field">
+                <label for="field-datetime">Data e ora della raccolta</label>
+                <input
+                  type="datetime-local"
+                  id="field-datetime"
+                  name="timestamp"
+                  class="input tnum"
+                  required
+                >
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. PESO (DINAMOMETRO) & CONTATORI MATERIALI -->
+          <div class="card">
+            <div class="card__header">
+              <h2 class="card__title">
+                <span aria-hidden="true">⚖️</span>
+                <span>Peso e materiali</span>
+              </h2>
+              <span id="total-pieces-badge" class="card__badge tnum">0 pezzi</span>
+            </div>
+
+            <div class="weight-hero">
+              <div class="weight-hero__top">
+                <label for="field-peso" class="weight-hero__label">Peso raccolto (dinamometro)</label>
+                <span class="weight-hero__sub">Modificabile liberamente</span>
+              </div>
+              <div class="weight-input-row">
+                <input
+                  type="text"
+                  id="field-peso"
+                  name="peso_kg"
+                  class="weight-input"
+                  inputmode="decimal"
+                  value="0"
+                  aria-describedby="peso-hint"
+                >
+                <span class="weight-unit" aria-hidden="true">kg</span>
+              </div>
+              <p id="peso-hint" class="visually-hidden">Inserisci il peso in chilogrammi misurato con il dinamometro, usando punto o virgola per i decimali.</p>
+              <div class="weight-nudges" role="group" aria-label="Aggiunta rapida peso">
+                <button type="button" class="nudge-btn tnum" data-weight-add="0.1">+0,1</button>
+                <button type="button" class="nudge-btn tnum" data-weight-add="0.5">+0,5</button>
+                <button type="button" class="nudge-btn tnum" data-weight-add="1">+1 kg</button>
+                <button type="button" class="nudge-btn" data-weight-reset="true">Azzera</button>
+              </div>
+            </div>
+
+            <div class="counter-list">
+              <!-- Plastica -->
+              <div class="counter-row">
+                <div class="counter-info">
+                  <span class="counter-icon" aria-hidden="true">🧴</span>
+                  <div>
+                    <label for="count-plastica" class="counter-label">Plastica</label>
+                    <span class="counter-hint">Bottiglie, sacchetti, imballaggi</span>
+                  </div>
+                </div>
+                <div class="stepper">
+                  <button type="button" class="stepper__btn" data-step-target="count-plastica" data-step="-1" aria-label="Diminuisci Plastica">−</button>
+                  <input type="text" id="count-plastica" name="plastica" class="stepper__input" inputmode="numeric" value="0">
+                  <button type="button" class="stepper__btn stepper__btn--plus" data-step-target="count-plastica" data-step="1" aria-label="Aumenta Plastica">+</button>
+                </div>
+              </div>
+
+              <!-- Metallo -->
+              <div class="counter-row">
+                <div class="counter-info">
+                  <span class="counter-icon" aria-hidden="true">🥫</span>
+                  <div>
+                    <label for="count-metallo" class="counter-label">Metallo</label>
+                    <span class="counter-hint">Lattine, tappi, rottami</span>
+                  </div>
+                </div>
+                <div class="stepper">
+                  <button type="button" class="stepper__btn" data-step-target="count-metallo" data-step="-1" aria-label="Diminuisci Metallo">−</button>
+                  <input type="text" id="count-metallo" name="metallo" class="stepper__input" inputmode="numeric" value="0">
+                  <button type="button" class="stepper__btn stepper__btn--plus" data-step-target="count-metallo" data-step="1" aria-label="Aumenta Metallo">+</button>
+                </div>
+              </div>
+
+              <!-- Vetro -->
+              <div class="counter-row">
+                <div class="counter-info">
+                  <span class="counter-icon" aria-hidden="true">🍾</span>
+                  <div>
+                    <label for="count-vetro" class="counter-label">Vetro</label>
+                    <span class="counter-hint">Bottiglie, vasetti, cocci</span>
+                  </div>
+                </div>
+                <div class="stepper">
+                  <button type="button" class="stepper__btn" data-step-target="count-vetro" data-step="-1" aria-label="Diminuisci Vetro">−</button>
+                  <input type="text" id="count-vetro" name="vetro" class="stepper__input" inputmode="numeric" value="0">
+                  <button type="button" class="stepper__btn stepper__btn--plus" data-step-target="count-vetro" data-step="1" aria-label="Aumenta Vetro">+</button>
+                </div>
+              </div>
+
+              <!-- Mozziconi -->
+              <div class="counter-row">
+                <div class="counter-info">
+                  <span class="counter-icon" aria-hidden="true">🚬</span>
+                  <div>
+                    <label for="count-mozziconi" class="counter-label">Mozziconi</label>
+                    <span class="counter-hint">500 L d'acqua salvati / pezzo</span>
+                  </div>
+                </div>
+                <div class="stepper">
+                  <button type="button" class="stepper__btn" data-step-target="count-mozziconi" data-step="-1" aria-label="Diminuisci Mozziconi">−</button>
+                  <input type="text" id="count-mozziconi" name="mozziconi" class="stepper__input" inputmode="numeric" value="0">
+                  <button type="button" class="stepper__btn stepper__btn--plus" data-step-target="count-mozziconi" data-step="1" aria-label="Aumenta Mozziconi">+</button>
+                </div>
+              </div>
+
+              <!-- Indifferenziato -->
+              <div class="counter-row">
+                <div class="counter-info">
+                  <span class="counter-icon" aria-hidden="true">🗑️</span>
+                  <div>
+                    <label for="count-indifferenziato" class="counter-label">Indifferenziato</label>
+                    <span class="counter-hint">Tessuti, carta sporca, misto</span>
+                  </div>
+                </div>
+                <div class="stepper">
+                  <button type="button" class="stepper__btn" data-step-target="count-indifferenziato" data-step="-1" aria-label="Diminuisci Indifferenziato">−</button>
+                  <input type="text" id="count-indifferenziato" name="indifferenziato" class="stepper__input" inputmode="numeric" value="0">
+                  <button type="button" class="stepper__btn stepper__btn--plus" data-step-target="count-indifferenziato" data-step="1" aria-label="Aumenta Indifferenziato">+</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. TIPO DI AMBIENTE & NOTE -->
+          <div class="card">
+            <fieldset class="env-fieldset">
+              <legend>Tipo di ambiente</legend>
+              <div class="env-grid">
+                <div class="env-option">
+                  <input type="radio" id="env-bosco" name="ambiente" value="Bosco/Sentiero" class="sr-only" checked>
+                  <label for="env-bosco" class="env-option__label">
+                    <span class="env-option__emoji" aria-hidden="true">🌲</span>
+                    <span>Bosco/Sentiero</span>
+                  </label>
+                </div>
+
+                <div class="env-option">
+                  <input type="radio" id="env-fiume" name="ambiente" value="Fiume/Lago" class="sr-only">
+                  <label for="env-fiume" class="env-option__label">
+                    <span class="env-option__emoji" aria-hidden="true">🏞️</span>
+                    <span>Fiume/Lago</span>
+                  </label>
+                </div>
+
+                <div class="env-option">
+                  <input type="radio" id="env-mare" name="ambiente" value="Mare/Costa" class="sr-only">
+                  <label for="env-mare" class="env-option__label">
+                    <span class="env-option__emoji" aria-hidden="true">🌊</span>
+                    <span>Mare/Costa</span>
+                  </label>
+                </div>
+
+                <div class="env-option">
+                  <input type="radio" id="env-urbano" name="ambiente" value="Urbano" class="sr-only">
+                  <label for="env-urbano" class="env-option__label">
+                    <span class="env-option__emoji" aria-hidden="true">🏙️</span>
+                    <span>Urbano</span>
+                  </label>
+                </div>
+              </div>
+            </fieldset>
+
+            <div class="field" style="margin-top: 1rem;">
+              <label for="field-note">Note aggiuntive (facoltativo)</label>
+              <textarea
+                id="field-note"
+                name="note"
+                class="textarea"
+                maxlength="400"
+                placeholder="Es. Rifiuti ingombranti vicino all'area picnic, sacchi lasciati al punto raccolta..."
+              ></textarea>
+            </div>
+          </div>
+
+          <!-- 5. IMPATTO "BENE FATTO" IN TEMPO REALE -->
+          <div class="card">
+            <div class="card__header">
+              <h2 class="card__title">
+                <span aria-hidden="true">🌱</span>
+                <span>Bene fatto (impatto stimato)</span>
+              </h2>
+            </div>
+
+            <div class="impact-preview">
+              <div class="impact-stat impact-stat--co2">
+                <span class="impact-stat__label">CO₂ risparmiata</span>
+                <strong id="preview-co2" class="impact-stat__value tnum">0 kg CO₂</strong>
+                <span id="preview-co2-eq" class="impact-stat__eq">0 km in auto evitati</span>
+              </div>
+
+              <div class="impact-stat impact-stat--water">
+                <span class="impact-stat__label">Acqua protetta</span>
+                <strong id="preview-water" class="impact-stat__value tnum">0 L</strong>
+                <span id="preview-water-eq" class="impact-stat__eq">0 docce protette</span>
+              </div>
+            </div>
+
+            <details class="impact-details">
+              <summary>Come calcoliamo questo impatto?</summary>
+              <ul class="impact-details__body">
+                <li><strong>Acqua protetta:</strong> 500 L per mozzicone, 25 L per plastica, 15 L per metallo, 5 L per vetro, 20 L per indifferenziato (minimo 120 L/kg).</li>
+                <li><strong>CO₂ risparmiata:</strong> fattori realistici di riciclo/recupero per materiale (0,085 kg plastica, 0,16 kg metallo, 0,07 kg vetro) con soglia minima di 1,8 kg CO₂ per kg raccolto.</li>
+              </ul>
+            </details>
+          </div>
+
+          <div id="save-error-box" class="ai-feedback ai-feedback--error" role="alert" hidden style="margin-bottom: 0.875rem;"></div>
+
+          <button id="btn-save-cleanup" type="submit" class="btn btn--primary btn--full">
+            <span>Salva Raccolta</span>
+          </button>
+        </form>
+      </section>
+
+      <!-- ==================================================================
+           SCHERMATA 3: IMPATTO & MAPPA
+           ================================================================== -->
+      <section id="view-impact" aria-labelledby="heading-impact" hidden>
+        <div class="view-header">
+          <div>
+            <h1 id="heading-impact" class="view-title">Impatto &amp; Mappa</h1>
+            <p id="impact-subtitle" class="view-subtitle">Riepilogo delle raccolte verificate.</p>
+          </div>
+          <button type="button" id="btn-refresh-data" class="btn btn--secondary btn--sm">
+            <span aria-hidden="true">↻</span>
+            <span>Aggiorna</span>
+          </button>
+        </div>
+
+        <!-- Toggle "I miei dati" / "Tutto il gruppo" -->
+        <div class="segmented-toggle" role="group" aria-label="Filtro dati impatto">
+          <button type="button" id="toggle-scope-mine" class="segmented-toggle__btn" aria-pressed="true">
+            I miei dati
+          </button>
+          <button type="button" id="toggle-scope-group" class="segmented-toggle__btn" aria-pressed="false">
+            Tutto il gruppo
+          </button>
+        </div>
+
+        <!-- KPI Riepilogativi -->
+        <div class="kpi-grid">
+          <div class="kpi-card kpi-card--featured">
+            <div>
+              <span class="kpi-card__label">Rifiuti rimossi dalla natura</span>
+              <strong id="kpi-kg" class="kpi-card__value tnum">0 kg</strong>
+              <span id="kpi-count-summary" class="kpi-card__eq tnum">0 raccolte · 0 pezzi contati</span>
+            </div>
+            <span aria-hidden="true" style="font-size: 2.3rem;">🌿</span>
+          </div>
+
+          <div class="kpi-card kpi-card--water">
+            <span class="kpi-card__label">Acqua protetta</span>
+            <strong id="kpi-water" class="kpi-card__value tnum">0 L</strong>
+            <span id="kpi-water-sub" class="kpi-card__eq tnum">0 docce</span>
+          </div>
+
+          <div class="kpi-card kpi-card--co2">
+            <span class="kpi-card__label">CO₂ risparmiata</span>
+            <strong id="kpi-co2" class="kpi-card__value tnum">0 kg CO₂</strong>
+            <span id="kpi-co2-sub" class="kpi-card__eq tnum">0 km auto evitati</span>
+          </div>
+        </div>
+
+        <!-- Equivalenze Concrete -->
+        <div class="card">
+          <div class="card__header">
+            <h2 class="card__title">
+              <span aria-hidden="true">💡</span>
+              <span>Equivalenze concrete</span>
+            </h2>
+          </div>
+          <ul id="equivalences-list" class="equiv-list"></ul>
+        </div>
+
+        <!-- Classifica Amici (visibile in modalità Tutto il gruppo) -->
+        <div id="leaderboard-card" class="card" hidden>
+          <div class="card__header">
+            <h2 class="card__title">
+              <span aria-hidden="true">🏆</span>
+              <span>Classifica amici (kg raccolti)</span>
+            </h2>
+            <span id="leaderboard-count" class="card__badge tnum">0 amici</span>
+          </div>
+          <ol id="leaderboard-list" class="leaderboard-list"></ol>
+        </div>
+
+        <!-- Mappa Interattiva Leaflet -->
+        <div class="card">
+          <div class="card__header">
+            <h2 class="card__title">
+              <span aria-hidden="true">🗺️</span>
+              <span>Mappa delle raccolte</span>
+            </h2>
+            <span id="map-pins-badge" class="card__badge card__badge--water tnum">0 pin</span>
+          </div>
+          <div id="impact-map" class="map-container" role="region" aria-label="Mappa interattiva delle raccolte geotaggate"></div>
+          <p id="map-empty-note" class="map-empty-note" hidden>
+            Nessuna raccolta geotaggata in questo filtro. Le raccolte con GPS compariranno qui come pin cliccabili.
+          </p>
+        </div>
+
+        <!-- Storico Ultime Raccolte -->
+        <div class="card">
+          <div class="card__header">
+            <h2 class="card__title">
+              <span aria-hidden="true">📋</span>
+              <span>Ultime raccolte</span>
+            </h2>
+            <span id="history-count-badge" class="card__badge tnum">0</span>
+          </div>
+          <ul id="history-list" class="history-list"></ul>
+          <div id="history-empty" class="empty-state" hidden>
+            <p class="empty-state__title">Nessuna raccolta registrata</p>
+            <p class="empty-state__desc">Vai su "Nuova Raccolta" per aggiungere la prima uscita nella natura.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Barra di navigazione inferiore mobile-first -->
+    <nav class="bottom-nav" aria-label="Navigazione principale">
+      <div class="bottom-nav__list">
+        <button type="button" id="nav-btn-new" class="nav-tab" aria-current="page" data-view="new">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="12" y1="8" x2="12" y2="16"/>
+            <line x1="8" y1="12" x2="16" y2="12"/>
+          </svg>
+          <span>Nuova Raccolta</span>
+        </button>
+
+        <button type="button" id="nav-btn-impact" class="nav-tab" data-view="impact">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/>
+            <line x1="9" y1="3" x2="9" y2="18"/>
+            <line x1="15" y1="6" x2="15" y2="21"/>
+          </svg>
+          <span>Impatto &amp; Mappa</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Dialog nativo: Selettore manuale punto su mappa -->
+  <dialog id="map-picker-dialog" class="modal" aria-labelledby="map-picker-title">
+    <div class="modal__header">
+      <h2 id="map-picker-title" class="modal__title">Scegli il punto sulla mappa</h2>
+      <button type="button" id="btn-close-picker" class="icon-btn icon-btn--subtle" aria-label="Chiudi mappa">✕</button>
+    </div>
+    <p class="field__hint" style="margin: 0;">Tocca un punto qualsiasi sulla mappa per posizionare il segnaposto della raccolta.</p>
+    <div id="picker-map" class="map-picker-container"></div>
+    <p id="picker-coords-label" class="coord-chip coord-chip--mono" style="margin: 0;">Tocca la mappa per scegliere</p>
+    <div class="modal__actions">
+      <button type="button" id="btn-cancel-picker" class="btn btn--secondary btn--sm">Annulla</button>
+      <button type="button" id="btn-confirm-picker" class="btn btn--primary btn--sm" disabled>Conferma punto</button>
+    </div>
+  </dialog>
+
+  <!-- Dialog nativo: Conferma uscita -->
+  <dialog id="logout-dialog" class="modal" aria-labelledby="logout-title">
+    <div class="modal__header">
+      <h2 id="logout-title" class="modal__title">Uscire dall'account?</h2>
+    </div>
+    <p style="margin: 0; color: var(--ink-secondary);">
+      Le credenziali salvate su questo dispositivo verranno rimosse e dovrai reinserire Nome e PIN al prossimo accesso.
+    </p>
+    <div class="modal__actions">
+      <button type="button" id="btn-cancel-logout" class="btn btn--secondary btn--sm">Annulla</button>
+      <button type="button" id="btn-confirm-logout" class="btn btn--danger btn--sm">Esci</button>
+    </div>
+  </dialog>
+
+  <!-- Regione toast & annunci accessibili -->
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+  <div id="sr-announcer" class="visually-hidden" aria-live="polite"></div>
+
+  <!-- Librerie esterne CDN (versioni pinnate) -->
+  <script
+    src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js"
+    crossorigin="anonymous"
+    referrerpolicy="no-referrer"
+    defer
+  ></script>
+  <script
+    src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin="anonymous"
+    referrerpolicy="no-referrer"
+    defer
+  ></script>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
