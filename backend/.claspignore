@@ -1,0 +1,6 @@
+# Sync only Google Apps Script files and manifest
+**/**
+!appsscript.json
+!*.js
+!*.gs
+!*.html
