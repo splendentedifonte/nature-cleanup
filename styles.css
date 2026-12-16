@@ -251,9 +251,19 @@ textarea {
 }
 
 .auth-intro {
-  margin: 0 0 1.5rem;
-  font-size: 0.95rem;
+  margin: 0 0 1.25rem;
+  font-size: 0.92rem;
   color: var(--ink-secondary);
+}
+
+.auth-remember-note {
+  margin: 0.9rem 0 0;
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  line-height: 1.4;
 }
 
 /* ==========================================================================
@@ -590,8 +600,8 @@ textarea {
 
 .pin-input-wrap .input {
   padding-inline-end: 3.5rem;
-  letter-spacing: 0.14em;
-  font-weight: 700;
+  letter-spacing: 0.02em;
+  font-weight: 600;
 }
 
 .pin-toggle-btn {
@@ -757,6 +767,13 @@ textarea {
   color: var(--brand-primary);
 }
 
+.photo-limit-hint {
+  margin: 0.6rem 0 0;
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+  line-height: 1.35;
+}
+
 .photo-preview-box {
   position: relative;
   margin-top: 0.875rem;
@@ -766,10 +783,89 @@ textarea {
   background: #101913;
 }
 
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  padding: 0.5rem;
+  background: #101913;
+}
+
+.photo-grid--single {
+  grid-template-columns: 1fr;
+  padding: 0;
+}
+
+.photo-thumb {
+  position: relative;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #1b2a20;
+  aspect-ratio: 4 / 3;
+}
+
+.photo-grid--single .photo-thumb {
+  border-radius: 0;
+  aspect-ratio: auto;
+}
+
 .photo-preview-img {
   width: 100%;
-  max-height: 300px;
+  height: 100%;
   object-fit: cover;
+}
+
+.photo-grid--single .photo-preview-img {
+  height: auto;
+  max-height: 300px;
+}
+
+.photo-thumb__badge {
+  position: absolute;
+  top: 0.4rem;
+  left: 0.4rem;
+  padding: 0.18rem 0.45rem;
+  border-radius: var(--radius-pill);
+  background: rgba(16, 25, 19, 0.78);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  backdrop-filter: blur(4px);
+}
+
+.photo-thumb__size {
+  position: absolute;
+  bottom: 0.4rem;
+  left: 0.4rem;
+  padding: 0.15rem 0.42rem;
+  border-radius: 6px;
+  background: rgba(16, 25, 19, 0.78);
+  color: #e6efe8;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.photo-thumb__remove {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  background: rgba(180, 35, 24, 0.9);
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.photo-thumb__remove:hover {
+  background: #912018;
 }
 
 .photo-preview-bar {

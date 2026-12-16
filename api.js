@@ -183,10 +183,17 @@ async function parseGasResponse(response) {
   if (explicitFailure) {
     const serverMsg = json?.error || json?.message || json?.messaggio || 'Credenziali non valide o operazione rifiutata.';
     const err = new Error(serverMsg);
-    err.isAuthError =
-      json?.authorized === false ||
-      json?.status === 'unauthorized' ||
-      /pin|accesso|autorizz|credenzial|unauthorized|forbidden/i.test(serverMsg);
+    err.code = json?.code || null;
+    if (json?.code === 'UNAUTHORIZED') {
+      err.isAuthError = true;
+    } else if (json?.code) {
+      err.isAuthError = false;
+    } else {
+      err.isAuthError =
+        json?.authorized === false ||
+        json?.status === 'unauthorized' ||
+        /password|pin|accesso|autorizz|credenzial|unauthorized|forbidden/i.test(serverMsg);
+    }
     throw err;
   }
 
@@ -250,18 +257,7 @@ export function normalizeAnalyzeResponse(json) {
   };
 }
 
-/**
- * Verifica Nome + PIN in GET (?nome=...&pin=...) e scarica le raccolte del gruppo.
- * Risposta attesa: { ok: true, utente: "...", raccolte: [...] }
- */
-export async function verifyAndLoadData(nome, pin) {
-  const url = `${BACKEND_URL}?nome=${encodeURIComponent(nome.trim())}&pin=${encodeURIComponent(pin.trim())}`;
-  const response = await fetch(url, {
-    method: 'GET',
-    redirect: 'follow'
-  });
-
-  const json = await parseGasResponse(response);
+function buildAuthDataResponse(json, fallbackName) {
   const rawList = extractRecordsArray(json);
   const cleanups = rawList
     .map((item, idx) => normalizeCleanupRecord(item, idx))
@@ -275,22 +271,84 @@ export async function verifyAndLoadData(nome, pin) {
     raw: json,
     cleanups,
     user: {
-      nome: String(firstDefined(json, ['utente', 'Utente', 'nome', 'Nome', 'user'], nome)).trim()
+      nome: String(firstDefined(json, ['utente', 'Utente', 'nome', 'Nome', 'user'], fallbackName)).trim()
     }
   };
 }
 
 /**
- * Invia la foto compressa all'IA tramite POST GAS per stimare materiali e peso.
+ * Registra un nuovo utente (Nome utente + Password) e restituisce subito le raccolte.
  */
-export async function analyzePhoto({ nome, pin, imageBase64, mimeType }) {
+export async function registerUser(nome, password) {
+  const payload = {
+    action: 'register',
+    nome: nome.trim(),
+    password: password.trim()
+  };
+
+  const response = await fetch(BACKEND_URL, {
+    method: 'POST',
+    redirect: 'follow',
+    headers: {
+      'Content-Type': 'text/plain;charset=utf-8'
+    },
+    body: JSON.stringify(payload)
+  });
+
+  const json = await parseGasResponse(response);
+  return buildAuthDataResponse(json, nome);
+}
+
+/**
+ * Verifica Nome utente + Password via POST (evitando credenziali nella URL)
+ * e scarica le raccolte del gruppo.
+ * Risposta attesa: { ok: true, utente: "...", raccolte: [...] }
+ */
+export async function verifyAndLoadData(nome, password) {
+  const secret = String(password || '').trim();
+  const payload = {
+    action: 'login',
+    nome: nome.trim(),
+    password: secret,
+    pin: secret
+  };
+
+  const response = await fetch(BACKEND_URL, {
+    method: 'POST',
+    redirect: 'follow',
+    headers: {
+      'Content-Type': 'text/plain;charset=utf-8'
+    },
+    body: JSON.stringify(payload)
+  });
+
+  const json = await parseGasResponse(response);
+  return buildAuthDataResponse(json, nome);
+}
+
+/**
+ * Invia una o più foto compresse all'IA tramite POST GAS per stimare materiali e peso.
+ */
+export async function analyzePhotos({ nome, password, pin, images }) {
+  const secret = String(password ?? pin ?? '').trim();
+  const normalizedImages = (Array.isArray(images) ? images : []).map((img) => ({
+    imageBase64: img.base64 || img.imageBase64,
+    mimeType: img.mimeType || 'image/jpeg'
+  }));
+
   const payload = {
     action: 'analyze_photo',
     nome: nome.trim(),
-    pin: pin.trim(),
-    imageBase64,
-    mimeType
+    password: secret,
+    pin: secret,
+    images: normalizedImages
   };
+
+  // Retrocompatibilità singola foto
+  if (normalizedImages.length === 1) {
+    payload.imageBase64 = normalizedImages[0].imageBase64;
+    payload.mimeType = normalizedImages[0].mimeType;
+  }
 
   const response = await fetch(BACKEND_URL, {
     method: 'POST',
@@ -308,11 +366,13 @@ export async function analyzePhoto({ nome, pin, imageBase64, mimeType }) {
 /**
  * Salva una nuova raccolta sul backend Google Apps Script.
  */
-export async function saveCleanup({ nome, pin, data }) {
+export async function saveCleanup({ nome, password, pin, data }) {
+  const secret = String(password ?? pin ?? '').trim();
   const payload = {
     action: 'save_cleanup',
     nome: nome.trim(),
-    pin: pin.trim(),
+    password: secret,
+    pin: secret,
     data
   };
 

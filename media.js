@@ -5,7 +5,8 @@
  */
 
 const MAX_LONG_EDGE = 1000;
-const JPEG_QUALITY = 0.8;
+const JPEG_QUALITY = 0.78;
+export const MAX_PHOTOS = 8;
 
 /**
  * Estrae Latitudine, Longitudine e Data/Ora originale dal file foto originale
@@ -155,7 +156,9 @@ async function compressImage(file) {
  * Elabora una foto caricata: prima estrae gli EXIF originali, poi comprime.
  */
 export async function processPhotoFile(file) {
-  if (!file || !file.type.startsWith('image/')) {
+  const isImageByType = Boolean(file?.type && file.type.startsWith('image/'));
+  const isImageByName = Boolean(file?.name && /\.(jpe?g|png|webp|gif|heic|heif|bmp)$/i.test(file.name));
+  if (!file || (!isImageByType && !isImageByName)) {
     throw new Error('Seleziona un file immagine valido (JPEG, PNG, WebP o HEIC supportato).');
   }
 

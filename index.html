@@ -57,7 +57,7 @@
   </div>
 
   <!-- ======================================================================
-       SCHERMATA 1: ACCESSO LEGGERO (NOME + PIN)
+       SCHERMATA 1: ACCESSO & REGISTRAZIONE (NOME UTENTE + PASSWORD)
        ====================================================================== -->
   <section id="auth-screen" class="auth-screen" aria-labelledby="auth-heading">
     <div class="auth-card">
@@ -69,23 +69,32 @@
         </div>
       </div>
 
-      <p class="auth-intro">
-        Inserisci il tuo nome e il PIN condiviso del gruppo per accedere alle raccolte e registrare nuove uscite.
+      <div class="segmented-toggle" role="group" aria-label="Modalità di accesso">
+        <button type="button" id="auth-tab-login" class="segmented-toggle__btn" aria-pressed="true">
+          Accedi
+        </button>
+        <button type="button" id="auth-tab-signup" class="segmented-toggle__btn" aria-pressed="false">
+          Registrati
+        </button>
+      </div>
+
+      <p id="auth-intro" class="auth-intro">
+        Inserisci il tuo nome utente e la tua password per accedere alle raccolte e registrare nuove uscite.
       </p>
 
       <form id="login-form" aria-labelledby="auth-heading" novalidate>
         <div class="field">
-          <label for="login-nome">Nome <span aria-hidden="true">*</span></label>
+          <label for="login-nome">Nome utente <span aria-hidden="true">*</span></label>
           <p id="login-nome-hint" class="field__hint">Il nome con cui comparirai nella classifica del gruppo.</p>
           <input
             type="text"
             id="login-nome"
-            name="nome"
+            name="username"
             class="input"
             required
             minlength="2"
             maxlength="40"
-            autocomplete="name"
+            autocomplete="username"
             autocapitalize="words"
             enterkeyhint="next"
             aria-describedby="login-nome-hint"
@@ -94,23 +103,22 @@
           >
           <div id="login-nome-error" class="field__error">
             <span role="img" aria-label="Errore">⚠️</span>
-            <span>Inserisci il tuo nome (almeno 2 caratteri).</span>
+            <span>Inserisci un nome utente (almeno 2 caratteri).</span>
           </div>
         </div>
 
         <div class="field">
-          <label for="login-pin">PIN del gruppo <span aria-hidden="true">*</span></label>
-          <p id="login-pin-hint" class="field__hint">Codice numerico verificato sul backend del gruppo.</p>
+          <label for="login-pin">Password <span aria-hidden="true">*</span></label>
+          <p id="login-pin-hint" class="field__hint">Almeno 4 caratteri.</p>
           <div class="pin-input-wrap">
             <input
               type="password"
               id="login-pin"
-              name="pin"
+              name="password"
               class="input"
               required
-              minlength="3"
-              maxlength="20"
-              inputmode="numeric"
+              minlength="4"
+              maxlength="64"
               autocomplete="current-password"
               autocorrect="off"
               autocapitalize="none"
@@ -118,14 +126,14 @@
               enterkeyhint="done"
               aria-describedby="login-pin-hint"
               data-error="login-pin-error"
-              placeholder="••••"
+              placeholder="Inserisci la password"
             >
             <button
               type="button"
               id="btn-toggle-pin"
               class="pin-toggle-btn"
               aria-pressed="false"
-              aria-label="Mostra PIN"
+              aria-label="Mostra password"
             >
               <svg id="icon-pin-show" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
@@ -141,15 +149,43 @@
           </div>
           <div id="login-pin-error" class="field__error">
             <span role="img" aria-label="Errore">⚠️</span>
-            <span>Inserisci il PIN del gruppo.</span>
+            <span>Inserisci una password di almeno 4 caratteri.</span>
+          </div>
+        </div>
+
+        <div id="signup-confirm-field" class="field" hidden>
+          <label for="signup-password-confirm">Conferma password <span aria-hidden="true">*</span></label>
+          <input
+            type="password"
+            id="signup-password-confirm"
+            name="password_confirm"
+            class="input"
+            minlength="4"
+            maxlength="64"
+            autocomplete="new-password"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+            enterkeyhint="done"
+            data-error="signup-confirm-error"
+            placeholder="Ripeti la password"
+          >
+          <div id="signup-confirm-error" class="field__error">
+            <span role="img" aria-label="Errore">⚠️</span>
+            <span>Le due password non coincidono.</span>
           </div>
         </div>
 
         <div id="login-server-error" class="ai-feedback ai-feedback--error" role="alert" hidden style="margin-bottom: 1rem;"></div>
 
         <button id="btn-login-submit" type="submit" class="btn btn--primary btn--full">
-          <span>Accedi al gruppo</span>
+          <span>Accedi</span>
         </button>
+
+        <p class="auth-remember-note">
+          <span aria-hidden="true">📱</span>
+          <span>L'accesso resta salvato su questo browser per entrare automaticamente alla prossima apertura.</span>
+        </p>
       </form>
     </div>
   </section>
@@ -236,22 +272,27 @@
                 type="file"
                 id="input-photo-gallery"
                 accept="image/*"
+                multiple
                 class="sr-only"
               >
             </div>
 
+            <p class="photo-limit-hint">
+              Puoi aggiungere più foto (fino a 8): scatta più volte o selezionale insieme dalla galleria per farle analizzare tutte insieme dall'IA.
+            </p>
+
             <div id="photo-preview-box" class="photo-preview-box" hidden>
-              <img id="photo-preview-img" class="photo-preview-img" alt="Anteprima foto raccolta compressa">
+              <div id="photo-grid" class="photo-grid" aria-label="Anteprima foto selezionate"></div>
               <div class="photo-preview-bar">
                 <span id="photo-preview-meta" class="tnum">JPEG ottimizzato</span>
-                <button type="button" id="btn-remove-photo" class="photo-remove-btn">Rimuovi</button>
+                <button type="button" id="btn-remove-photo" class="photo-remove-btn">Rimuovi tutte</button>
               </div>
             </div>
 
             <div id="ai-block" class="ai-block" hidden>
               <button type="button" id="btn-analyze-ai" class="btn btn--ai btn--full">
                 <span aria-hidden="true">✨</span>
-                <span>Analizza con IA</span>
+                <span>Analizza foto con IA</span>
               </button>
               <div id="ai-feedback" class="ai-feedback" role="status" hidden></div>
             </div>
@@ -709,7 +750,7 @@
       <h2 id="logout-title" class="modal__title">Uscire dall'account?</h2>
     </div>
     <p style="margin: 0; color: var(--ink-secondary);">
-      Le credenziali salvate su questo dispositivo verranno rimosse e dovrai reinserire Nome e PIN al prossimo accesso.
+      Le credenziali salvate su questo dispositivo verranno rimosse e dovrai reinserire nome utente e password al prossimo accesso.
     </p>
     <div class="modal__actions">
       <button type="button" id="btn-cancel-logout" class="btn btn--secondary btn--sm">Annulla</button>

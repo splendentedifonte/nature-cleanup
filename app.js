@@ -1,6 +1,7 @@
 import {
+  registerUser,
   verifyAndLoadData,
-  analyzePhoto,
+  analyzePhotos,
   saveCleanup,
   reverseGeocode,
   normalizeCleanupRecord
@@ -8,7 +9,8 @@ import {
 import {
   processPhotoFile,
   getBrowserLocation,
-  toDatetimeLocalValue
+  toDatetimeLocalValue,
+  MAX_PHOTOS
 } from './media.js';
 import {
   calculateImpact,
@@ -25,11 +27,13 @@ const STORAGE_AUTH_KEY = 'natura_pulita_auth_v1';
 const STORAGE_CACHE_KEY = 'natura_pulita_cleanups_cache_v1';
 
 const state = {
-  auth: null, // { nome, pin }
+  auth: null, // { nome, password }
+  authMode: 'login', // 'login' | 'signup'
   cleanups: [],
   activeView: 'new', // 'new' | 'impact'
   impactScope: 'mine', // 'mine' | 'group'
-  photo: null, // { dataUrl, base64, mimeType, width, height, sizeKB, exif }
+  photos: [], // Array<{ id, dataUrl, base64, mimeType, width, height, sizeKB, exif }>
+  hasExifDateApplied: false,
   location: {
     lat: null,
     lng: null,
@@ -40,6 +44,8 @@ const state = {
   isLoadingData: false,
   deferredInstallPrompt: null
 };
+
+let nextPhotoId = 1;
 
 // Leaflet map instances
 let impactMap = null;
@@ -60,10 +66,17 @@ const els = {
   btnDismissInstall: $('btn-dismiss-install'),
 
   authScreen: $('auth-screen'),
+  authTabLogin: $('auth-tab-login'),
+  authTabSignup: $('auth-tab-signup'),
+  authIntro: $('auth-intro'),
   loginForm: $('login-form'),
   loginNome: $('login-nome'),
   loginPin: $('login-pin'),
+  loginPinHint: $('login-pin-hint'),
   btnTogglePin: $('btn-toggle-pin'),
+  signupConfirmField: $('signup-confirm-field'),
+  signupPasswordConfirm: $('signup-password-confirm'),
+  signupConfirmError: $('signup-confirm-error'),
   loginServerError: $('login-server-error'),
   btnLoginSubmit: $('btn-login-submit'),
 
@@ -84,7 +97,7 @@ const els = {
   inputPhotoGallery: $('input-photo-gallery'),
   exifBadge: $('exif-badge'),
   photoPreviewBox: $('photo-preview-box'),
-  photoPreviewImg: $('photo-preview-img'),
+  photoGrid: $('photo-grid'),
   photoPreviewMeta: $('photo-preview-meta'),
   btnRemovePhoto: $('btn-remove-photo'),
   aiBlock: $('ai-block'),
@@ -304,8 +317,13 @@ function loadSavedAuth() {
     const raw = localStorage.getItem(STORAGE_AUTH_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (parsed?.nome && parsed?.pin) {
-      return { nome: String(parsed.nome), pin: String(parsed.pin) };
+    const password = parsed?.password || parsed?.pin;
+    if (parsed?.nome && password) {
+      const migrated = { nome: String(parsed.nome), password: String(password) };
+      if (!parsed.password && parsed.pin) {
+        localStorage.setItem(STORAGE_AUTH_KEY, JSON.stringify(migrated));
+      }
+      return migrated;
     }
   } catch {
     // ignore corrupted localStorage
@@ -314,8 +332,11 @@ function loadSavedAuth() {
 }
 
 function saveAuth(auth) {
-  state.auth = auth;
-  localStorage.setItem(STORAGE_AUTH_KEY, JSON.stringify(auth));
+  state.auth = {
+    nome: String(auth.nome),
+    password: String(auth.password ?? auth.pin ?? '')
+  };
+  localStorage.setItem(STORAGE_AUTH_KEY, JSON.stringify(state.auth));
 }
 
 function clearAuth() {
@@ -355,9 +376,42 @@ function enterAppShell() {
   switchView(state.activeView, false);
 }
 
+function setAuthMode(mode) {
+  state.authMode = mode === 'signup' ? 'signup' : 'login';
+  const isSignup = state.authMode === 'signup';
+
+  els.authTabLogin.setAttribute('aria-pressed', String(!isSignup));
+  els.authTabSignup.setAttribute('aria-pressed', String(isSignup));
+
+  els.authIntro.textContent = isSignup
+    ? 'Crea il tuo account scegliendo un nome utente e una password personale. Resterai connesso automaticamente su questo telefono.'
+    : 'Inserisci il tuo nome utente e la tua password per accedere alle raccolte e registrare nuove uscite.';
+
+  els.loginPinHint.textContent = isSignup
+    ? 'Scegli una password di almeno 4 caratteri.'
+    : 'La password del tuo account (o il tuo PIN esistente).';
+
+  els.loginPin.setAttribute('autocomplete', isSignup ? 'new-password' : 'current-password');
+  els.loginPin.setAttribute('enterkeyhint', isSignup ? 'next' : 'done');
+
+  els.signupConfirmField.hidden = !isSignup;
+  els.signupPasswordConfirm.required = isSignup;
+  els.signupPasswordConfirm.type = els.loginPin.type;
+  if (!isSignup) {
+    els.signupPasswordConfirm.value = '';
+    els.signupPasswordConfirm.setCustomValidity('');
+    els.signupPasswordConfirm.setAttribute('aria-invalid', 'false');
+    els.signupConfirmError.classList.remove('is-visible');
+  }
+
+  els.btnLoginSubmit.innerHTML = isSignup ? '<span>Crea account</span>' : '<span>Accedi</span>';
+  els.loginServerError.hidden = true;
+}
+
 function showAuthScreen(errorMessage = '') {
   els.appShell.hidden = true;
   els.authScreen.hidden = false;
+  setAuthMode(state.authMode);
   if (errorMessage) {
     els.loginServerError.textContent = errorMessage;
     els.loginServerError.hidden = false;
@@ -373,7 +427,7 @@ async function refreshCleanups({ silent = false } = {}) {
   setButtonLoading(els.btnRefreshData, true, 'Aggiorno...', idleRefreshHtml);
 
   try {
-    const result = await verifyAndLoadData(state.auth.nome, state.auth.pin);
+    const result = await verifyAndLoadData(state.auth.nome, state.auth.password);
     state.cleanups = result.cleanups;
     saveCachedCleanups(state.cleanups);
     renderImpactView();
@@ -383,7 +437,8 @@ async function refreshCleanups({ silent = false } = {}) {
   } catch (err) {
     if (err.isAuthError) {
       clearAuth();
-      showAuthScreen(err.message || 'PIN non più valido. Effettua nuovamente l’accesso.');
+      state.authMode = 'login';
+      showAuthScreen(err.message || 'Credenziali non più valide. Effettua nuovamente l’accesso.');
       return;
     }
     if (!silent) {
@@ -494,82 +549,199 @@ async function triggerBrowserGps({ silent = false } = {}) {
 }
 
 /* ==========================================================================
-   Photo Handling, EXIF & AI Analysis
+   Photo Handling (Multi-Photo), EXIF & AI Analysis
    ========================================================================== */
 
-async function handlePhotoSelected(event) {
-  const file = event.target.files?.[0];
-  // Consente di ricaricare la stessa foto se rimossa
-  event.target.value = '';
-  if (!file) return;
+function getAnalyzeIdleHtml() {
+  const count = state.photos.length;
+  const label = count > 1 ? `Analizza ${count} foto con IA` : 'Analizza foto con IA';
+  return `<span aria-hidden="true">✨</span><span>${label}</span>`;
+}
 
+function renderPhotosUI() {
+  const photos = state.photos;
+  const count = photos.length;
+
+  if (count === 0) {
+    els.photoGrid.replaceChildren();
+    els.photoPreviewBox.hidden = true;
+    els.aiBlock.hidden = true;
+    els.aiFeedback.hidden = true;
+    els.exifBadge.hidden = true;
+    return;
+  }
+
+  els.photoGrid.classList.toggle('photo-grid--single', count === 1);
+  els.photoGrid.replaceChildren(
+    ...photos.map((photo, idx) => {
+      const card = document.createElement('div');
+      card.className = 'photo-thumb';
+
+      const img = document.createElement('img');
+      img.className = 'photo-preview-img';
+      img.src = photo.dataUrl;
+      img.alt = `Foto raccolta ${idx + 1} di ${count}`;
+
+      const badge = document.createElement('span');
+      badge.className = 'photo-thumb__badge tnum';
+      badge.textContent = photo.exif?.hasGps ? `#${idx + 1} · 📍` : `#${idx + 1}`;
+
+      const sizeBadge = document.createElement('span');
+      sizeBadge.className = 'photo-thumb__size tnum';
+      sizeBadge.textContent = `${photo.sizeKB} KB`;
+
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'photo-thumb__remove';
+      removeBtn.setAttribute('aria-label', `Rimuovi foto ${idx + 1}`);
+      removeBtn.textContent = '✕';
+      removeBtn.addEventListener('click', () => removePhotoById(photo.id));
+
+      card.append(img, badge, sizeBadge, removeBtn);
+      return card;
+    })
+  );
+
+  const totalKB = photos.reduce((sum, p) => sum + (p.sizeKB || 0), 0);
+  els.photoPreviewMeta.textContent =
+    count === 1
+      ? `1/${MAX_PHOTOS} foto · ${photos[0].width}×${photos[0].height}px · ${totalKB} KB`
+      : `${count}/${MAX_PHOTOS} foto · ${totalKB} KB totali`;
+  els.btnRemovePhoto.textContent = count === 1 ? 'Rimuovi' : 'Rimuovi tutte';
+
+  els.photoPreviewBox.hidden = false;
+  els.aiBlock.hidden = false;
+  if (!state.isAnalyzing) {
+    els.btnAnalyzeAi.innerHTML = getAnalyzeIdleHtml();
+  }
+
+  const anyGps = photos.some((p) => p.exif?.hasGps);
+  const anyDate = photos.some((p) => p.exif?.hasDate);
+  const exifParts = [];
+  if (anyGps) exifParts.push('GPS');
+  if (anyDate) exifParts.push('Data/Ora');
+
+  if (exifParts.length > 0) {
+    els.exifBadge.textContent = `${count}/${MAX_PHOTOS} · EXIF ${exifParts.join('+')}`;
+    els.exifBadge.className = 'card__badge card__badge--water';
+  } else {
+    els.exifBadge.textContent = `${count}/${MAX_PHOTOS} foto`;
+    els.exifBadge.className = 'card__badge card__badge--amber';
+  }
+  els.exifBadge.hidden = false;
+}
+
+function removePhotoById(id) {
+  state.photos = state.photos.filter((p) => p.id !== id);
+  if (state.photos.length === 0) {
+    state.hasExifDateApplied = false;
+  }
   els.aiFeedback.hidden = true;
-  showToast('Elaborazione foto ed estrazione metadati EXIF...', 'info');
+  renderPhotosUI();
+}
 
-  try {
-    const processed = await processPhotoFile(file);
-    state.photo = processed;
+async function handlePhotoSelected(event) {
+  const files = Array.from(event.target.files || []);
+  // Consente di ricaricare le stesse foto se rimosse
+  event.target.value = '';
+  if (files.length === 0) return;
 
-    els.photoPreviewImg.src = processed.dataUrl;
-    els.photoPreviewMeta.textContent = `${processed.width}×${processed.height}px · ${processed.sizeKB} KB (JPEG 0.8)`;
-    els.photoPreviewBox.hidden = false;
-    els.aiBlock.hidden = false;
+  const remaining = MAX_PHOTOS - state.photos.length;
+  if (remaining <= 0) {
+    showToast(`Hai già raggiunto il limite massimo di ${MAX_PHOTOS} foto per raccolta.`, 'error');
+    return;
+  }
 
-    const { exif } = processed;
-    const exifParts = [];
-    if (exif.hasGps) exifParts.push('GPS');
-    if (exif.hasDate) exifParts.push('Data/Ora');
+  let filesToProcess = files;
+  if (files.length > remaining) {
+    filesToProcess = files.slice(0, remaining);
+    showToast(`Puoi aggiungere al massimo ${MAX_PHOTOS} foto: carico le prime ${remaining}.`, 'info');
+  } else {
+    showToast(
+      filesToProcess.length === 1
+        ? 'Elaborazione foto ed estrazione metadati EXIF...'
+        : `Elaborazione di ${filesToProcess.length} foto in corso...`,
+      'info'
+    );
+  }
 
-    if (exifParts.length > 0) {
-      els.exifBadge.textContent = `EXIF: ${exifParts.join(' + ')}`;
-      els.exifBadge.className = 'card__badge card__badge--water';
-      els.exifBadge.hidden = false;
-    } else {
-      els.exifBadge.textContent = 'Nessun EXIF';
-      els.exifBadge.className = 'card__badge card__badge--amber';
-      els.exifBadge.hidden = false;
+  const hadPhotosBefore = state.photos.length > 0;
+  els.aiFeedback.hidden = true;
+
+  const newlyAdded = [];
+  let failedCount = 0;
+
+  for (const file of filesToProcess) {
+    try {
+      const processed = await processPhotoFile(file);
+      const item = { id: nextPhotoId++, ...processed };
+      state.photos.push(item);
+      newlyAdded.push(item);
+      renderPhotosUI();
+    } catch (err) {
+      failedCount += 1;
+      console.warn('Errore elaborazione foto:', err);
     }
+  }
 
-    if (exif.hasDate && exif.timestamp) {
-      els.fieldDatetime.value = toDatetimeLocalValue(exif.timestamp);
-    }
+  if (newlyAdded.length === 0) {
+    showToast('Impossibile elaborare le foto selezionate. Controlla che siano immagini valide.', 'error');
+    return;
+  }
 
-    if (exif.hasGps) {
-      await applyCoordinates(exif.lat, exif.lng, 'exif', { autoGeocode: true });
-      showToast('Coordinate e luogo estratti dai metadati della foto!', 'success');
-    } else {
-      // Fallback automatico su navigator.geolocation se mancano EXIF GPS
-      showToast('Foto senza GPS EXIF: provo a rilevare la posizione attuale...', 'info');
-      await triggerBrowserGps({ silent: false });
+  // Applica data EXIF se presente e non ancora impostata da una foto
+  if (!state.hasExifDateApplied) {
+    const withDate = newlyAdded.find((p) => p.exif?.hasDate && p.exif?.timestamp);
+    if (withDate) {
+      els.fieldDatetime.value = toDatetimeLocalValue(withDate.exif.timestamp);
+      state.hasExifDateApplied = true;
     }
-  } catch (err) {
-    showToast(err.message || 'Errore durante l’elaborazione della foto.', 'error');
+  }
+
+  // Applica coordinate GPS EXIF se non ancora impostate
+  const withGps = newlyAdded.find((p) => p.exif?.hasGps);
+  if (state.location.lat === null && withGps) {
+    await applyCoordinates(withGps.exif.lat, withGps.exif.lng, 'exif', { autoGeocode: true });
+    showToast(
+      newlyAdded.length === 1
+        ? 'Foto aggiunta! Coordinate e luogo estratti dai metadati EXIF.'
+        : `${newlyAdded.length} foto aggiunte! Coordinate estratte dai metadati EXIF.`,
+      'success'
+    );
+  } else if (!hadPhotosBefore && state.location.lat === null) {
+    showToast('Foto senza GPS EXIF: provo a rilevare la posizione attuale...', 'info');
+    await triggerBrowserGps({ silent: false });
+  } else {
+    const msg =
+      newlyAdded.length === 1
+        ? `Foto aggiunta (${state.photos.length}/${MAX_PHOTOS}).`
+        : `${newlyAdded.length} foto aggiunte (${state.photos.length}/${MAX_PHOTOS}).`;
+    showToast(failedCount > 0 ? `${msg} (${failedCount} scartate)` : msg, 'success');
   }
 }
 
 function clearPhotoState() {
-  state.photo = null;
-  els.photoPreviewImg.removeAttribute('src');
-  els.photoPreviewBox.hidden = true;
-  els.aiBlock.hidden = true;
-  els.aiFeedback.hidden = true;
-  els.exifBadge.hidden = true;
+  state.photos = [];
+  state.hasExifDateApplied = false;
+  renderPhotosUI();
 }
 
 async function handleAnalyzeWithAi() {
-  if (!state.photo || !state.auth || state.isAnalyzing) return;
+  if (state.photos.length === 0 || !state.auth || state.isAnalyzing) return;
 
+  const photoCount = state.photos.length;
   state.isAnalyzing = true;
-  const idleHtml = '<span aria-hidden="true">✨</span><span>Analizza con IA</span>';
-  setButtonLoading(els.btnAnalyzeAi, true, 'Analisi IA in corso...', idleHtml);
+  const idleHtml = getAnalyzeIdleHtml();
+  const loadingText =
+    photoCount > 1 ? `Analisi IA di ${photoCount} foto in corso...` : 'Analisi IA in corso...';
+  setButtonLoading(els.btnAnalyzeAi, true, loadingText, idleHtml);
   els.aiFeedback.hidden = true;
 
   try {
-    const result = await analyzePhoto({
+    const result = await analyzePhotos({
       nome: state.auth.nome,
-      pin: state.auth.pin,
-      imageBase64: state.photo.base64,
-      mimeType: state.photo.mimeType
+      password: state.auth.password,
+      images: state.photos
     });
 
     els.countPlastica.value = String(result.plastica);
@@ -593,12 +765,18 @@ async function handleAnalyzeWithAi() {
 
     updateLiveImpactPreview();
 
+    const photoSummary = photoCount > 1 ? ` (${photoCount} foto analizzate)` : '';
     els.aiFeedback.className = 'ai-feedback ai-feedback--success';
     els.aiFeedback.textContent = result.descrizione
-      ? `Stima IA: ${result.descrizione} — Controlla il peso con il dinamometro e modifica i campi se necessario.`
-      : 'Stima IA completata! Controlla il peso con il dinamometro e ritocca i contatori se necessario prima di salvare.';
+      ? `Stima IA${photoSummary}: ${result.descrizione} — Controlla il peso con il dinamometro e modifica i campi se necessario.`
+      : `Stima IA completata${photoSummary}! Controlla il peso con il dinamometro e ritocca i contatori se necessario prima di salvare.`;
     els.aiFeedback.hidden = false;
-    showToast('Contatori pre-compilati dall’IA.', 'success');
+    showToast(
+      photoCount > 1
+        ? `Contatori pre-compilati dall’IA su ${photoCount} foto.`
+        : 'Contatori pre-compilati dall’IA.',
+      'success'
+    );
   } catch (err) {
     els.aiFeedback.className = 'ai-feedback ai-feedback--error';
     els.aiFeedback.textContent = err.message || 'Analisi IA non riuscita. Puoi inserire i dati manualmente.';
@@ -606,7 +784,7 @@ async function handleAnalyzeWithAi() {
     showToast('Analisi IA non riuscita.', 'error');
   } finally {
     state.isAnalyzing = false;
-    setButtonLoading(els.btnAnalyzeAi, false, '', idleHtml);
+    setButtonLoading(els.btnAnalyzeAi, false, '', getAnalyzeIdleHtml());
   }
 }
 
@@ -720,7 +898,7 @@ async function handleSaveCleanup(event) {
   try {
     await saveCleanup({
       nome: state.auth.nome,
-      pin: state.auth.pin,
+      password: state.auth.password,
       data
     });
 
@@ -1225,12 +1403,26 @@ function bindEvents() {
     els.installBanner.hidden = true;
   });
 
-  // PIN visibility toggle
+  // Auth mode tabs (Accedi / Registrati)
+  els.authTabLogin.addEventListener('click', () => {
+    setAuthMode('login');
+    els.loginNome.focus();
+  });
+
+  els.authTabSignup.addEventListener('click', () => {
+    setAuthMode('signup');
+    els.loginNome.focus();
+  });
+
+  // Password visibility toggle
   els.btnTogglePin.addEventListener('click', () => {
     const isPassword = els.loginPin.type === 'password';
     els.loginPin.type = isPassword ? 'text' : 'password';
+    if (!els.signupConfirmField.hidden) {
+      els.signupPasswordConfirm.type = isPassword ? 'text' : 'password';
+    }
     els.btnTogglePin.setAttribute('aria-pressed', String(isPassword));
-    els.btnTogglePin.setAttribute('aria-label', isPassword ? 'Nascondi PIN' : 'Mostra PIN');
+    els.btnTogglePin.setAttribute('aria-label', isPassword ? 'Nascondi password' : 'Mostra password');
     const iconShow = $('icon-pin-show');
     const iconHide = $('icon-pin-hide');
     if (iconShow && iconHide) {
@@ -1239,10 +1431,28 @@ function bindEvents() {
     }
   });
 
-  // Login Form
+  // Live password-confirm validation in signup mode
+  const syncPasswordConfirmValidity = () => {
+    if (state.authMode !== 'signup') {
+      els.signupPasswordConfirm.setCustomValidity('');
+      return;
+    }
+    const p1 = els.loginPin.value;
+    const p2 = els.signupPasswordConfirm.value;
+    if (p2 && p1 !== p2) {
+      els.signupPasswordConfirm.setCustomValidity('Le due password non coincidono.');
+    } else {
+      els.signupPasswordConfirm.setCustomValidity('');
+    }
+  };
+  els.loginPin.addEventListener('input', syncPasswordConfirmValidity);
+  els.signupPasswordConfirm.addEventListener('input', syncPasswordConfirmValidity);
+
+  // Login / Sign Up Form
   els.loginForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     els.loginServerError.hidden = true;
+    syncPasswordConfirmValidity();
 
     if (!els.loginForm.checkValidity()) {
       const firstInvalid = els.loginForm.querySelector(':invalid');
@@ -1253,21 +1463,57 @@ function bindEvents() {
       return;
     }
 
+    const isSignup = state.authMode === 'signup';
     const nome = els.loginNome.value.trim();
-    const pin = els.loginPin.value.trim();
-    const idleHtml = '<span>Accedi al gruppo</span>';
-    setButtonLoading(els.btnLoginSubmit, true, 'Verifica in corso...', idleHtml);
+    const password = els.loginPin.value.trim();
+
+    if (isSignup && password !== els.signupPasswordConfirm.value.trim()) {
+      els.signupPasswordConfirm.setCustomValidity('Le due password non coincidono.');
+      els.signupPasswordConfirm.dispatchEvent(new Event('invalid', { cancelable: true }));
+      els.signupPasswordConfirm.focus();
+      return;
+    }
+
+    const idleHtml = isSignup ? '<span>Crea account</span>' : '<span>Accedi</span>';
+    setButtonLoading(
+      els.btnLoginSubmit,
+      true,
+      isSignup ? 'Creazione account...' : 'Accesso in corso...',
+      idleHtml
+    );
 
     try {
-      const res = await verifyAndLoadData(nome, pin);
-      saveAuth({ nome: res.user.nome || nome, pin });
+      const res = isSignup
+        ? await registerUser(nome, password)
+        : await verifyAndLoadData(nome, password);
+
+      saveAuth({ nome: res.user.nome || nome, password });
       state.cleanups = res.cleanups;
       saveCachedCleanups(state.cleanups);
       els.loginForm.reset();
+      els.loginPin.type = 'password';
+      els.signupPasswordConfirm.type = 'password';
+      els.btnTogglePin.setAttribute('aria-pressed', 'false');
+      els.btnTogglePin.setAttribute('aria-label', 'Mostra password');
+      const iconShow = $('icon-pin-show');
+      const iconHide = $('icon-pin-hide');
+      if (iconShow && iconHide) {
+        iconShow.hidden = false;
+        iconHide.hidden = true;
+      }
       enterAppShell();
-      showToast(`Benvenuto/a, ${state.auth.nome}!`, 'success');
+      showToast(
+        isSignup
+          ? `Account creato! Benvenuto/a, ${state.auth.nome}!`
+          : `Benvenuto/a, ${state.auth.nome}!`,
+        'success'
+      );
     } catch (err) {
-      els.loginServerError.textContent = err.message || 'Verifica fallita. Controlla Nome e PIN.';
+      els.loginServerError.textContent =
+        err.message ||
+        (isSignup
+          ? 'Registrazione non riuscita. Riprova tra qualche istante.'
+          : 'Accesso fallito. Controlla nome utente e password.');
       els.loginServerError.hidden = false;
     } finally {
       setButtonLoading(els.btnLoginSubmit, false, '', idleHtml);

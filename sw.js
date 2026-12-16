@@ -1,4 +1,4 @@
-const CACHE_NAME = 'natura-pulita-v1';
+const CACHE_NAME = 'natura-pulita-v2';
 
 const APP_SHELL = [
   './',
