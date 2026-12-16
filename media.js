@@ -90,13 +90,19 @@ async function compressImage(file) {
 
     if (typeof createImageBitmap === 'function') {
       try {
-        bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+        try {
+          bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+        } catch {
+          bitmap = await createImageBitmap(file);
+        }
+        srcWidth = bitmap.width;
+        srcHeight = bitmap.height;
       } catch {
-        bitmap = await createImageBitmap(file);
+        bitmap = null;
       }
-      srcWidth = bitmap.width;
-      srcHeight = bitmap.height;
-    } else {
+    }
+
+    if (!bitmap) {
       objectUrl = URL.createObjectURL(file);
       imgElement = await new Promise((resolve, reject) => {
         const img = new Image();

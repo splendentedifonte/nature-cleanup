@@ -1,13 +1,13 @@
-const CACHE_NAME = 'natura-pulita-v2';
+const CACHE_NAME = 'natura-pulita-v3';
 
 const APP_SHELL = [
   './',
   './index.html',
-  './styles.css',
-  './impact.js',
-  './api.js',
-  './media.js',
-  './app.js',
+  './styles.css?v=3',
+  './impact.js?v=3',
+  './api.js?v=3',
+  './media.js?v=3',
+  './app.js?v=3',
   './manifest.json',
   './icon.svg',
   './icon-192.png',
@@ -53,10 +53,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Same-origin app shell: network-first with cache fallback so updates arrive promptly
+  // Same-origin app shell: network-first bypassing HTTP cache so updates arrive atomically
   if (url.origin === self.location.origin) {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: 'no-cache' })
         .then((response) => {
           if (response && response.ok) {
             const copy = response.clone();

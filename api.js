@@ -3,7 +3,7 @@
  * Nota CORS GAS: tutte le POST usano Content-Type: text/plain;charset=utf-8 e redirect: 'follow'.
  */
 
-import { calculateImpact } from './impact.js';
+import { calculateImpact } from './impact.js?v=3';
 
 export const BACKEND_URL =
   'https://script.google.com/macros/s/AKfycbyHITFIU4T7I-yoSZ5yT2-qfAMsiRLtLhm7-d_p9VULw4LROudu294I19ekt6PhNyKA/exec';

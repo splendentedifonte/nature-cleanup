@@ -5,13 +5,13 @@ import {
   saveCleanup,
   reverseGeocode,
   normalizeCleanupRecord
-} from './api.js';
+} from './api.js?v=3';
 import {
   processPhotoFile,
   getBrowserLocation,
   toDatetimeLocalValue,
   MAX_PHOTOS
-} from './media.js';
+} from './media.js?v=3';
 import {
   calculateImpact,
   calculateEquivalences,
@@ -21,7 +21,7 @@ import {
   formatLiters,
   formatLitersFull,
   formatDateTime
-} from './impact.js';
+} from './impact.js?v=3';
 
 const STORAGE_AUTH_KEY = 'natura_pulita_auth_v1';
 const STORAGE_CACHE_KEY = 'natura_pulita_cleanups_cache_v1';
@@ -30,8 +30,7 @@ const state = {
   auth: null, // { nome, password }
   authMode: 'login', // 'login' | 'signup'
   cleanups: [],
-  activeView: 'new', // 'new' | 'impact'
-  impactScope: 'mine', // 'mine' | 'group'
+  activeView: 'new', // 'personal' | 'new' | 'community'
   photos: [], // Array<{ id, dataUrl, base64, mimeType, width, height, sizeKB, exif }>
   hasExifDateApplied: false,
   location: {
@@ -47,10 +46,18 @@ const state = {
 
 let nextPhotoId = 1;
 
-// Leaflet map instances
-let impactMap = null;
-let impactMarkersLayer = null;
-const impactMarkersById = new Map();
+// Leaflet map instances (separate maps for Personal and Community views)
+const personalMapState = {
+  map: null,
+  layer: null,
+  markersById: new Map()
+};
+
+const communityMapState = {
+  map: null,
+  layer: null,
+  markersById: new Map()
+};
 
 let pickerMap = null;
 let pickerMarker = null;
@@ -85,10 +92,12 @@ const els = {
   btnLogout: $('btn-logout'),
   mainContent: $('main-content'),
 
+  viewPersonal: $('view-personal'),
   viewNew: $('view-new'),
-  viewImpact: $('view-impact'),
+  viewCommunity: $('view-community'),
+  navBtnPersonal: $('nav-btn-personal'),
   navBtnNew: $('nav-btn-new'),
-  navBtnImpact: $('nav-btn-impact'),
+  navBtnCommunity: $('nav-btn-community'),
 
   // Nuova Raccolta
   cleanupForm: $('cleanup-form'),
@@ -132,27 +141,41 @@ const els = {
   saveErrorBox: $('save-error-box'),
   btnSaveCleanup: $('btn-save-cleanup'),
 
-  // Impatto & Mappa
-  impactSubtitle: $('impact-subtitle'),
-  btnRefreshData: $('btn-refresh-data'),
-  toggleScopeMine: $('toggle-scope-mine'),
-  toggleScopeGroup: $('toggle-scope-group'),
-  kpiKg: $('kpi-kg'),
-  kpiCountSummary: $('kpi-count-summary'),
-  kpiWater: $('kpi-water'),
-  kpiWaterSub: $('kpi-water-sub'),
-  kpiCo2: $('kpi-co2'),
-  kpiCo2Sub: $('kpi-co2-sub'),
-  equivalencesList: $('equivalences-list'),
-  leaderboardCard: $('leaderboard-card'),
-  leaderboardCount: $('leaderboard-count'),
-  leaderboardList: $('leaderboard-list'),
-  mapPinsBadge: $('map-pins-badge'),
-  impactMapEl: $('impact-map'),
-  mapEmptyNote: $('map-empty-note'),
-  historyCountBadge: $('history-count-badge'),
-  historyList: $('history-list'),
-  historyEmpty: $('history-empty'),
+  // Scheda Personale (Sinistra)
+  personalSubtitle: $('personal-subtitle'),
+  btnRefreshPersonal: $('btn-refresh-personal'),
+  personalKpiKg: $('personal-kpi-kg'),
+  personalKpiCountSummary: $('personal-kpi-count-summary'),
+  personalKpiWater: $('personal-kpi-water'),
+  personalKpiWaterSub: $('personal-kpi-water-sub'),
+  personalKpiCo2: $('personal-kpi-co2'),
+  personalKpiCo2Sub: $('personal-kpi-co2-sub'),
+  personalEquivalencesList: $('personal-equivalences-list'),
+  personalMapPinsBadge: $('personal-map-pins-badge'),
+  personalMapEl: $('personal-map'),
+  personalMapEmptyNote: $('personal-map-empty-note'),
+  personalHistoryCountBadge: $('personal-history-count-badge'),
+  personalHistoryList: $('personal-history-list'),
+  personalHistoryEmpty: $('personal-history-empty'),
+
+  // Scheda Community (Destra)
+  communitySubtitle: $('community-subtitle'),
+  btnRefreshCommunity: $('btn-refresh-community'),
+  communityKpiKg: $('community-kpi-kg'),
+  communityKpiCountSummary: $('community-kpi-count-summary'),
+  communityKpiWater: $('community-kpi-water'),
+  communityKpiWaterSub: $('community-kpi-water-sub'),
+  communityKpiCo2: $('community-kpi-co2'),
+  communityKpiCo2Sub: $('community-kpi-co2-sub'),
+  communityEquivalencesList: $('community-equivalences-list'),
+  communityMapPinsBadge: $('community-map-pins-badge'),
+  communityMapEl: $('community-map'),
+  communityMapEmptyNote: $('community-map-empty-note'),
+  communityMembersCount: $('community-members-count'),
+  communityContributorsList: $('community-contributors-list'),
+  communityHistoryCountBadge: $('community-history-count-badge'),
+  communityHistoryList: $('community-history-list'),
+  communityHistoryEmpty: $('community-history-empty'),
 
   // Dialogs
   mapPickerDialog: $('map-picker-dialog'),
@@ -424,13 +447,14 @@ async function refreshCleanups({ silent = false } = {}) {
   if (!state.auth || state.isLoadingData) return;
   state.isLoadingData = true;
   const idleRefreshHtml = '<span aria-hidden="true">↻</span><span>Aggiorna</span>';
-  setButtonLoading(els.btnRefreshData, true, 'Aggiorno...', idleRefreshHtml);
+  setButtonLoading(els.btnRefreshPersonal, true, 'Aggiorno...', idleRefreshHtml);
+  setButtonLoading(els.btnRefreshCommunity, true, 'Aggiorno...', idleRefreshHtml);
 
   try {
     const result = await verifyAndLoadData(state.auth.nome, state.auth.password);
     state.cleanups = result.cleanups;
     saveCachedCleanups(state.cleanups);
-    renderImpactView();
+    renderActiveDataView();
     if (!silent) {
       showToast(`Dati aggiornati (${state.cleanups.length} raccolte).`, 'success');
     }
@@ -446,30 +470,45 @@ async function refreshCleanups({ silent = false } = {}) {
     }
   } finally {
     state.isLoadingData = false;
-    setButtonLoading(els.btnRefreshData, false, '', idleRefreshHtml);
+    setButtonLoading(els.btnRefreshPersonal, false, '', idleRefreshHtml);
+    setButtonLoading(els.btnRefreshCommunity, false, '', idleRefreshHtml);
   }
 }
 
 /* ==========================================================================
-   Navigation
+   Navigation (3-tab bottom bar: Personale | + Raccolta | Community)
    ========================================================================== */
 
 function switchView(view, moveFocus = true) {
-  state.activeView = view;
-  const isNew = view === 'new';
+  const validView = view === 'personal' || view === 'community' ? view : 'new';
+  state.activeView = validView;
 
+  const isPersonal = validView === 'personal';
+  const isNew = validView === 'new';
+  const isCommunity = validView === 'community';
+
+  els.viewPersonal.hidden = !isPersonal;
   els.viewNew.hidden = !isNew;
-  els.viewImpact.hidden = isNew;
+  els.viewCommunity.hidden = !isCommunity;
 
+  els.navBtnPersonal.setAttribute('aria-current', isPersonal ? 'page' : 'false');
   els.navBtnNew.setAttribute('aria-current', isNew ? 'page' : 'false');
-  els.navBtnImpact.setAttribute('aria-current', isNew ? 'false' : 'page');
+  els.navBtnCommunity.setAttribute('aria-current', isCommunity ? 'page' : 'false');
 
-  if (!isNew) {
-    renderImpactView();
+  if (isPersonal) {
+    renderPersonalView();
     window.setTimeout(() => {
-      if (impactMap) {
-        impactMap.invalidateSize();
-        renderImpactMap(getScopedCleanups());
+      if (personalMapState.map) {
+        personalMapState.map.invalidateSize();
+        renderPersonalMap(getPersonalCleanups());
+      }
+    }, 80);
+  } else if (isCommunity) {
+    renderCommunityView();
+    window.setTimeout(() => {
+      if (communityMapState.map) {
+        communityMapState.map.invalidateSize();
+        renderCommunityMap(state.cleanups);
       }
     }, 80);
   }
@@ -641,82 +680,86 @@ function removePhotoById(id) {
 }
 
 async function handlePhotoSelected(event) {
-  const files = Array.from(event.target.files || []);
-  // Consente di ricaricare le stesse foto se rimosse
-  event.target.value = '';
+  const inputEl = event.target;
+  const files = Array.from(inputEl.files || []);
   if (files.length === 0) return;
 
-  const remaining = MAX_PHOTOS - state.photos.length;
-  if (remaining <= 0) {
-    showToast(`Hai già raggiunto il limite massimo di ${MAX_PHOTOS} foto per raccolta.`, 'error');
-    return;
-  }
-
-  let filesToProcess = files;
-  if (files.length > remaining) {
-    filesToProcess = files.slice(0, remaining);
-    showToast(`Puoi aggiungere al massimo ${MAX_PHOTOS} foto: carico le prime ${remaining}.`, 'info');
-  } else {
-    showToast(
-      filesToProcess.length === 1
-        ? 'Elaborazione foto ed estrazione metadati EXIF...'
-        : `Elaborazione di ${filesToProcess.length} foto in corso...`,
-      'info'
-    );
-  }
-
-  const hadPhotosBefore = state.photos.length > 0;
-  els.aiFeedback.hidden = true;
-
-  const newlyAdded = [];
-  let failedCount = 0;
-
-  for (const file of filesToProcess) {
-    try {
-      const processed = await processPhotoFile(file);
-      const item = { id: nextPhotoId++, ...processed };
-      state.photos.push(item);
-      newlyAdded.push(item);
-      renderPhotosUI();
-    } catch (err) {
-      failedCount += 1;
-      console.warn('Errore elaborazione foto:', err);
+  try {
+    const remaining = MAX_PHOTOS - state.photos.length;
+    if (remaining <= 0) {
+      showToast(`Hai già raggiunto il limite massimo di ${MAX_PHOTOS} foto per raccolta.`, 'error');
+      return;
     }
-  }
 
-  if (newlyAdded.length === 0) {
-    showToast('Impossibile elaborare le foto selezionate. Controlla che siano immagini valide.', 'error');
-    return;
-  }
-
-  // Applica data EXIF se presente e non ancora impostata da una foto
-  if (!state.hasExifDateApplied) {
-    const withDate = newlyAdded.find((p) => p.exif?.hasDate && p.exif?.timestamp);
-    if (withDate) {
-      els.fieldDatetime.value = toDatetimeLocalValue(withDate.exif.timestamp);
-      state.hasExifDateApplied = true;
+    let filesToProcess = files;
+    if (files.length > remaining) {
+      filesToProcess = files.slice(0, remaining);
+      showToast(`Puoi aggiungere al massimo ${MAX_PHOTOS} foto: carico le prime ${remaining}.`, 'info');
+    } else {
+      showToast(
+        filesToProcess.length === 1
+          ? 'Elaborazione foto ed estrazione metadati EXIF...'
+          : `Elaborazione di ${filesToProcess.length} foto in corso...`,
+        'info'
+      );
     }
-  }
 
-  // Applica coordinate GPS EXIF se non ancora impostate
-  const withGps = newlyAdded.find((p) => p.exif?.hasGps);
-  if (state.location.lat === null && withGps) {
-    await applyCoordinates(withGps.exif.lat, withGps.exif.lng, 'exif', { autoGeocode: true });
-    showToast(
-      newlyAdded.length === 1
-        ? 'Foto aggiunta! Coordinate e luogo estratti dai metadati EXIF.'
-        : `${newlyAdded.length} foto aggiunte! Coordinate estratte dai metadati EXIF.`,
-      'success'
-    );
-  } else if (!hadPhotosBefore && state.location.lat === null) {
-    showToast('Foto senza GPS EXIF: provo a rilevare la posizione attuale...', 'info');
-    await triggerBrowserGps({ silent: false });
-  } else {
-    const msg =
-      newlyAdded.length === 1
-        ? `Foto aggiunta (${state.photos.length}/${MAX_PHOTOS}).`
-        : `${newlyAdded.length} foto aggiunte (${state.photos.length}/${MAX_PHOTOS}).`;
-    showToast(failedCount > 0 ? `${msg} (${failedCount} scartate)` : msg, 'success');
+    const hadPhotosBefore = state.photos.length > 0;
+    els.aiFeedback.hidden = true;
+
+    const newlyAdded = [];
+    let failedCount = 0;
+
+    for (const file of filesToProcess) {
+      try {
+        const processed = await processPhotoFile(file);
+        const item = { id: nextPhotoId++, ...processed };
+        state.photos.push(item);
+        newlyAdded.push(item);
+        renderPhotosUI();
+      } catch (err) {
+        failedCount += 1;
+        console.warn('Errore elaborazione foto:', err);
+      }
+    }
+
+    if (newlyAdded.length === 0) {
+      showToast('Impossibile elaborare le foto selezionate. Controlla che siano immagini valide.', 'error');
+      return;
+    }
+
+    // Applica data EXIF se presente e non ancora impostata da una foto
+    if (!state.hasExifDateApplied) {
+      const withDate = newlyAdded.find((p) => p.exif?.hasDate && p.exif?.timestamp);
+      if (withDate) {
+        els.fieldDatetime.value = toDatetimeLocalValue(withDate.exif.timestamp);
+        state.hasExifDateApplied = true;
+      }
+    }
+
+    // Applica coordinate GPS EXIF se non ancora impostate
+    const withGps = newlyAdded.find((p) => p.exif?.hasGps);
+    if (state.location.lat === null && withGps) {
+      await applyCoordinates(withGps.exif.lat, withGps.exif.lng, 'exif', { autoGeocode: true });
+      showToast(
+        newlyAdded.length === 1
+          ? 'Foto aggiunta! Coordinate e luogo estratti dai metadati EXIF.'
+          : `${newlyAdded.length} foto aggiunte! Coordinate estratte dai metadati EXIF.`,
+        'success'
+      );
+    } else if (!hadPhotosBefore && state.location.lat === null) {
+      showToast('Foto senza GPS EXIF: provo a rilevare la posizione attuale...', 'info');
+      await triggerBrowserGps({ silent: false });
+    } else {
+      const msg =
+        newlyAdded.length === 1
+          ? `Foto aggiunta (${state.photos.length}/${MAX_PHOTOS}).`
+          : `${newlyAdded.length} foto aggiunte (${state.photos.length}/${MAX_PHOTOS}).`;
+      showToast(failedCount > 0 ? `${msg} (${failedCount} scartate)` : msg, 'success');
+    }
+  } finally {
+    // Resetta l'input DOPO aver letto i file (evita invalidazione su Safari/Android)
+    inputEl.value = '';
   }
 }
 
@@ -912,7 +955,7 @@ async function handleSaveCleanup(event) {
 
     resetCleanupForm();
     showToast('Raccolta salvata! Grazie per aver ripulito la natura.', 'success');
-    switchView('impact', true);
+    switchView('personal', true);
     refreshCleanups({ silent: true });
   } catch (err) {
     els.saveErrorBox.textContent = err.message || 'Impossibile salvare la raccolta. Controlla la connessione e riprova.';
@@ -995,41 +1038,31 @@ function openMapPicker() {
 }
 
 /* ==========================================================================
-   Impact & Map Screen Rendering
+   Personal & Community Views Rendering
    ========================================================================== */
 
-function getScopedCleanups() {
-  if (state.impactScope === 'group') {
-    return state.cleanups;
-  }
+function getPersonalCleanups() {
   const me = (state.auth?.nome || '').trim().toLowerCase();
   return state.cleanups.filter((c) => c.nome.trim().toLowerCase() === me);
 }
 
-function renderImpactView() {
-  const scoped = getScopedCleanups();
-  const isGroup = state.impactScope === 'group';
-
-  els.toggleScopeMine.setAttribute('aria-pressed', String(!isGroup));
-  els.toggleScopeGroup.setAttribute('aria-pressed', String(isGroup));
-  els.impactSubtitle.textContent = isGroup
-    ? 'Contributo combinato di tutti gli amici del gruppo.'
-    : `Le raccolte registrate da ${state.auth?.nome || 'te'}.`;
-
+function computeSummaryStats(cleanups) {
   let totalKg = 0;
   let totalCo2 = 0;
   let totalWater = 0;
   let totalPieces = 0;
   let totalPlastica = 0;
   let totalMozziconi = 0;
+  const participants = new Set();
 
-  for (const c of scoped) {
+  for (const c of cleanups) {
     totalKg += c.peso_kg;
     totalCo2 += c.co2_kg;
     totalWater += c.acqua_litri;
     totalPlastica += c.plastica;
     totalMozziconi += c.mozziconi;
     totalPieces += c.plastica + c.metallo + c.vetro + c.mozziconi + c.indifferenziato;
+    if (c.nome) participants.add(c.nome.trim().toLowerCase());
   }
 
   const eq = calculateEquivalences({
@@ -1039,35 +1072,88 @@ function renderImpactView() {
     waterLiters: totalWater
   });
 
-  // KPI cards
-  els.kpiKg.textContent = formatKg(totalKg);
-  els.kpiCountSummary.textContent =
-    `${formatInt(scoped.length)} ${scoped.length === 1 ? 'raccolta' : 'raccolte'} · ${formatInt(totalPieces)} pezzi contati`;
-  els.kpiWater.textContent = formatLiters(totalWater);
-  els.kpiWaterSub.textContent =
-    eq.bathtubsEquivalent >= 2
-      ? `≈ ${formatInt(eq.bathtubsEquivalent)} vasche da bagno`
-      : `≈ ${formatInt(eq.showersEquivalent)} docce`;
-  els.kpiCo2.textContent = formatCo2(totalCo2);
-  els.kpiCo2Sub.textContent = `≈ ${formatInt(eq.carKmAvoided)} km in auto evitati`;
-
-  // Concrete Equivalences
-  renderEquivalences({ eq, totalWater, totalCo2, totalMozziconi });
-
-  // Leaderboard (Group mode)
-  els.leaderboardCard.hidden = !isGroup;
-  if (isGroup) {
-    renderLeaderboard(state.cleanups);
-  }
-
-  // Interactive Map
-  renderImpactMap(scoped);
-
-  // Recent History
-  renderHistoryList(scoped);
+  return {
+    totalKg,
+    totalCo2,
+    totalWater,
+    totalPieces,
+    totalPlastica,
+    totalMozziconi,
+    participantCount: participants.size,
+    eq
+  };
 }
 
-function renderEquivalences({ eq, totalWater, totalCo2, totalMozziconi }) {
+function renderActiveDataView() {
+  if (state.activeView === 'personal') {
+    renderPersonalView();
+  } else if (state.activeView === 'community') {
+    renderCommunityView();
+  }
+}
+
+function renderPersonalView() {
+  const mine = getPersonalCleanups();
+  const stats = computeSummaryStats(mine);
+
+  els.personalSubtitle.textContent = `Le raccolte registrate da ${state.auth?.nome || 'te'}.`;
+  els.personalKpiKg.textContent = formatKg(stats.totalKg);
+  els.personalKpiCountSummary.textContent =
+    `${formatInt(mine.length)} ${mine.length === 1 ? 'raccolta' : 'raccolte'} · ${formatInt(stats.totalPieces)} pezzi contati`;
+  els.personalKpiWater.textContent = formatLiters(stats.totalWater);
+  els.personalKpiWaterSub.textContent =
+    stats.eq.bathtubsEquivalent >= 2
+      ? `≈ ${formatInt(stats.eq.bathtubsEquivalent)} vasche da bagno`
+      : `≈ ${formatInt(stats.eq.showersEquivalent)} docce`;
+  els.personalKpiCo2.textContent = formatCo2(stats.totalCo2);
+  els.personalKpiCo2Sub.textContent = `≈ ${formatInt(stats.eq.carKmAvoided)} km in auto evitati`;
+
+  renderEquivalencesInto(els.personalEquivalencesList, stats);
+  renderPersonalMap(mine);
+  renderHistoryInto({
+    listEl: els.personalHistoryList,
+    countBadgeEl: els.personalHistoryCountBadge,
+    emptyEl: els.personalHistoryEmpty,
+    cleanups: mine,
+    mapState: personalMapState,
+    mapEl: els.personalMapEl
+  });
+}
+
+function renderCommunityView() {
+  const all = state.cleanups;
+  const stats = computeSummaryStats(all);
+
+  els.communitySubtitle.textContent =
+    stats.participantCount > 0
+      ? `Risultato collettivo costruito insieme da ${stats.participantCount} ${stats.participantCount === 1 ? 'partecipante' : 'partecipanti'}.`
+      : 'L’impatto costruito insieme da tutti i partecipanti.';
+
+  els.communityKpiKg.textContent = formatKg(stats.totalKg);
+  els.communityKpiCountSummary.textContent =
+    `${formatInt(all.length)} ${all.length === 1 ? 'raccolta' : 'raccolte'} · ${formatInt(stats.participantCount)} ${stats.participantCount === 1 ? 'partecipante' : 'partecipanti'} · ${formatInt(stats.totalPieces)} pezzi`;
+  els.communityKpiWater.textContent = formatLiters(stats.totalWater);
+  els.communityKpiWaterSub.textContent =
+    stats.eq.bathtubsEquivalent >= 2
+      ? `≈ ${formatInt(stats.eq.bathtubsEquivalent)} vasche da bagno`
+      : `≈ ${formatInt(stats.eq.showersEquivalent)} docce`;
+  els.communityKpiCo2.textContent = formatCo2(stats.totalCo2);
+  els.communityKpiCo2Sub.textContent = `≈ ${formatInt(stats.eq.carKmAvoided)} km in auto evitati`;
+
+  renderEquivalencesInto(els.communityEquivalencesList, stats);
+  renderCommunityMap(all);
+  renderContributorsList(all, stats.totalKg);
+  renderHistoryInto({
+    listEl: els.communityHistoryList,
+    countBadgeEl: els.communityHistoryCountBadge,
+    emptyEl: els.communityHistoryEmpty,
+    cleanups: all,
+    mapState: communityMapState,
+    mapEl: els.communityMapEl
+  });
+}
+
+function renderEquivalencesInto(listEl, { eq, totalWater, totalCo2, totalMozziconi }) {
   const items = [
     {
       icon: '🧴',
@@ -1094,7 +1180,7 @@ function renderEquivalences({ eq, totalWater, totalCo2, totalMozziconi }) {
     });
   }
 
-  els.equivalencesList.replaceChildren(
+  listEl.replaceChildren(
     ...items.map((item) => {
       const li = document.createElement('li');
       li.className = 'equiv-item';
@@ -1117,7 +1203,7 @@ function renderEquivalences({ eq, totalWater, totalCo2, totalMozziconi }) {
   );
 }
 
-function renderLeaderboard(allCleanups) {
+function renderContributorsList(allCleanups, communityTotalKg) {
   const map = new Map();
   for (const c of allCleanups) {
     const key = c.nome.trim().toLowerCase();
@@ -1133,22 +1219,23 @@ function renderLeaderboard(allCleanups) {
     map.set(key, prev);
   }
 
-  const ranked = [...map.values()].sort((a, b) => b.kg - a.kg || b.count - a.count);
-  const maxKg = ranked[0]?.kg || 1;
+  const contributors = [...map.values()].sort((a, b) => b.kg - a.kg || b.count - a.count);
+  const maxKg = contributors[0]?.kg || 1;
   const meKey = (state.auth?.nome || '').trim().toLowerCase();
 
-  els.leaderboardCount.textContent = `${ranked.length} ${ranked.length === 1 ? 'amico' : 'amici'}`;
+  els.communityMembersCount.textContent =
+    `${contributors.length} ${contributors.length === 1 ? 'partecipante' : 'partecipanti'}`;
 
-  if (ranked.length === 0) {
+  if (contributors.length === 0) {
     const li = document.createElement('li');
     li.className = 'empty-state';
-    li.textContent = 'Nessuna raccolta ancora registrata nel gruppo.';
-    els.leaderboardList.replaceChildren(li);
+    li.textContent = 'Nessuna raccolta ancora registrata nella community.';
+    els.communityContributorsList.replaceChildren(li);
     return;
   }
 
-  els.leaderboardList.replaceChildren(
-    ...ranked.map((entry, idx) => {
+  els.communityContributorsList.replaceChildren(
+    ...contributors.map((entry) => {
       const isMe = entry.nome.trim().toLowerCase() === meKey;
       const li = document.createElement('li');
       li.className = `leader-row ${isMe ? 'leader-row--me' : ''}`;
@@ -1159,17 +1246,20 @@ function renderLeaderboard(allCleanups) {
       const who = document.createElement('div');
       who.className = 'leader-row__who';
 
-      const rank = document.createElement('span');
-      rank.className = `leader-rank ${idx < 3 ? `leader-rank--${idx + 1}` : ''}`;
-      rank.textContent = String(idx + 1);
+      const avatar = document.createElement('span');
+      avatar.className = 'contributor-avatar';
+      avatar.setAttribute('aria-hidden', 'true');
+      avatar.textContent = (entry.nome.trim()[0] || '?').toUpperCase();
 
       const nameEl = document.createElement('span');
       nameEl.textContent = isMe ? `${entry.nome} (tu)` : entry.nome;
 
-      who.append(rank, nameEl);
+      who.append(avatar, nameEl);
 
       const right = document.createElement('div');
       right.style.textAlign = 'right';
+
+      const sharePct = communityTotalKg > 0 ? Math.round((entry.kg / communityTotalKg) * 100) : 0;
 
       const kgEl = document.createElement('div');
       kgEl.className = 'leader-row__metrics tnum';
@@ -1177,7 +1267,7 @@ function renderLeaderboard(allCleanups) {
 
       const subEl = document.createElement('div');
       subEl.className = 'leader-row__sub tnum';
-      subEl.textContent = `${entry.count} ${entry.count === 1 ? 'uscita' : 'uscite'} · ${formatLiters(entry.water)}`;
+      subEl.textContent = `${entry.count} ${entry.count === 1 ? 'uscita' : 'uscite'} · ${formatLiters(entry.water)}${sharePct > 0 ? ` · ${sharePct}%` : ''}`;
 
       right.append(kgEl, subEl);
       top.append(who, right);
@@ -1186,7 +1276,7 @@ function renderLeaderboard(allCleanups) {
       bar.className = 'leader-bar';
       const fill = document.createElement('div');
       fill.className = 'leader-bar__fill';
-      const pct = maxKg > 0 ? Math.max(6, Math.round((entry.kg / maxKg) * 100)) : 6;
+      const pct = maxKg > 0 ? Math.max(8, Math.round((entry.kg / maxKg) * 100)) : 8;
       fill.style.width = `${pct}%`;
       bar.append(fill);
 
@@ -1233,28 +1323,29 @@ function buildPopupHtml(c) {
   `;
 }
 
-function renderImpactMap(scopedCleanups) {
-  const geotagged = scopedCleanups.filter((c) => c.lat !== null && c.lng !== null);
-  els.mapPinsBadge.textContent = `${geotagged.length} ${geotagged.length === 1 ? 'pin' : 'pin'}`;
-  els.mapEmptyNote.hidden = geotagged.length > 0;
+function renderCleanupsMap(mapState, { mapEl, pinsBadgeEl, emptyNoteEl, cleanups, defaultEmptyText }) {
+  const geotagged = cleanups.filter((c) => c.lat !== null && c.lng !== null);
+  pinsBadgeEl.textContent = `${geotagged.length} pin`;
+  emptyNoteEl.hidden = geotagged.length > 0;
+  emptyNoteEl.textContent = defaultEmptyText;
 
   if (!window.L) {
-    els.mapEmptyNote.hidden = false;
-    els.mapEmptyNote.textContent = 'Mappa non disponibile senza connessione internet.';
+    emptyNoteEl.hidden = false;
+    emptyNoteEl.textContent = 'Mappa non disponibile senza connessione internet.';
     return;
   }
 
-  if (!impactMap) {
-    impactMap = window.L.map(els.impactMapEl, { zoomControl: true }).setView([42.5, 12.5], 5);
+  if (!mapState.map) {
+    mapState.map = window.L.map(mapEl, { zoomControl: true }).setView([42.5, 12.5], 5);
     window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 19
-    }).addTo(impactMap);
-    impactMarkersLayer = window.L.layerGroup().addTo(impactMap);
+    }).addTo(mapState.map);
+    mapState.layer = window.L.layerGroup().addTo(mapState.map);
   }
 
-  impactMarkersLayer.clearLayers();
-  impactMarkersById.clear();
+  mapState.layer.clearLayers();
+  mapState.markersById.clear();
 
   const meKey = (state.auth?.nome || '').trim().toLowerCase();
   const bounds = [];
@@ -1270,31 +1361,51 @@ function renderImpactMap(scopedCleanups) {
       autoPanPaddingTopLeft: [48, 16],
       autoPanPaddingBottomRight: [16, 16]
     });
-    marker.addTo(impactMarkersLayer);
-    impactMarkersById.set(c.id, marker);
+    marker.addTo(mapState.layer);
+    mapState.markersById.set(c.id, marker);
     bounds.push([c.lat, c.lng]);
   }
 
   if (bounds.length === 1) {
-    impactMap.setView(bounds[0], 13);
+    mapState.map.setView(bounds[0], 13);
   } else if (bounds.length > 1) {
-    impactMap.fitBounds(bounds, { padding: [32, 32], maxZoom: 14 });
+    mapState.map.fitBounds(bounds, { padding: [32, 32], maxZoom: 14 });
   } else {
-    impactMap.setView([42.5, 12.5], 5);
+    mapState.map.setView([42.5, 12.5], 5);
   }
 }
 
-function renderHistoryList(scopedCleanups) {
-  const recent = scopedCleanups.slice(0, 25);
-  els.historyCountBadge.textContent = String(scopedCleanups.length);
-  els.historyEmpty.hidden = recent.length > 0;
+function renderPersonalMap(mineCleanups) {
+  renderCleanupsMap(personalMapState, {
+    mapEl: els.personalMapEl,
+    pinsBadgeEl: els.personalMapPinsBadge,
+    emptyNoteEl: els.personalMapEmptyNote,
+    cleanups: mineCleanups,
+    defaultEmptyText: 'Non hai ancora raccolte geotaggate. Quando registri una raccolta con GPS comparirà qui.'
+  });
+}
+
+function renderCommunityMap(allCleanups) {
+  renderCleanupsMap(communityMapState, {
+    mapEl: els.communityMapEl,
+    pinsBadgeEl: els.communityMapPinsBadge,
+    emptyNoteEl: els.communityMapEmptyNote,
+    cleanups: allCleanups,
+    defaultEmptyText: 'Nessuna raccolta geotaggata ancora nella community. Le uscite con GPS compariranno qui come pin cliccabili.'
+  });
+}
+
+function renderHistoryInto({ listEl, countBadgeEl, emptyEl, cleanups, mapState, mapEl }) {
+  const recent = cleanups.slice(0, 25);
+  countBadgeEl.textContent = String(cleanups.length);
+  emptyEl.hidden = recent.length > 0;
 
   if (recent.length === 0) {
-    els.historyList.replaceChildren();
+    listEl.replaceChildren();
     return;
   }
 
-  els.historyList.replaceChildren(
+  listEl.replaceChildren(
     ...recent.map((c) => {
       const li = document.createElement('li');
       li.className = 'history-item';
@@ -1355,10 +1466,10 @@ function renderHistoryList(scopedCleanups) {
         btn.className = 'btn btn--secondary btn--sm';
         btn.textContent = 'Mostra su mappa';
         btn.addEventListener('click', () => {
-          const marker = impactMarkersById.get(c.id);
-          els.impactMapEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          if (impactMap && marker) {
-            impactMap.setView([c.lat, c.lng], 14, { animate: true });
+          const marker = mapState.markersById.get(c.id);
+          mapEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (mapState.map && marker) {
+            mapState.map.setView([c.lat, c.lng], 14, { animate: true });
             marker.openPopup();
           }
         });
@@ -1537,8 +1648,8 @@ function bindEvents() {
     els.loginNome.focus();
   });
 
-  // Bottom Navigation
-  [els.navBtnNew, els.navBtnImpact].forEach((btn) => {
+  // Bottom Navigation (Personale | + Raccolta | Community)
+  [els.navBtnPersonal, els.navBtnNew, els.navBtnCommunity].forEach((btn) => {
     btn.addEventListener('click', () => {
       switchView(btn.dataset.view, true);
     });
@@ -1631,26 +1742,20 @@ function bindEvents() {
 
   els.cleanupForm.addEventListener('submit', handleSaveCleanup);
 
-  // Impact view scope toggle & refresh
-  els.toggleScopeMine.addEventListener('click', () => {
-    state.impactScope = 'mine';
-    renderImpactView();
-  });
-
-  els.toggleScopeGroup.addEventListener('click', () => {
-    state.impactScope = 'group';
-    renderImpactView();
-  });
-
-  els.btnRefreshData.addEventListener('click', () => refreshCleanups({ silent: false }));
+  // Personal & Community refresh buttons
+  els.btnRefreshPersonal.addEventListener('click', () => refreshCleanups({ silent: false }));
+  els.btnRefreshCommunity.addEventListener('click', () => refreshCleanups({ silent: false }));
 }
 
 function registerServiceWorker() {
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch((err) => {
-        console.warn('Service Worker non registrato:', err);
-      });
+      navigator.serviceWorker
+        .register('./sw.js', { updateViaCache: 'none' })
+        .then((reg) => reg.update().catch(() => {}))
+        .catch((err) => {
+          console.warn('Service Worker non registrato:', err);
+        });
     });
   }
 }
