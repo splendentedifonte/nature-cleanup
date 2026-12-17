@@ -135,8 +135,6 @@ function createEmptyBagEntry() {
   };
 }
 
-const initialEntry = createEmptyLooseEntry();
-
 const state = {
   auth: null, // { nome, password }
   authMode: 'login', // 'login' | 'signup'
@@ -173,9 +171,9 @@ const state = {
     lng: null,
     source: null // 'exif' | 'gps' | 'search' | 'manual'
   },
-  // Raccolta mista unificata (Sacchi + Sfusi / Foto nella stessa uscita)
-  cleanupEntries: [initialEntry],
-  activeEntryId: initialEntry.id,
+  // Raccolta mista unificata (parte vuota di default: l'utente aggiunge Sacchi o Sfusi)
+  cleanupEntries: [],
+  activeEntryId: null,
   // Modalità Segnalazione
   reportPhotos: [],
   reportAiCalls: 0,
@@ -300,6 +298,7 @@ const els = {
   totalPiecesBadge: $('total-pieces-badge'),
   summaryTotalWeight: $('summary-total-weight'),
   summaryModeLabel: $('summary-mode-label'),
+  summaryBreakdownLine: $('summary-breakdown-line'),
   summaryMaterialsChips: $('summary-materials-chips'),
   fieldNote: $('field-note'),
 
@@ -2113,7 +2112,7 @@ function buildLooseEntryBody(entry) {
   wRow.className = 'entry-weight-row';
   const wLbl = document.createElement('label');
   wLbl.htmlFor = 'entry-peso-' + entry.id;
-  wLbl.textContent = 'Peso voce';
+  wLbl.textContent = 'Peso (kg)';
   const wWrap = document.createElement('div');
   wWrap.className = 'entry-weight-input';
   const wInput = document.createElement('input');
@@ -2452,7 +2451,7 @@ function renderEntriesList() {
       const isOpen = entry.id === state.activeEntryId;
 
       const card = document.createElement('div');
-      card.className = ('bag-card ' + (isOpen ? 'bag-card--open' : '')).trim();
+      card.className = ('bag-card ' + (entry.kind === 'bag' ? 'entry-card--bag' : 'entry-card--loose') + (isOpen ? ' bag-card--open' : '')).trim();
       card.dataset.entryId = String(entry.id);
 
       const header = document.createElement('div');
@@ -2484,25 +2483,23 @@ function renderEntriesList() {
 
       header.append(toggleBtn);
 
-      if (state.cleanupEntries.length > 1) {
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'icon-btn icon-btn--subtle bag-card__remove';
-        delBtn.setAttribute('aria-label', 'Elimina ' + (entry.kind === 'bag' ? 'Sacco' : 'Sfuso') + ' ' + idx);
-        delBtn.textContent = '×';
-        delBtn.addEventListener('click', () => {
-          soundFx.playError();
-          state.cleanupEntries = state.cleanupEntries.filter((x) => x.id !== entry.id);
-          if (state.activeEntryId === entry.id) {
-            state.activeEntryId = state.cleanupEntries[0]?.id ?? null;
-          }
-          syncExifBadge();
-          syncCleanupHazardsBanner();
-          renderEntriesList();
-          updateLiveImpactPreview();
-        });
-        header.append(delBtn);
-      }
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'icon-btn icon-btn--subtle bag-card__remove';
+      delBtn.setAttribute('aria-label', 'Elimina ' + (entry.kind === 'bag' ? 'Sacco' : 'Sfuso') + ' ' + idx);
+      delBtn.textContent = '×';
+      delBtn.addEventListener('click', () => {
+        soundFx.playError();
+        state.cleanupEntries = state.cleanupEntries.filter((x) => x.id !== entry.id);
+        if (state.activeEntryId === entry.id) {
+          state.activeEntryId = state.cleanupEntries[0]?.id ?? null;
+        }
+        syncExifBadge();
+        syncCleanupHazardsBanner();
+        renderEntriesList();
+        updateLiveImpactPreview();
+      });
+      header.append(delBtn);
 
       card.append(header);
       if (isOpen) {
@@ -2519,51 +2516,56 @@ function renderEntriesList() {
 
 const TOUR_STEPS = [
   {
+    page: 'Nuova Raccolta',
+    view: 'new',
+    selector: '#entries-add-bar',
+    title: 'Inizia una raccolta',
+    body: 'La lista parte sempre vuota: premi "+ Sacco" per un sacco chiuso oppure "+ Sfuso" per foto e rifiuti singoli. Puoi mescolarli liberamente nella stessa uscita.'
+  },
+  {
+    page: 'Nuova Raccolta',
+    view: 'new',
+    selector: '#cleanup-summary-card',
+    title: 'Foto, pesi e riepilogo',
+    body: 'Dentro ogni scheda aggiungi foto (l’IA conta i materiali per te) o inserisci il peso. Qui vedi subito il riepilogo diviso tra sacchi e oggetti sfusi prima di salvare.'
+  },
+  {
+    page: 'Nuova Raccolta',
+    view: 'new',
+    selector: '#entry-mode-toggle',
+    title: 'Segnala ciò che non puoi raccogliere',
+    body: 'Trovi rifiuti ingombranti o una discarica? Passa a "Segnalazione" qui in alto per salvarla sulla mappa con foto e attrezzatura consigliata.'
+  },
+  {
+    page: 'Mappa',
+    view: 'map',
+    selector: '#map-floating-filters',
+    title: 'Tutte le uscite sulla mappa',
+    body: 'Qui finiscono le raccolte e le segnalazioni. Usa i filtri in alto per scegliere cosa mostrare e tocca qualsiasi segnaposto per leggere i dettagli.'
+  },
+  {
+    page: 'Impatto',
     view: 'impact',
     scope: 'me',
     selector: '#impact-scope-toggle',
     title: 'Io o Community',
-    body: 'Passa in un tocco dai tuoi risultati personali a quelli collettivi del gruppo, senza salti verticali.'
+    body: 'Passa in un attimo dai tuoi risultati personali a quelli di tutto il gruppo. I filtri temporali subito sotto aggiornano subito tutti i numeri.'
   },
   {
+    page: 'Impatto',
     view: 'impact',
     scope: 'me',
     selector: '#impact-hero-trio',
-    title: 'Il tuo impatto a colpo d’occhio',
-    body: 'Acqua protetta, chili e pezzi rimossi, e l’albero della CO₂e evitata che cresce con i tuoi progressi.'
+    title: 'I tre numeri chiave',
+    body: 'A sinistra l’acqua protetta, al centro i chili e i pezzi rimossi, a destra la CO₂e evitata con l’albero che cresce man mano che ti avvicini all’obiettivo.'
   },
   {
-    view: 'impact',
-    scope: 'me',
-    selector: '#impact-trend-card',
-    title: 'Andamento e motivazione',
-    body: 'Esplora la curva del periodo per kg, CO₂e, acqua o uscite, e tocca la frase sopra per cambiarla.'
-  },
-  {
-    view: 'impact',
-    scope: 'me',
-    selector: '#personal-footprint-card',
-    title: 'Impronta e Partecipanti',
-    body: 'Qui confronti la tua impronta annuale privata con le raccolte. In Community trovi gli obiettivi del gruppo.'
-  },
-  {
-    view: 'new',
-    selector: '#entries-add-bar',
-    title: 'Nuova Raccolta mista',
-    body: 'Con il tasto + centrale puoi combinare liberamente più sacchi e rifiuti sfusi o foto nella stessa uscita.'
-  },
-  {
-    view: 'map',
-    selector: '#map-floating-filters',
-    title: 'Mappa a tutto schermo',
-    body: 'Filtra raccolte e segnalazioni con le pillole in alto e tocca qualsiasi pin per leggere i dettagli completi.'
-  },
-  {
+    page: 'Impatto',
     view: 'impact',
     scope: 'me',
     selector: '#btn-account-settings',
-    title: 'Impostazioni e Suoni UI',
-    body: 'Tocca il tuo nome per password, permessi GPS, obiettivo acqua annuale e per attivare o disattivare i suoni.'
+    title: 'Andamento, impronta e account',
+    body: 'Scorrendo trovi i grafici di andamento e la tua impronta annuale privata. Qui in alto invece gestisci password, GPS, suoni UI e riapri la guida dal tasto "?".'
   }
 ];
 
@@ -2625,7 +2627,7 @@ function goToTourStep(index) {
   }
   switchView(step.view, false);
 
-  els.tourStepCounter.textContent = (clamped + 1) + ' / ' + TOUR_STEPS.length;
+  els.tourStepCounter.textContent = step.page + ' · ' + (clamped + 1) + '/' + TOUR_STEPS.length;
   els.tourTitle.textContent = step.title;
   els.tourBody.textContent = step.body;
   els.btnTourPrev.hidden = clamped === 0;
@@ -2706,13 +2708,21 @@ function updateLiveImpactPreview() {
     waterLiters: impact.acqua_litri
   });
 
-  const hasBags = state.cleanupEntries.some((e) => e.kind === 'bag');
-  const hasLoose = state.cleanupEntries.some((e) => e.kind === 'loose');
-  const modeLabel = hasBags && hasLoose ? 'Mista' : hasBags ? 'Sacchi' : 'Foto / Manuale';
+  const bagCount = state.cleanupEntries.filter((e) => e.kind === 'bag').length;
+  const looseEntries = state.cleanupEntries.filter((e) => e.kind === 'loose');
+  const looseObjectsCount = looseEntries.reduce((sum, e) => sum + getEntryTotalPieces(e), 0);
+  const hasBags = bagCount > 0;
+  const hasLoose = looseEntries.length > 0;
+  const modeLabel = !hasBags && !hasLoose ? 'Vuota' : hasBags && hasLoose ? 'Mista' : hasBags ? 'Sacchi' : 'Sfusi';
 
   els.totalPiecesBadge.textContent = `${formatInt(impact.totalPieces)} ${impact.totalPieces === 1 ? 'pezzo' : 'pezzi'}`;
   els.summaryTotalWeight.textContent = formatKg(vals.peso_kg);
   els.summaryModeLabel.textContent = modeLabel;
+  if (els.summaryBreakdownLine) {
+    const bagTxt = `${formatInt(bagCount)} ${bagCount === 1 ? 'sacco' : 'sacchi'}`;
+    const looseTxt = `${formatInt(looseObjectsCount)} ${looseObjectsCount === 1 ? 'oggetto sfuso' : 'oggetti sfusi'}`;
+    els.summaryBreakdownLine.textContent = `${bagTxt} · ${looseTxt}`;
+  }
 
   const chipParts = MATERIAL_FIELDS
     .filter((f) => vals[f.key] > 0)
@@ -2759,9 +2769,8 @@ function updateLiveImpactPreview() {
 
 function resetCleanupForm() {
   els.cleanupForm.reset();
-  const fresh = createEmptyLooseEntry();
-  state.cleanupEntries = [fresh];
-  state.activeEntryId = fresh.id;
+  state.cleanupEntries = [];
+  state.activeEntryId = null;
   state.hasExifDateApplied = false;
   state.editingCleanupId = null;
   state.editingBaseAiCalls = 0;

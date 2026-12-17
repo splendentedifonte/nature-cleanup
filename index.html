@@ -34,7 +34,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=15">
+  <link rel="stylesheet" href="./styles.css?v=16">
 </head>
 <body>
   <!-- Sfondo atmosferico botanico/lagunare -->
@@ -254,7 +254,7 @@
         </div>
 
         <!-- Selettore principale: Raccolta vs Segnalazione -->
-        <div class="segmented-toggle" role="group" aria-label="Tipo di registrazione">
+        <div id="entry-mode-toggle" class="segmented-toggle" role="group" aria-label="Tipo di registrazione">
           <button type="button" id="tab-entry-cleanup" class="segmented-toggle__btn" aria-pressed="true">
             Raccolta
           </button>
@@ -279,7 +279,7 @@
               <h2 class="card__title">Voci della raccolta</h2>
               <div style="display:flex;align-items:center;gap:0.35rem;">
                 <span id="exif-badge" class="card__badge" hidden>EXIF</span>
-                <span id="entries-summary-badge" class="card__badge tnum">1 voce</span>
+                <span id="entries-summary-badge" class="card__badge tnum">0 voci</span>
               </div>
             </div>
 
@@ -290,13 +290,13 @@
               </button>
               <button type="button" id="btn-add-loose-entry" class="entries-add-btn entries-add-btn--loose">
                 <svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
-                <span>+ Sfuso / Foto</span>
+                <span>+ Sfuso</span>
               </button>
             </div>
 
-            <div id="entries-list" class="bags-list"></div>
-            <p id="entries-empty-hint" class="entries-empty-hint" hidden>
-              Aggiungi almeno un sacco o un rifiuto sfuso / foto per iniziare.
+            <div id="entries-list" class="bags-list" hidden></div>
+            <p id="entries-empty-hint" class="entries-empty-hint">
+              Aggiungi un sacco o un rifiuto sfuso.
             </p>
 
             <div id="entries-live-totals" class="bags-live-totals tnum" aria-live="polite">
@@ -447,7 +447,7 @@
           </div>
 
           <!-- 4. RIEPILOGO TOTALE & IMPATTO IN TEMPO REALE -->
-          <div class="card">
+          <div id="cleanup-summary-card" class="card">
             <div class="card__header">
               <h2 class="card__title">Riepilogo e impatto</h2>
               <span id="total-pieces-badge" class="card__badge tnum">0 pezzi</span>
@@ -455,8 +455,9 @@
 
             <div class="summary-hero-row">
               <strong id="summary-total-weight" class="summary-hero-weight tnum">0 kg</strong>
-              <span id="summary-mode-label" class="card__badge">Foto / Manuale</span>
+              <span id="summary-mode-label" class="card__badge">Vuota</span>
             </div>
+            <p id="summary-breakdown-line" class="summary-breakdown-line tnum">0 sacchi · 0 oggetti sfusi</p>
             <div id="summary-materials-chips" class="summary-materials-chips" hidden></div>
 
             <div class="impact-preview">
@@ -736,7 +737,7 @@
                     <stop offset="100%" stop-color="#2b82a3" stop-opacity="0.3"/>
                   </linearGradient>
                 </defs>
-                <path d="M0 10 C 30 3, 30 3, 60 10 C 90 17, 90 17, 120 10 C 150 3, 150 3, 180 10 C 210 17, 210 17, 240 10 L 240 120 L 0 120 Z" fill="url(#lakeWaveGrad)"/>
+                <path d="M 0 12 C 30 4, 30 4, 60 12 C 90 20, 90 20, 120 12 C 150 4, 150 4, 180 12 C 210 20, 210 20, 240 12 L 240 120 L 0 120 Z" fill="url(#lakeWaveGrad)"/>
               </svg>
             </div>
             <div class="hero-tile__content">
@@ -1403,6 +1404,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=15"></script>
+  <script type="module" src="./app.js?v=16"></script>
 </body>
 </html>
