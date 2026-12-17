@@ -2515,103 +2515,207 @@ function renderEntriesList() {
    ========================================================================== */
 
 const TOUR_STEPS = [
+  // SEZIONE A — Panoramica barra in basso
+  {
+    page: 'Navigazione',
+    view: 'new',
+    selector: '#nav-btn-impact',
+    fixed: true,
+    title: 'Impatto',
+    body: 'Qui trovi il riepilogo di quello che hai raccolto tu e i risultati raggiunti da tutto il gruppo.'
+  },
+  {
+    page: 'Navigazione',
+    view: 'new',
+    selector: '#nav-btn-new',
+    fixed: true,
+    round: true,
+    title: 'Registra un’uscita',
+    body: 'Tocca il pulsante + al centro per registrare una raccolta o inviare una segnalazione.'
+  },
+  {
+    page: 'Navigazione',
+    view: 'new',
+    selector: '#nav-btn-map',
+    fixed: true,
+    title: 'Mappa',
+    body: 'Apre la mappa a schermo intero con tutti i luoghi in cui sono state registrate raccolte e segnalazioni.'
+  },
+
+  // SEZIONE B — Tab Nuova Raccolta e Segnalazioni
+  {
+    page: 'Nuova Raccolta',
+    view: 'new',
+    selector: '#entry-mode-toggle',
+    title: 'Raccolta o Segnalazione',
+    body: 'Scegli Raccolta per segnare i rifiuti che hai già portato via, oppure Segnalazione per qualcosa che non puoi raccogliere subito.'
+  },
   {
     page: 'Nuova Raccolta',
     view: 'new',
     selector: '#entries-add-bar',
-    title: 'Inizia una raccolta',
-    body: 'La lista parte sempre vuota: premi "+ Sacco" per un sacco chiuso oppure "+ Sfuso" per foto e rifiuti singoli. Puoi mescolarli liberamente nella stessa uscita.'
+    title: 'Aggiungi sacchi e sfusi',
+    body: 'La lista parte vuota: premi "+ Sacco" per un sacco chiuso o "+ Sfuso" per i rifiuti singoli. Puoi aggiungerne quanti vuoi nella stessa uscita.'
+  },
+  {
+    page: 'Nuova Raccolta',
+    view: 'new',
+    selector: '#entries-section-card',
+    title: 'Foto e stima automatica',
+    body: 'Dentro ogni scheda puoi scattare una foto per far stimare i materiali in automatico, oppure scrivere peso e quantità a mano.'
   },
   {
     page: 'Nuova Raccolta',
     view: 'new',
     selector: '#cleanup-summary-card',
-    title: 'Foto, pesi e riepilogo',
-    body: 'Dentro ogni scheda aggiungi foto (l’IA conta i materiali per te) o inserisci il peso. Qui vedi subito il riepilogo diviso tra sacchi e oggetti sfusi prima di salvare.'
+    title: 'Posizione e riepilogo finale',
+    body: 'Scegli il luogo con il GPS o sulla mappa, poi controlla qui il totale tra sacchi e oggetti sfusi prima di salvare.'
   },
-  {
-    page: 'Nuova Raccolta',
-    view: 'new',
-    selector: '#entry-mode-toggle',
-    title: 'Segnala ciò che non puoi raccogliere',
-    body: 'Trovi rifiuti ingombranti o una discarica? Passa a "Segnalazione" qui in alto per salvarla sulla mappa con foto e attrezzatura consigliata.'
-  },
+
+  // SEZIONE C — Tab Mappa
   {
     page: 'Mappa',
     view: 'map',
     selector: '#map-floating-filters',
-    title: 'Tutte le uscite sulla mappa',
-    body: 'Qui finiscono le raccolte e le segnalazioni. Usa i filtri in alto per scegliere cosa mostrare e tocca qualsiasi segnaposto per leggere i dettagli.'
+    fixed: true,
+    title: 'Filtri sulla mappa',
+    body: 'Con le pillole in alto puoi filtrare tra raccolte, segnalazioni aperte, segnalazioni risolte oppure solo le tue.'
   },
+  {
+    page: 'Mappa',
+    view: 'map',
+    selector: '#unified-map',
+    fixed: true,
+    spotlightMode: 'map-center',
+    title: 'Pin e dettagli',
+    body: 'Tocca qualsiasi pin sulla mappa per aprire la scheda completa con luogo, materiali e note.'
+  },
+
+  // SEZIONE D — Tab Impatto
   {
     page: 'Impatto',
     view: 'impact',
     scope: 'me',
     selector: '#impact-scope-toggle',
     title: 'Io o Community',
-    body: 'Passa in un attimo dai tuoi risultati personali a quelli di tutto il gruppo. I filtri temporali subito sotto aggiornano subito tutti i numeri.'
+    body: 'Passa dai tuoi dati personali a quelli di tutto il gruppo. Subito sotto puoi scegliere il periodo da consultare.'
   },
   {
     page: 'Impatto',
     view: 'impact',
     scope: 'me',
     selector: '#impact-hero-trio',
-    title: 'I tre numeri chiave',
-    body: 'A sinistra l’acqua protetta, al centro i chili e i pezzi rimossi, a destra la CO₂e evitata con l’albero che cresce man mano che ti avvicini all’obiettivo.'
+    title: 'I tre numeri principali',
+    body: 'A sinistra vedi l’acqua protetta, al centro chili e pezzi rimossi, a destra la CO₂e evitata con l’albero che cresce con te.'
+  },
+  {
+    page: 'Impatto',
+    view: 'impact',
+    scope: 'me',
+    selector: '#impact-trend-card',
+    title: 'Grafico Andamento',
+    body: 'Osserva l’andamento nel periodo scelto cambiando metrica in basso tra chili, CO₂e, acqua e uscite.'
+  },
+  {
+    page: 'Impatto',
+    view: 'impact',
+    scope: 'me',
+    selector: '#personal-footprint-card',
+    title: 'Impronta e partecipanti',
+    body: 'Qui aggiorni la tua impronta annuale privata; nella vista Community trovi invece gli obiettivi e i partecipanti del gruppo.'
   },
   {
     page: 'Impatto',
     view: 'impact',
     scope: 'me',
     selector: '#btn-account-settings',
-    title: 'Andamento, impronta e account',
-    body: 'Scorrendo trovi i grafici di andamento e la tua impronta annuale privata. Qui in alto invece gestisci password, GPS, suoni UI e riapri la guida dal tasto "?".'
+    fixed: true,
+    title: 'Impostazioni e suoni',
+    body: 'Tocca il tuo nome in alto a destra per password, GPS, obiettivo acqua e suoni dell’app. Dal tasto "?" accanto puoi riaprire questa guida.'
   }
 ];
 
-let tourRepositionTimer = null;
+let tourTimers = [];
 
-function positionTourSpotlight(selector) {
-  if (!state.tourActive) return;
-  const target = document.querySelector(selector);
-  if (!target) return;
-  const rect = target.getBoundingClientRect();
-  const pad = 6;
-  const top = Math.max(4, rect.top - pad);
-  const left = Math.max(4, rect.left - pad);
-  const width = Math.min(window.innerWidth - 8, rect.width + pad * 2);
-  const height = Math.min(window.innerHeight - 8, rect.height + pad * 2);
+function clearTourTimers() {
+  for (const id of tourTimers) window.clearTimeout(id);
+  tourTimers = [];
+}
+
+function positionTourSpotlight(step) {
+  if (!state.tourActive || !step) return;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  let top;
+  let left;
+  let width;
+  let height;
+  let radius = step.round ? '28px' : '16px';
+
+  if (step.spotlightMode === 'map-center') {
+    const safeTop = 128;
+    width = Math.min(260, vw - 64);
+    height = Math.min(210, Math.max(150, vh * 0.25));
+    left = (vw - width) / 2;
+    top = safeTop;
+    radius = '22px';
+  } else {
+    const target = document.querySelector(step.selector);
+    if (!target) return;
+    const rect = target.getBoundingClientRect();
+    const pad = 6;
+    top = step.fixed ? Math.max(6, rect.top - pad) : Math.max(60, rect.top - pad);
+    left = Math.max(6, rect.left - pad);
+    width = Math.min(vw - 12, rect.width + pad * 2);
+    const maxSpotH = step.fixed ? vh - 20 : Math.min(vh - 280, 420);
+    height = Math.min(maxSpotH, rect.height + pad * 2);
+    if (!step.fixed && top + height > vh - 76) {
+      top = Math.max(64, vh - 76 - height);
+    }
+  }
 
   els.tourSpotlight.style.top = Math.round(top) + 'px';
   els.tourSpotlight.style.left = Math.round(left) + 'px';
   els.tourSpotlight.style.width = Math.round(width) + 'px';
   els.tourSpotlight.style.height = Math.round(height) + 'px';
+  els.tourSpotlight.style.borderRadius = radius;
 
   const tipRect = els.tourTooltip.getBoundingClientRect();
   const tipH = tipRect.height || 168;
-  const tipW = tipRect.width || Math.min(340, window.innerWidth - 24);
-  const margin = 12;
-  const spaceBelow = window.innerHeight - (top + height) - 82;
-  const spaceAbove = top - 64;
+  const tipW = tipRect.width || Math.min(340, vw - 24);
+  const gap = 12;
+  const isBottomNav = step.selector.startsWith('#nav-btn-');
+  const isHeader = step.selector === '#btn-account-settings';
+  const bottomLimit = isBottomNav ? top - gap : vh - 82;
+  const topLimit = isHeader ? top + height + gap : 62;
 
   let tipTop;
-  if (spaceBelow >= tipH + margin) {
-    tipTop = top + height + margin;
-  } else if (spaceAbove >= tipH + margin) {
-    tipTop = top - tipH - margin;
+  if (isBottomNav) {
+    tipTop = Math.max(16, top - tipH - gap);
+  } else if (isHeader) {
+    tipTop = Math.min(vh - tipH - 20, top + height + gap);
   } else {
-    tipTop = Math.max(66, Math.min(window.innerHeight - tipH - 86, (window.innerHeight - tipH) / 2));
+    const spaceBelow = bottomLimit - (top + height);
+    const spaceAbove = top - topLimit;
+    if (spaceBelow >= tipH + gap) {
+      tipTop = top + height + gap;
+    } else if (spaceAbove >= tipH + gap) {
+      tipTop = top - tipH - gap;
+    } else if (spaceBelow >= spaceAbove) {
+      tipTop = Math.min(vh - tipH - 82, top + height + gap);
+    } else {
+      tipTop = Math.max(62, top - tipH - gap);
+    }
   }
-  const tipLeft = Math.max(12, Math.min(window.innerWidth - tipW - 12, left + width / 2 - tipW / 2));
 
+  const tipLeft = Math.max(12, Math.min(vw - tipW - 12, left + width / 2 - tipW / 2));
   els.tourTooltip.style.top = Math.round(tipTop) + 'px';
   els.tourTooltip.style.left = Math.round(tipLeft) + 'px';
 }
 
 function handleTourResize() {
   if (!state.tourActive) return;
-  const step = TOUR_STEPS[state.tourIndex];
-  if (step) positionTourSpotlight(step.selector);
+  positionTourSpotlight(TOUR_STEPS[state.tourIndex]);
 }
 
 function goToTourStep(index) {
@@ -2625,7 +2729,11 @@ function goToTourStep(index) {
   if (step.view === 'new') {
     setNewEntryMode('cleanup');
   }
+  const viewChanged = state.activeView !== step.view;
   switchView(step.view, false);
+  if (viewChanged && step.view !== 'map') {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
 
   els.tourStepCounter.textContent = step.page + ' · ' + (clamped + 1) + '/' + TOUR_STEPS.length;
   els.tourTitle.textContent = step.title;
@@ -2633,17 +2741,19 @@ function goToTourStep(index) {
   els.btnTourPrev.hidden = clamped === 0;
   els.btnTourNext.textContent = clamped === TOUR_STEPS.length - 1 ? 'Fine' : 'Avanti';
 
-  window.clearTimeout(tourRepositionTimer);
-  tourRepositionTimer = window.setTimeout(() => {
+  clearTourTimers();
+  tourTimers.push(window.setTimeout(() => {
     if (!state.tourActive) return;
-    const target = document.querySelector(step.selector);
-    if (target && step.view !== 'map') {
-      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (!step.fixed) {
+      const target = document.querySelector(step.selector);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
     }
-    positionTourSpotlight(step.selector);
-    window.setTimeout(() => positionTourSpotlight(step.selector), 260);
-    window.setTimeout(() => positionTourSpotlight(step.selector), 480);
-  }, 90);
+    positionTourSpotlight(step);
+    tourTimers.push(window.setTimeout(() => positionTourSpotlight(step), 260));
+    tourTimers.push(window.setTimeout(() => positionTourSpotlight(step), 520));
+  }, 80));
 }
 
 function startGuidedTour() {
@@ -2658,10 +2768,21 @@ function startGuidedTour() {
 function stopGuidedTour() {
   if (!state.tourActive) return;
   state.tourActive = false;
-  window.clearTimeout(tourRepositionTimer);
+  clearTourTimers();
   window.removeEventListener('resize', handleTourResize);
   window.removeEventListener('scroll', handleTourResize);
   if (els.tourOverlay) els.tourOverlay.hidden = true;
+  if (els.tourSpotlight) {
+    els.tourSpotlight.style.top = '';
+    els.tourSpotlight.style.left = '';
+    els.tourSpotlight.style.width = '';
+    els.tourSpotlight.style.height = '';
+    els.tourSpotlight.style.borderRadius = '';
+  }
+  if (els.tourTooltip) {
+    els.tourTooltip.style.top = '';
+    els.tourTooltip.style.left = '';
+  }
 }
 
 function renderNetBalancePanel({

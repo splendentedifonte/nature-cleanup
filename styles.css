@@ -3336,6 +3336,10 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
   gap: 0.5rem;
 }
 
+.tour-tooltip__actions #btn-tour-next {
+  margin-inline-start: auto;
+}
+
 /* Touch & Reduced Motion */
 @media (pointer: coarse) {
   .input, .btn, .stepper__btn, .stepper__input, .time-chip, .trend-pill, .equip-pill,
