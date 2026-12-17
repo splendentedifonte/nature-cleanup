@@ -727,7 +727,7 @@ function triggerCelebrationFx(btnEl) {
   }
   if (!els.fxOverlay) return;
   const angles = [0, 45, 90, 135, 180, 225, 270, 315];
-  const colors = ['#34d399', '#10b981', '#22d3ee', '#6ee7b7'];
+  const colors = ['#6ba368', '#8ec48a', '#d4a373', '#7eb8ce'];
   const dots = angles.map((deg, i) => {
     const rad = (deg * Math.PI) / 180;
     const dist = i % 2 === 0 ? 52 : 38;
@@ -737,7 +737,7 @@ function triggerCelebrationFx(btnEl) {
   }).join('');
   const wrap = document.createElement('div');
   wrap.className = 'fx-center-burst';
-  wrap.innerHTML = `<svg class="fx-burst" viewBox="0 0 140 140">${dots}<circle cx="70" cy="70" r="18" fill="#059669"/><path d="M62 70l5.5 5.5L78.5 64" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  wrap.innerHTML = `<svg class="fx-burst" viewBox="0 0 140 140">${dots}<circle cx="70" cy="70" r="18" fill="#5c8d5b"/><path d="M62 70l5.5 5.5L78.5 64" fill="none" stroke="#f3f0e8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   els.fxOverlay.appendChild(wrap);
   window.setTimeout(() => wrap.remove(), 720);
 }
@@ -746,7 +746,7 @@ function triggerReportRadarFx() {
   if (prefersReducedMotion() || !els.fxOverlay) return;
   const wrap = document.createElement('div');
   wrap.className = 'fx-center-burst';
-  wrap.innerHTML = '<svg class="fx-burst" viewBox="0 0 100 100"><circle class="fx-radar-ring" cx="50" cy="50" r="24" fill="none" stroke="#fb7185" stroke-width="2.5"/><circle cx="50" cy="50" r="12" fill="#e11d48"/><circle cx="50" cy="50" r="4" fill="#ffffff"/></svg>';
+  wrap.innerHTML = '<svg class="fx-burst" viewBox="0 0 100 100"><circle class="fx-radar-ring" cx="50" cy="50" r="24" fill="none" stroke="#e28a84" stroke-width="2.5"/><circle cx="50" cy="50" r="12" fill="#b84a43"/><circle cx="50" cy="50" r="4" fill="#f3f0e8"/></svg>';
   els.fxOverlay.appendChild(wrap);
   window.setTimeout(() => wrap.remove(), 760);
 }
@@ -3378,8 +3378,8 @@ function updateHeroTrio({
   const baseGoal = Math.max(100, state.waterGoalLiters || IMPACT_CONFIG.defaultWaterGoalLiters);
   const goal = isCommunity ? baseGoal * Math.max(1, participantCount) : baseGoal;
   const waterPct = stats.totalWater > 0
-    ? Math.min(82, Math.max(18, Math.round((stats.totalWater / goal) * 82)))
-    : 10;
+    ? Math.min(84, Math.max(20, Math.round((stats.totalWater / goal) * 84)))
+    : 12;
   if (waterFillEl) {
     waterFillEl.style.setProperty('--water-pct', `${waterPct}%`);
   }
@@ -3411,66 +3411,169 @@ function updateHeroTrio({
     : `${formatInt(stats.eq.carKmAvoided)} km auto`;
 }
 
+function getCommunityScaleParticipants(stats) {
+  const inPeriod = Number(stats?.participantCount) || 0;
+  if (inPeriod > 0) return inPeriod;
+  const allUsers = new Set();
+  for (const c of state.cleanups) {
+    if (c.nome) allUsers.add(c.nome.trim().toLowerCase());
+  }
+  return Math.max(1, allUsers.size);
+}
+
+function formatGlobalCleanupDuration(days) {
+  if (!Number.isFinite(days) || days <= 0) return '~1 anno';
+  if (days < 45) return `~${formatInt(Math.max(1, Math.round(days)))} giorni`;
+  const months = days / 30.4;
+  if (months < 18) return `~${formatInt(Math.max(1, Math.round(months)))} mesi`;
+  const years = days / 365;
+  if (years < 10) return `~${years.toFixed(1).replace('.', ',')} anni`;
+  return `~${formatInt(Math.min(999, Math.round(years)))} anni`;
+}
+
 function buildMotivationQuotes(records, stats, { isCommunity = false, participantCount = 1 } = {}) {
   if (!records || records.length === 0) {
     return isCommunity
-      ? ['Nessuna raccolta in questo periodo: basta una prima uscita per accendere il contatore del gruppo.']
-      : ['Anche una passeggiata da 10 minuti con un sacchetto cambia un sentiero. Prontə per la prima uscita?'];
+      ? [['Nessuna raccolta in questo periodo: basta la prima uscita per rimettere in moto il gruppo.']]
+      : [['Anche una passeggiata con un sacchetto cambia un sentiero. Inizia dalla tua prima uscita.']];
   }
 
   const timestamps = records.map((r) => new Date(r.timestamp).getTime()).filter(Number.isFinite);
   const spanDaysRaw = timestamps.length > 1
     ? (Math.max(...timestamps) - Math.min(...timestamps)) / 86400000
     : 30;
-  // Finestra prudenziale minima 30 giorni per evitare proiezioni irreali su una singola giornata
   const spanDays = Math.max(30, spanDaysRaw);
-  const kgPerYear = (stats.totalKg / spanDays) * 365;
-  const perPersonKgYear = isCommunity ? kgPerYear / Math.max(1, participantCount) : kgPerYear;
-  const tonnes1000 = Math.max(0.1, (perPersonKgYear * 1000) / 1000);
-  const tonnesLabel = tonnes1000 >= 10
-    ? formatInt(Math.round(tonnes1000))
-    : tonnes1000.toFixed(1).replace('.', ',');
-  const kg5Years = Math.max(1, Math.round(kgPerYear * 5));
-  const net = calculateNetImpact({ co2Kg: stats.totalCo2, waterLiters: stats.totalWater, aiCalls: stats.totalAiCalls });
+  const kgPerDayTotal = stats.totalKg / spanDays;
+  const kgPerDayPerPerson = isCommunity ? kgPerDayTotal / Math.max(1, participantCount) : kgPerDayTotal;
+  const kgPerYearTotal = kgPerDayTotal * 365;
+  const kgPerYearPerPerson = kgPerDayPerPerson * 365;
 
   const quotes = [];
-  if (stats.totalKg > 0) {
+
+  // 1. Traguardo / Community (quando si supera il 50% o il 100% dell'obiettivo annuale)
+  if (isCommunity) {
+    const groupKgGoal = Math.max(1, participantCount) * SINGLE_KG_GOAL_ANNUAL;
+    const pct = Math.round((stats.totalKg / groupKgGoal) * 100);
+    if (pct >= 100) {
+      quotes.push([
+        'Traguardo del gruppo centrato: ',
+        { strong: `${formatInt(pct)}%`, nowrap: true },
+        ' dell’obiettivo raggiunto insieme!'
+      ]);
+    } else if (pct >= 50) {
+      quotes.push([
+        'Il gruppo è oltre metà strada: ',
+        { strong: `${formatInt(pct)}%`, nowrap: true },
+        ' dell’obiettivo condiviso già completato.'
+      ]);
+    }
+  } else {
+    const baseWaterGoal = Math.max(100, state.waterGoalLiters || IMPACT_CONFIG.defaultWaterGoalLiters);
+    const compKg = state.footprintProfile?.quotaCompensabileKgAnno || 0;
+    const yearNet = getCurrentYearPersonalNetCo2Kg().netCo2Kg;
+    const bestPct = compKg > 0
+      ? Math.round((yearNet / compKg) * 100)
+      : Math.round((stats.totalWater / baseWaterGoal) * 100);
+    if (bestPct >= 100) {
+      quotes.push([
+        'Obiettivo annuale superato (',
+        { strong: `${formatInt(bestPct)}%`, nowrap: true },
+        '): stai facendo davvero la differenza!'
+      ]);
+    } else if (bestPct >= 50) {
+      quotes.push([
+        'Sei già oltre metà del tuo obiettivo (',
+        { strong: `${formatInt(bestPct)}%`, nowrap: true },
+        '): continua con questo passo!'
+      ]);
+    }
+  }
+
+  // 2. Scala globale (tempo): ~150M t di rifiuti dispersi / (8 mld persone × ritmo)
+  if (kgPerDayPerPerson > 0) {
+    const globalDays = 150e9 / (8e9 * kgPerDayPerPerson);
+    const durLabel = formatGlobalCleanupDuration(globalDays);
     quotes.push(
       isCommunity
-        ? `Con il ritmo medio del gruppo, se lo facessero anche solo 1.000 persone in zona sarebbero ~${tonnesLabel} tonnellate di rifiuti in meno all'anno.`
-        : `Con il tuo ritmo, se lo facessero anche solo 1.000 persone nella tua zona sarebbero ~${tonnesLabel} tonnellate di rifiuti in meno all'anno.`
+        ? [
+            'Se tutti al mondo pulissero al ritmo del gruppo, ripuliremmo i rifiuti dispersi in ',
+            { strong: durLabel, nowrap: true },
+            '.'
+          ]
+        : [
+            'Se tutti al mondo pulissero al tuo ritmo, ripuliremmo i rifiuti dispersi in ',
+            { strong: durLabel, nowrap: true },
+            '.'
+          ]
     );
   }
+
+  // 3. Isola di plastica / Mare (~150 kg di plastica galleggiante per campo da calcio)
+  if (kgPerYearPerPerson > 0) {
+    const fields = kgPerYearPerPerson >= 60 ? 50 : kgPerYearPerPerson >= 15 ? 10 : 5;
+    const peopleNeeded = Math.max(1, Math.round((fields * 150) / kgPerYearPerPerson));
+    const fieldWord = fields === 1 ? 'campo da calcio' : 'campi da calcio';
+    quotes.push(
+      isCommunity
+        ? [
+            'Al ritmo attuale, basterebbero ',
+            { strong: `~${formatInt(peopleNeeded)} persone`, nowrap: true },
+            ' così per cancellare in un anno ',
+            { strong: `${formatInt(fields)} ${fieldWord}`, nowrap: true },
+            ' di plastica in mare.'
+          ]
+        : [
+            'Al ritmo attuale, basterebbero ',
+            { strong: `~${formatInt(peopleNeeded)} persone`, nowrap: true },
+            ' come te per cancellare in un anno ',
+            { strong: `${formatInt(fields)} ${fieldWord}`, nowrap: true },
+            ' di plastica in mare.'
+          ]
+    );
+  }
+
+  // 4. Costanza nel tempo (5 anni + paragone visivo concreto)
+  if (kgPerYearTotal > 0) {
+    const kg5 = Math.max(1, Math.round(kgPerYearTotal * 5));
+    const container = kg5 >= 500
+      ? 'un intero furgone'
+      : kg5 >= 150
+        ? 'un’utilitaria piena'
+        : kg5 >= 35
+          ? 'il bagagliaio di un’auto'
+          : 'uno zaino da spedizione';
+    quotes.push([
+      'Con questo passo, in ',
+      { nowrap: '5 anni' },
+      isCommunity ? ' togliereste ' : ' toglieresti ',
+      { strong: `~${formatInt(kg5)} kg`, nowrap: true },
+      ` — abbastanza da riempire ${container}.`
+    ]);
+  }
+
+  // 5. Acqua protetta
   if (stats.totalWater > 0) {
-    const useTubs = stats.eq.bathtubsEquivalent >= 4;
-    const waterEq = useTubs
-      ? `${formatInt(stats.eq.bathtubsEquivalent)} vasche da bagno`
-      : `${formatInt(stats.eq.showersEquivalent)} docce`;
-    quotes.push(
-      isCommunity
-        ? `Insieme avete già protetto l'acqua equivalente a ~${waterEq}.`
-        : `Hai già protetto l'acqua equivalente a ~${waterEq}.`
-    );
+    const useTubs = stats.eq.bathtubsEquivalent >= 2;
+    const waterLabel = useTubs
+      ? `~${formatInt(stats.eq.bathtubsEquivalent)} vasche da bagno`
+      : `~${formatInt(Math.max(1, stats.eq.showersEquivalent))} docce`;
+    quotes.push([
+      isCommunity ? 'Avete già protetto ' : 'Hai già protetto ',
+      { strong: waterLabel, nowrap: true },
+      ' d’acqua: come tenere pulito un piccolo torrente di montagna.'
+    ]);
   }
-  if (stats.eq.bottlesEquivalent > 0) {
-    quotes.push(
-      isCommunity
-        ? `Avete tolto l'equivalente di ~${formatInt(stats.eq.bottlesEquivalent)} bottiglie PET: continuando così per 5 anni sarebbero ~${formatInt(kg5Years)} kg in meno in natura.`
-        : `Hai tolto l'equivalente di ~${formatInt(stats.eq.bottlesEquivalent)} bottiglie di plastica: continuando così per 5 anni sarebbero ~${formatInt(kg5Years)} kg in meno in natura.`
-    );
-  }
-  if (net.netCo2Kg > 0 && stats.eq.carKmAvoided > 0) {
-    quotes.push(
-      `La CO₂e netta evitata (${formatCo2(net.netCo2Kg, { signed: false })}) equivale a ~${formatInt(stats.eq.carKmAvoided)} km in auto risparmiati.`
-    );
-  }
-  return quotes.length > 0 ? quotes : ['Ogni singolo pezzo raccolto resta fuori da suolo, fiumi e mari.'];
+
+  return quotes.length > 0
+    ? quotes
+    : [['Ogni singolo rifiuto tolto oggi resta per sempre fuori da boschi e fiumi.']];
 }
 
 function renderMotivationCallout(records, stats, opts) {
   const quotes = buildMotivationQuotes(records, stats, opts);
   const idx = ((state.motivationIndex % quotes.length) + quotes.length) % quotes.length;
-  els.impactMotivationText.textContent = quotes[idx];
+  els.impactMotivationText.replaceChildren();
+  appendEquivSegments(els.impactMotivationText, quotes[idx]);
   els.impactMotivationCard.dataset.quoteCount = String(quotes.length);
 }
 
@@ -3548,24 +3651,35 @@ function renderTrendChart(records, stats) {
 
   const net = calculateNetImpact({ co2Kg: stats.totalCo2, waterLiters: stats.totalWater, aiCalls: stats.totalAiCalls });
   let statText = formatKg(stats.totalKg);
-  let stroke = '#6ee7b7';
-  let fillStart = 'rgba(110, 231, 183, 0.36)';
-  els.trendMetricStat.classList.remove('is-water', 'is-negative');
+  let stroke = '#6ba368';
+  let fillStart = 'rgba(107, 163, 104, 0.34)';
+  let fillEnd = 'rgba(107, 163, 104, 0)';
+  els.trendMetricStat.classList.remove('is-water', 'is-negative', 'is-amber');
 
   if (metric === 'co2') {
     statText = formatCo2(net.netCo2Kg, { signed: false, unit: 'kg CO₂e' });
     if (net.netCo2Kg < 0) {
-      stroke = '#fda4af';
-      fillStart = 'rgba(253, 164, 175, 0.32)';
+      stroke = '#e28a84';
+      fillStart = 'rgba(226, 138, 132, 0.32)';
+      fillEnd = 'rgba(226, 138, 132, 0)';
       els.trendMetricStat.classList.add('is-negative');
+    } else {
+      stroke = '#d4a373';
+      fillStart = 'rgba(212, 163, 115, 0.32)';
+      fillEnd = 'rgba(212, 163, 115, 0)';
+      els.trendMetricStat.classList.add('is-amber');
     }
   } else if (metric === 'water') {
     statText = `~${formatLiters(stats.totalWater)}`;
-    stroke = '#67e8f9';
-    fillStart = 'rgba(103, 232, 249, 0.34)';
+    stroke = '#7eb8ce';
+    fillStart = 'rgba(126, 184, 206, 0.34)';
+    fillEnd = 'rgba(126, 184, 206, 0)';
     els.trendMetricStat.classList.add('is-water');
   } else if (metric === 'runs') {
     statText = `${formatInt(records.length)} ${records.length === 1 ? 'uscita' : 'uscite'}`;
+    stroke = '#8ec48a';
+    fillStart = 'rgba(142, 196, 138, 0.32)';
+    fillEnd = 'rgba(142, 196, 138, 0)';
   }
   els.trendMetricStat.textContent = statText;
 
@@ -3582,12 +3696,33 @@ function renderTrendChart(records, stats) {
 
   const W = 320;
   const H = 134;
-  const padL = 8;
-  const padR = 8;
-  const padT = 14;
+  const padL = 12;
+  const padR = 12;
+  const padT = 18;
   const padB = 24;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
+  const midY = padT + plotH / 2;
+
+  // Stato 1 solo punto: nessuna riga orizzontale piatta o rettangolo pieno, solo punto centrale con alone morbido
+  if (series.length === 1) {
+    els.trendSingleNote.hidden = false;
+    const only = series[0];
+    const cx = W / 2;
+    const cy = padT + plotH * 0.46;
+    const dotColor = only[metric] < 0 ? '#e28a84' : stroke;
+    els.trendChartWrap.innerHTML = `
+      <svg class="trend-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Singolo punto grafico ${metric}: ${statText}">
+        <line class="trend-grid-line" x1="${padL}" y1="${cy.toFixed(1)}" x2="${W - padR}" y2="${cy.toFixed(1)}"/>
+        <circle class="trend-halo" cx="${cx}" cy="${cy.toFixed(1)}" r="20" fill="${dotColor}"/>
+        <circle class="trend-dot" cx="${cx}" cy="${cy.toFixed(1)}" r="5.5" fill="${dotColor}" style="opacity:1;animation:none"/>
+        <text class="trend-axis-label" x="${cx}" y="${(cy - 24).toFixed(1)}" text-anchor="middle" fill="#f3f0e8">${statText}</text>
+        <text class="trend-axis-label" x="${cx}" y="${H - 6}" text-anchor="middle">${only.label}</text>
+      </svg>
+    `;
+    return;
+  }
+
   const values = series.map((b) => b[metric]);
   let minV = Math.min(0, ...values);
   let maxV = Math.max(0, ...values);
@@ -3597,41 +3732,27 @@ function renderTrendChart(records, stats) {
   const yFor = (v) => padT + plotH - ((v - minV) / range) * plotH;
   const zeroY = yFor(0);
   const pts = series.map((b, i) => ({
-    x: series.length === 1 ? padL + plotW / 2 : padL + (i / (series.length - 1)) * plotW,
+    x: padL + (i / (series.length - 1)) * plotW,
     y: yFor(b[metric]),
     label: b.label,
     val: b[metric]
   }));
 
   const gradId = `trendGrad-${metric}-${Date.now()}`;
-  const midY = padT + plotH / 2;
-  let linePath = '';
-  let areaPath = '';
-  let pathLen = 400;
-
-  if (pts.length === 1) {
-    els.trendSingleNote.hidden = false;
-    linePath = `M ${padL} ${pts[0].y.toFixed(1)} L ${W - padR} ${pts[0].y.toFixed(1)}`;
-    areaPath = `${linePath} L ${W - padR} ${zeroY.toFixed(1)} L ${padL} ${zeroY.toFixed(1)} Z`;
-    pathLen = plotW;
-  } else {
-    linePath = buildSmoothPath(pts);
-    areaPath = `${linePath} L ${pts[pts.length - 1].x.toFixed(1)} ${zeroY.toFixed(1)} L ${pts[0].x.toFixed(1)} ${zeroY.toFixed(1)} Z`;
-    let approx = 0;
-    for (let i = 1; i < pts.length; i++) {
-      approx += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-    }
-    pathLen = Math.max(60, Math.ceil(approx * 1.15));
+  const linePath = buildSmoothPath(pts);
+  const areaPath = `${linePath} L ${pts[pts.length - 1].x.toFixed(1)} ${zeroY.toFixed(1)} L ${pts[0].x.toFixed(1)} ${zeroY.toFixed(1)} Z`;
+  let approx = 0;
+  for (let i = 1; i < pts.length; i++) {
+    approx += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
   }
+  const pathLen = Math.max(60, Math.ceil(approx * 1.15));
 
-  const labelIndices = pts.length === 1
-    ? [0]
-    : pts.length === 2
-      ? [0, 1]
-      : [0, Math.floor((pts.length - 1) / 2), pts.length - 1];
+  const labelIndices = pts.length === 2
+    ? [0, 1]
+    : [0, Math.floor((pts.length - 1) / 2), pts.length - 1];
 
   const xLabels = labelIndices.map((idx, pos) => {
-    const anchor = pts.length === 1 || pos === 1 && labelIndices.length === 3
+    const anchor = pos === 1 && labelIndices.length === 3
       ? 'middle'
       : pos === 0
         ? 'start'
@@ -3640,7 +3761,7 @@ function renderTrendChart(records, stats) {
   }).join('');
 
   const dots = pts.length <= 16
-    ? pts.map((p) => `<circle class="trend-dot" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${pts.length === 1 ? 5 : 3.4}" fill="${p.val < 0 ? '#fda4af' : stroke}"/>`).join('')
+    ? pts.map((p) => `<circle class="trend-dot" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.4" fill="${p.val < 0 ? '#e28a84' : stroke}"/>`).join('')
     : `<circle class="trend-dot" cx="${pts[pts.length - 1].x.toFixed(1)}" cy="${pts[pts.length - 1].y.toFixed(1)}" r="4" fill="${stroke}"/>`;
 
   els.trendChartWrap.innerHTML = `
@@ -3648,14 +3769,14 @@ function renderTrendChart(records, stats) {
       <defs>
         <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="${fillStart}"/>
-          <stop offset="100%" stop-color="rgba(110, 231, 183, 0)"/>
+          <stop offset="100%" stop-color="${fillEnd}"/>
         </linearGradient>
       </defs>
       <line class="trend-grid-line" x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}"/>
       <line class="trend-grid-line" x1="${padL}" y1="${midY.toFixed(1)}" x2="${W - padR}" y2="${midY.toFixed(1)}"/>
       <line class="trend-zero-line" x1="${padL}" y1="${zeroY.toFixed(1)}" x2="${W - padR}" y2="${zeroY.toFixed(1)}"/>
       <path class="trend-area" d="${areaPath}" fill="url(#${gradId})"/>
-      <path class="trend-line" d="${linePath}" stroke="${stroke}" ${pts.length === 1 ? 'stroke-dasharray="5 5" style="animation:none;opacity:0.65"' : `stroke-dasharray="${pathLen}" stroke-dashoffset="${pathLen}"`}/>
+      <path class="trend-line" d="${linePath}" stroke="${stroke}" stroke-dasharray="${pathLen}" stroke-dashoffset="${pathLen}"/>
       ${dots}
       ${xLabels}
     </svg>
@@ -3663,7 +3784,7 @@ function renderTrendChart(records, stats) {
 }
 
 function renderCommunityGoalsCard(stats) {
-  const activeN = Math.max(1, stats.participantCount || 0);
+  const activeN = getCommunityScaleParticipants(stats);
   const singleKg = SINGLE_KG_GOAL_ANNUAL;
   const groupKgGoal = activeN * singleKg;
   const kgRawPct = (stats.totalKg / groupKgGoal) * 100;
@@ -3709,7 +3830,7 @@ function renderImpactView() {
 
   const records = isCommunity ? getFilteredCommunityCleanups() : getFilteredPersonalCleanups();
   const stats = computeSummaryStats(records);
-  const participantCount = Math.max(1, stats.participantCount || 0);
+  const participantCount = isCommunity ? getCommunityScaleParticipants(stats) : 1;
 
   updateHeroTrio({
     waterFillEl: els.impactWaterFill,
@@ -5693,7 +5814,7 @@ function bindEvents() {
       const isCommunity = state.impactScope === 'community';
       const records = isCommunity ? getFilteredCommunityCleanups() : getFilteredPersonalCleanups();
       const stats = computeSummaryStats(records);
-      renderMotivationCallout(records, stats, { isCommunity, participantCount: Math.max(1, stats.participantCount || 0) });
+      renderMotivationCallout(records, stats, { isCommunity, participantCount: isCommunity ? getCommunityScaleParticipants(stats) : 1 });
     });
   }
 

@@ -6,7 +6,7 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Natura Pulita — Raccolta Rifiuti</title>
   <meta name="description" content="Progressive Web App per tracciare la raccolta di rifiuti nella natura con il gruppo di amici, analizzare foto con IA e visualizzare impatto ambientale e mappa.">
-  <meta name="theme-color" content="#0b302b">
+  <meta name="theme-color" content="#0f1b18">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Natura Pulita">
@@ -34,7 +34,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=13">
+  <link rel="stylesheet" href="./styles.css?v=14">
 </head>
 <body>
   <!-- Sfondo atmosferico botanico/lagunare -->
@@ -886,16 +886,16 @@
         <!-- Hero Card condivisa a 3 parametri: Acqua (loop seamless) | Rimossi | CO2e -->
         <div class="hero-trio" aria-label="Riepilogo impatto">
           <div class="hero-tile hero-tile--water">
-            <div id="impact-water-fill" class="hero-water-fill" style="--water-pct: 10%;" aria-hidden="true">
-              <div class="hero-water-track">
-                <svg class="hero-water-svg" viewBox="0 0 120 20" preserveAspectRatio="none">
-                  <path d="M0 10 C 30 2, 30 2, 60 10 C 90 18, 90 18, 120 10 L 120 20 L 0 20 Z" fill="currentColor"/>
-                </svg>
-                <svg class="hero-water-svg" viewBox="0 0 120 20" preserveAspectRatio="none">
-                  <path d="M0 10 C 30 2, 30 2, 60 10 C 90 18, 90 18, 120 10 L 120 20 L 0 20 Z" fill="currentColor"/>
-                </svg>
-              </div>
-              <div class="hero-water-body"></div>
+            <div id="impact-water-fill" class="hero-water-fill" style="--water-pct: 12%;" aria-hidden="true">
+              <svg class="hero-water-svg-full" viewBox="0 0 240 120" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="lakeWaveGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#4e8ca3" stop-opacity="0.46"/>
+                    <stop offset="100%" stop-color="#356679" stop-opacity="0.34"/>
+                  </linearGradient>
+                </defs>
+                <path d="M0 10 C 30 3, 30 3, 60 10 C 90 17, 90 17, 120 10 C 150 3, 150 3, 180 10 C 210 17, 210 17, 240 10 L 240 120 L 0 120 Z" fill="url(#lakeWaveGrad)"/>
+              </svg>
             </div>
             <div class="hero-tile__content">
               <span class="hero-tile__label">
@@ -1543,6 +1543,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=13"></script>
+  <script type="module" src="./app.js?v=14"></script>
 </body>
 </html>
