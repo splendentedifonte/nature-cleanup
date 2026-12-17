@@ -6,7 +6,7 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Natura Pulita — Raccolta Rifiuti</title>
   <meta name="description" content="Progressive Web App per tracciare la raccolta di rifiuti nella natura con il gruppo di amici, analizzare foto con IA e visualizzare impatto ambientale e mappa.">
-  <meta name="theme-color" content="#061412">
+  <meta name="theme-color" content="#0b302b">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Natura Pulita">
@@ -34,7 +34,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=12">
+  <link rel="stylesheet" href="./styles.css?v=13">
 </head>
 <body>
   <!-- Sfondo atmosferico botanico/lagunare -->
@@ -203,7 +203,7 @@
     <header class="app-header">
       <div class="app-header__inner">
         <div class="app-header__brand">
-          <img src="./icon.svg" alt="" width="34" height="34" class="app-header__logo">
+          <img id="header-brand-logo" src="./icon.svg" alt="Natura Pulita" width="34" height="34" class="app-header__logo">
           <span class="app-header__title">Natura Pulita</span>
         </div>
 
@@ -861,7 +861,6 @@
         <div class="view-header">
           <div>
             <h1 id="heading-impact" class="view-title">Impatto</h1>
-            <p id="impact-subtitle" class="view-subtitle"></p>
           </div>
         </div>
 
@@ -916,28 +915,60 @@
             </div>
           </div>
 
-          <div id="impact-co2-card" class="hero-tile hero-tile--co2" data-co2-state="positive">
+          <div id="impact-co2-card" class="hero-tile hero-tile--co2" data-co2-state="positive" style="--tree-growth: 0.88;" role="button" tabindex="0" aria-label="Bilancio CO₂e: tocca per animare l'albero">
             <div class="hero-co2-bg hero-co2-bg--pos" aria-hidden="true">
-              <svg class="hero-co2-ring" viewBox="0 0 120 120">
-                <circle cx="60" cy="60" r="30" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.34"/>
-                <circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width="1" opacity="0.2"/>
+              <svg id="impact-co2-tree" class="hero-tree-svg hero-tree-svg--lush" viewBox="0 0 100 106">
+                <rect x="46" y="72" width="8" height="32" rx="3" fill="currentColor" opacity="0.28"/>
+                <circle cx="50" cy="40" r="21" fill="currentColor" opacity="0.2"/>
+                <circle cx="34" cy="57" r="16" fill="currentColor" opacity="0.18"/>
+                <circle cx="66" cy="57" r="16" fill="currentColor" opacity="0.18"/>
+                <circle cx="50" cy="58" r="19" fill="currentColor" opacity="0.24"/>
+                <circle cx="43" cy="34" r="7" fill="#ffffff" opacity="0.08"/>
               </svg>
             </div>
             <div class="hero-co2-bg hero-co2-bg--neg" aria-hidden="true">
-              <svg class="hero-co2-vapor" viewBox="0 0 100 100">
-                <path class="vapor-line vapor-line--1" d="M26 94 Q 20 72, 28 50 T 24 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-                <path class="vapor-line vapor-line--2" d="M50 96 Q 56 72, 46 50 T 52 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-                <path class="vapor-line vapor-line--3" d="M74 92 Q 68 70, 76 48 T 70 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              <svg class="hero-tree-svg hero-tree-svg--bare" viewBox="0 0 100 106">
+                <path d="M50 104 V62 M50 76 L34 62 M50 72 L67 59 M50 64 L39 48 M50 62 L61 46" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" opacity="0.34"/>
+                <path class="vapor-line vapor-line--1" d="M30 54 Q 24 38, 32 22 T 28 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                <path class="vapor-line vapor-line--2" d="M50 48 Q 56 32, 46 18 T 52 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                <path class="vapor-line vapor-line--3" d="M70 52 Q 64 36, 72 22 T 68 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
               </svg>
             </div>
             <div class="hero-tile__content">
               <span class="hero-tile__label">
-                <svg class="ui-icon ui-icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/><path d="M9.6 4.6A2 2 0 1 1 11 8H2"/><path d="M12.6 19.4A2 2 0 1 0 14 16H2"/></svg>
+                <svg class="ui-icon ui-icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-7"/><path d="M17 15H7l5-12 5 12Z"/></svg>
                 <span id="impact-co2-label">CO₂e evitata</span>
               </span>
               <strong id="impact-kpi-co2" class="hero-tile__value tnum">0 kg</strong>
               <span id="impact-kpi-co2-sub" class="hero-tile__sub tnum">0 km auto</span>
             </div>
+          </div>
+        </div>
+
+        <!-- Frase motivazionale dinamica sui dati reali -->
+        <button type="button" id="impact-motivation-card" class="motivation-card" aria-label="Frase motivazionale, tocca per leggere la successiva">
+          <span class="motivation-card__icon" aria-hidden="true">
+            <svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+          </span>
+          <p id="impact-motivation-text" class="motivation-card__text"></p>
+          <span class="motivation-card__next" aria-hidden="true">
+            <svg class="ui-icon ui-icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </span>
+        </button>
+
+        <!-- Card Andamento: grafico SVG animato con selettori -->
+        <div class="card" aria-label="Andamento nel periodo">
+          <div class="trend-card__head">
+            <h2 class="card__title">Andamento</h2>
+            <span id="trend-metric-stat" class="trend-card__stat tnum">0 kg</span>
+          </div>
+          <div id="trend-chart-wrap" class="trend-chart-wrap"></div>
+          <p id="trend-single-note" class="trend-single-note" hidden>Registra un'altra uscita per vedere la curva.</p>
+          <div id="trend-metric-pills" class="trend-pills" role="group" aria-label="Metrica andamento">
+            <button type="button" class="trend-pill" data-metric="kg" aria-pressed="true">Kg rimossi</button>
+            <button type="button" class="trend-pill" data-metric="co2" aria-pressed="false">CO₂e evitata</button>
+            <button type="button" class="trend-pill" data-metric="water" aria-pressed="false">Acqua protetta</button>
+            <button type="button" class="trend-pill" data-metric="runs" aria-pressed="false">Uscite / Ritmo</button>
           </div>
         </div>
 
@@ -1069,6 +1100,37 @@
 
         <!-- Slot specifico: COMMUNITY -->
         <div id="impact-community-slot" hidden>
+          <!-- Obiettivi proporzionali al numero di partecipanti attivi -->
+          <div id="community-goals-card" class="card">
+            <div class="card__header">
+              <h2 class="card__title">Obiettivi del gruppo</h2>
+              <span id="community-goals-scale-badge" class="card__badge tnum">×1</span>
+            </div>
+            <div class="group-goals-stack">
+              <div class="group-goal-item">
+                <div class="group-goal-item__head">
+                  <span class="group-goal-item__label">Rifiuti rimossi</span>
+                  <strong id="community-goal-kg-pct" class="footprint-progress-pct tnum">0%</strong>
+                </div>
+                <div class="footprint-progress-bar" role="progressbar" id="community-goal-kg-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Obiettivo rifiuti gruppo">
+                  <div id="community-goal-kg-fill" class="footprint-progress-bar__fill" style="width: 0%;"></div>
+                </div>
+                <p id="community-goal-kg-sub" class="group-goal-item__sub tnum"></p>
+              </div>
+
+              <div class="group-goal-item">
+                <div class="group-goal-item__head">
+                  <span class="group-goal-item__label">Acqua protetta</span>
+                  <strong id="community-goal-water-pct" class="footprint-progress-pct tnum">0%</strong>
+                </div>
+                <div class="footprint-progress-bar" role="progressbar" id="community-goal-water-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Obiettivo acqua gruppo">
+                  <div id="community-goal-water-fill" class="footprint-progress-bar__fill footprint-progress-bar__fill--water" style="width: 0%;"></div>
+                </div>
+                <p id="community-goal-water-sub" class="group-goal-item__sub tnum"></p>
+              </div>
+            </div>
+          </div>
+
           <div id="community-contributors-card" class="card">
             <div class="card__header">
               <h2 class="card__title">Partecipanti</h2>
@@ -1481,6 +1543,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=12"></script>
+  <script type="module" src="./app.js?v=13"></script>
 </body>
 </html>
