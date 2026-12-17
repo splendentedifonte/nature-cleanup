@@ -34,7 +34,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=3">
+  <link rel="stylesheet" href="./styles.css?v=4">
 </head>
 <body>
   <a href="#main-content" class="skip-link visually-hidden">Vai al contenuto principale</a>
@@ -322,59 +322,31 @@
                   <span aria-hidden="true">🗺️</span>
                   <span>Scegli su mappa</span>
                 </button>
-                <button
-                  type="button"
-                  id="btn-toggle-manual-coords"
-                  class="btn btn--secondary btn--sm"
-                  aria-expanded="false"
-                  aria-controls="manual-coords-panel"
-                >
-                  <span>Lat/Lng manuali</span>
-                </button>
-              </div>
-
-              <div id="manual-coords-panel" hidden>
-                <div class="coords-manual-grid">
-                  <div class="field">
-                    <label for="field-lat">Latitudine</label>
-                    <input
-                      type="text"
-                      id="field-lat"
-                      name="lat"
-                      class="input tnum"
-                      inputmode="decimal"
-                      placeholder="45.46420"
-                    >
-                  </div>
-                  <div class="field">
-                    <label for="field-lng">Longitudine</label>
-                    <input
-                      type="text"
-                      id="field-lng"
-                      name="lng"
-                      class="input tnum"
-                      inputmode="decimal"
-                      placeholder="9.19000"
-                    >
-                  </div>
-                </div>
-                <button type="button" id="btn-apply-manual-coords" class="btn btn--secondary btn--sm" style="margin-top: 0.5rem;">
-                  Risolvi luogo da coordinate
-                </button>
               </div>
 
               <div class="field">
-                <label for="field-luogo">Nome del luogo</label>
-                <p id="luogo-hint" class="field__hint">Compilato automaticamente tramite OpenStreetMap, sempre modificabile.</p>
-                <input
-                  type="text"
-                  id="field-luogo"
-                  name="luogo"
-                  class="input"
-                  maxlength="120"
-                  aria-describedby="luogo-hint"
-                  placeholder="Es. Sentiero Bosco del Ticino, Pavia"
-                >
+                <label for="field-luogo">Cerca o inserisci il luogo</label>
+                <p id="luogo-hint" class="field__hint">Digita almeno 3 lettere per cercare su OpenStreetMap, oppure usa GPS o mappa.</p>
+                <div class="place-autocomplete">
+                  <input
+                    type="text"
+                    inputmode="search"
+                    enterkeyhint="search"
+                    id="field-luogo"
+                    name="luogo"
+                    class="input"
+                    maxlength="120"
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded="false"
+                    aria-controls="place-suggestions"
+                    aria-describedby="luogo-hint"
+                    autocomplete="off"
+                    placeholder="Es. Parco del Ticino, Domodossola..."
+                  >
+                  <span id="place-search-status" class="place-autocomplete__status" aria-live="polite" hidden>Ricerca...</span>
+                  <ul id="place-suggestions" class="place-suggestions" role="listbox" aria-label="Suggerimenti luogo" hidden></ul>
+                </div>
               </div>
 
               <div class="field">
@@ -418,12 +390,6 @@
                 <span class="weight-unit" aria-hidden="true">kg</span>
               </div>
               <p id="peso-hint" class="visually-hidden">Inserisci il peso in chilogrammi misurato con il dinamometro, usando punto o virgola per i decimali.</p>
-              <div class="weight-nudges" role="group" aria-label="Aggiunta rapida peso">
-                <button type="button" class="nudge-btn tnum" data-weight-add="0.1">+0,1</button>
-                <button type="button" class="nudge-btn tnum" data-weight-add="0.5">+0,5</button>
-                <button type="button" class="nudge-btn tnum" data-weight-add="1">+1 kg</button>
-                <button type="button" class="nudge-btn" data-weight-reset="true">Azzera</button>
-              </div>
             </div>
 
             <div class="counter-list">
@@ -583,11 +549,27 @@
               </div>
             </div>
 
+            <div id="preview-ai-balance" class="ai-balance-box" aria-label="Bilancio netto impatto e chiamate IA">
+              <div class="ai-balance-row">
+                <span class="ai-balance-label">Impatto evitato (rifiuti)</span>
+                <span id="preview-bal-avoided" class="ai-balance-val ai-balance-val--positive tnum">+0 g CO₂ · +0 L</span>
+              </div>
+              <div class="ai-balance-row">
+                <span id="preview-bal-ai-label" class="ai-balance-label">Costo stimato analisi IA (0 foto)</span>
+                <span id="preview-bal-ai-cost" class="ai-balance-val ai-balance-val--cost tnum">0 g CO₂ · 0 mL</span>
+              </div>
+              <div class="ai-balance-row ai-balance-row--net">
+                <span class="ai-balance-label">Bilancio netto</span>
+                <strong id="preview-bal-net" class="ai-balance-val tnum">0 g CO₂ · 0 L</strong>
+              </div>
+            </div>
+
             <details class="impact-details">
-              <summary>Come calcoliamo questo impatto?</summary>
+              <summary>Come calcoliamo questo impatto e il costo IA?</summary>
               <ul class="impact-details__body">
                 <li><strong>Acqua protetta:</strong> 500 L per mozzicone, 25 L per plastica, 15 L per metallo, 5 L per vetro, 20 L per indifferenziato (minimo 120 L/kg).</li>
-                <li><strong>CO₂ risparmiata:</strong> fattori realistici di riciclo/recupero per materiale (0,085 kg plastica, 0,16 kg metallo, 0,07 kg vetro) con soglia minima di 1,8 kg CO₂ per kg raccolto.</li>
+                <li><strong>CO₂ risparmiata:</strong> fattori di recupero per materiale (0,085 kg plastica, 0,16 kg metallo, 0,07 kg vetro) con soglia minima di 1,8 kg CO₂ per kg raccolto.</li>
+                <li><strong>Impronta stimata IA:</strong> stima prudenziale indicativa per singola foto analizzata con Gemini Flash Lite (~0,25 g CO₂ e ~1,5 mL acqua).</li>
               </ul>
             </details>
           </div>
@@ -615,6 +597,15 @@
           </button>
         </div>
 
+        <!-- Filtri temporali veloci Personale -->
+        <div class="time-filter-bar" role="group" aria-label="Filtro temporale personale" data-time-scope="personal">
+          <button type="button" class="time-chip" data-period="today" aria-pressed="false">Oggi</button>
+          <button type="button" class="time-chip" data-period="week" aria-pressed="false">Questa settimana</button>
+          <button type="button" class="time-chip" data-period="month" aria-pressed="false">Questo mese</button>
+          <button type="button" class="time-chip" data-period="year" aria-pressed="false">Quest'anno</button>
+          <button type="button" class="time-chip" data-period="all" aria-pressed="true">Sempre</button>
+        </div>
+
         <!-- KPI Personali -->
         <div class="kpi-grid">
           <div class="kpi-card kpi-card--featured">
@@ -636,6 +627,31 @@
             <span class="kpi-card__label">CO₂ risparmiata</span>
             <strong id="personal-kpi-co2" class="kpi-card__value tnum">0 kg CO₂</strong>
             <span id="personal-kpi-co2-sub" class="kpi-card__eq tnum">0 km auto evitati</span>
+          </div>
+        </div>
+
+        <!-- Bilancio netto IA Personale -->
+        <div class="card">
+          <div class="card__header">
+            <h2 class="card__title">
+              <span aria-hidden="true">⚖️</span>
+              <span>Bilancio netto (rifiuti vs IA)</span>
+            </h2>
+            <span id="personal-ai-calls-badge" class="card__badge tnum">0 analisi IA</span>
+          </div>
+          <div class="ai-balance-box ai-balance-box--flat">
+            <div class="ai-balance-row">
+              <span class="ai-balance-label">Impatto evitato (rifiuti raccolti)</span>
+              <span id="personal-bal-avoided" class="ai-balance-val ai-balance-val--positive tnum">+0 g CO₂ · +0 L</span>
+            </div>
+            <div class="ai-balance-row">
+              <span id="personal-bal-ai-label" class="ai-balance-label">Costo stimato analisi IA</span>
+              <span id="personal-bal-ai-cost" class="ai-balance-val ai-balance-val--cost tnum">0 g CO₂ · 0 mL</span>
+            </div>
+            <div class="ai-balance-row ai-balance-row--net">
+              <span class="ai-balance-label">Bilancio netto</span>
+              <strong id="personal-bal-net" class="ai-balance-val tnum">0 g CO₂ · 0 L</strong>
+            </div>
           </div>
         </div>
 
@@ -697,6 +713,15 @@
           </button>
         </div>
 
+        <!-- Filtri temporali veloci Community -->
+        <div class="time-filter-bar" role="group" aria-label="Filtro temporale community" data-time-scope="community">
+          <button type="button" class="time-chip" data-period="today" aria-pressed="false">Oggi</button>
+          <button type="button" class="time-chip" data-period="week" aria-pressed="false">Questa settimana</button>
+          <button type="button" class="time-chip" data-period="month" aria-pressed="false">Questo mese</button>
+          <button type="button" class="time-chip" data-period="year" aria-pressed="false">Quest'anno</button>
+          <button type="button" class="time-chip" data-period="all" aria-pressed="true">Sempre</button>
+        </div>
+
         <!-- KPI Totali Community -->
         <div class="kpi-grid">
           <div class="kpi-card kpi-card--featured kpi-card--community">
@@ -718,6 +743,31 @@
             <span class="kpi-card__label">CO₂ risparmiata insieme</span>
             <strong id="community-kpi-co2" class="kpi-card__value tnum">0 kg CO₂</strong>
             <span id="community-kpi-co2-sub" class="kpi-card__eq tnum">0 km auto evitati</span>
+          </div>
+        </div>
+
+        <!-- Bilancio netto IA Community -->
+        <div class="card">
+          <div class="card__header">
+            <h2 class="card__title">
+              <span aria-hidden="true">⚖️</span>
+              <span>Bilancio netto della community</span>
+            </h2>
+            <span id="community-ai-calls-badge" class="card__badge tnum">0 analisi IA</span>
+          </div>
+          <div class="ai-balance-box ai-balance-box--flat">
+            <div class="ai-balance-row">
+              <span class="ai-balance-label">Impatto evitato (rifiuti raccolti)</span>
+              <span id="community-bal-avoided" class="ai-balance-val ai-balance-val--positive tnum">+0 g CO₂ · +0 L</span>
+            </div>
+            <div class="ai-balance-row">
+              <span id="community-bal-ai-label" class="ai-balance-label">Costo stimato analisi IA</span>
+              <span id="community-bal-ai-cost" class="ai-balance-val ai-balance-val--cost tnum">0 g CO₂ · 0 mL</span>
+            </div>
+            <div class="ai-balance-row ai-balance-row--net">
+              <span class="ai-balance-label">Bilancio netto</span>
+              <strong id="community-bal-net" class="ai-balance-val tnum">0 g CO₂ · 0 L</strong>
+            </div>
           </div>
         </div>
 
@@ -865,6 +915,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=3"></script>
+  <script type="module" src="./app.js?v=4"></script>
 </body>
 </html>

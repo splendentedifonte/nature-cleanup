@@ -3,7 +3,7 @@
  * Nota CORS GAS: tutte le POST usano Content-Type: text/plain;charset=utf-8 e redirect: 'follow'.
  */
 
-import { calculateImpact } from './impact.js?v=3';
+import { calculateImpact } from './impact.js?v=4';
 
 export const BACKEND_URL =
   'https://script.google.com/macros/s/AKfycbyHITFIU4T7I-yoSZ5yT2-qfAMsiRLtLhm7-d_p9VULw4LROudu294I19ekt6PhNyKA/exec';
@@ -40,9 +40,11 @@ function toOptionalCoord(val) {
   return Number.isFinite(n) && n !== 0 ? n : null;
 }
 
-function normalizeEnvironment(raw) {
-  if (!raw) return 'Bosco/Sentiero';
-  const s = String(raw).toLowerCase();
+function normalizeEnvironment(raw, { allowNull = false } = {}) {
+  if (!raw) return allowNull ? null : 'Bosco/Sentiero';
+  const trimmed = String(raw).trim();
+  if (ENVIRONMENTS.includes(trimmed)) return trimmed;
+  const s = trimmed.toLowerCase();
   if (s.includes('fium') || s.includes('lag') || s.includes('torr') || s.includes('river') || s.includes('lake')) {
     return 'Fiume/Lago';
   }
@@ -52,7 +54,61 @@ function normalizeEnvironment(raw) {
   if (s.includes('urb') || s.includes('citt') || s.includes('parco') || s.includes('strad') || s.includes('city')) {
     return 'Urbano';
   }
-  return 'Bosco/Sentiero';
+  if (s.includes('bosc') || s.includes('sentier') || s.includes('montagn') || s.includes('forest') || s.includes('trail')) {
+    return 'Bosco/Sentiero';
+  }
+  return allowNull ? null : 'Bosco/Sentiero';
+}
+
+const STREET_PREFIX_RE =
+  /^(via|viale|v\.le|piazza|piazzale|p\.zza|corso|c\.so|largo|vicolo|vico|strada|str\.|lungomare|lungolago|passaggio|traversa|contrada|borgo|salita|discesa|circonvallazione|s\.s\.|s\.p\.|ss\s?\d|sp\s?\d)\b/i;
+
+const RAW_COORDS_RE = /^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$/;
+
+/**
+ * Estrae solo il Comune/località generica da un luogo completo per la privacy nella vista Community
+ * (rimuove vie, piazze, numeri civici, CAP e coordinate grezze).
+ */
+export function extractComuneForCommunity(luogo) {
+  const raw = String(luogo || '').trim();
+  if (!raw || /^luogo non specificato$/i.test(raw)) {
+    return 'Località non indicata';
+  }
+  if (RAW_COORDS_RE.test(raw)) {
+    return 'Area geolocalizzata';
+  }
+
+  const parts = raw
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  if (parts.length > 1) {
+    // Rimuove eventuali suffissi come Paese, sigle provincia (2 lettere) o CAP puri
+    const cleaned = parts
+      .map((p) => p.replace(/^\d{5}\s+/, '').replace(/\s*\([A-Z]{2}\)$/, '').trim())
+      .filter(
+        (p) =>
+          p &&
+          !/^(italia|italy|svizzera|switzerland|francia|france|austria|slovenia)$/i.test(p) &&
+          !/^[A-Z]{2}$/.test(p) &&
+          !/^\d{5}$/.test(p)
+      );
+
+    // Prende l'ultimo segmento che non è una via/indirizzo
+    for (let i = cleaned.length - 1; i >= 0; i--) {
+      if (!STREET_PREFIX_RE.test(cleaned[i])) {
+        return cleaned[i];
+      }
+    }
+    return 'Zona riservata';
+  }
+
+  const single = parts[0].replace(/^\d{5}\s+/, '').replace(/\s*\([A-Z]{2}\)$/, '').trim();
+  if (!single || STREET_PREFIX_RE.test(single)) {
+    return 'Zona riservata';
+  }
+  return single;
 }
 
 /**
@@ -134,6 +190,10 @@ export function normalizeCleanupRecord(raw, idx = 0) {
 
   const note = String(firstDefined(raw, ['Note', 'note', 'descrizione', 'commento', 'notes'], '')).trim();
   const fotoUrl = String(firstDefined(raw, ['foto_url', 'fotoUrl', 'imageUrl', 'photoUrl', 'foto'], '')).trim();
+  const aiCalls = Math.max(
+    0,
+    Math.round(toNum(firstDefined(raw, ['ChiamateIA', 'chiamateIA', 'chiamate_ia', 'aiCalls', 'ai_calls'], 0)))
+  );
 
   return {
     id: String(firstDefined(raw, ['ID', 'id', 'row'], `${timestamp || 'rec'}-${idx}`)),
@@ -151,6 +211,7 @@ export function normalizeCleanupRecord(raw, idx = 0) {
     indifferenziato,
     co2_kg: Math.round(co2_kg * 100) / 100,
     acqua_litri,
+    aiCalls,
     note,
     fotoUrl
   };
@@ -213,7 +274,7 @@ function extractRecordsArray(json) {
 
 /**
  * Normalizza la risposta di analyze_photo:
- * { ok: true, analisi: { pesoKg, plasticaPz, metalloPz, vetroPz, mozziconiPz, indifferenziatoPz, descrizione } }
+ * { ok: true, analisi: { contieneRifiuti, ambiente, pesoKg, plasticaPz, metalloPz, vetroPz, mozziconiPz, indifferenziatoPz, descrizione } }
  */
 export function normalizeAnalyzeResponse(json) {
   const src = json?.analisi || json?.data || json?.result || json?.analysis || json?.stima || json;
@@ -222,36 +283,67 @@ export function normalizeAnalyzeResponse(json) {
     firstDefined(src, ['descrizione', 'note', 'summary', 'commento'], '')
   ).trim();
 
+  const rawContains = src?.contieneRifiuti;
+  const explicitNoWaste =
+    rawContains === false || String(rawContains ?? '').trim().toLowerCase() === 'false';
+
+  const plastica = explicitNoWaste
+    ? 0
+    : Math.max(
+        0,
+        Math.round(toNum(firstDefined(src, ['plasticaPz', 'PlasticaPz', 'plastica', 'plastic', 'pezzi_plastica', 'pezziPlastica'], 0)))
+      );
+  const metallo = explicitNoWaste
+    ? 0
+    : Math.max(
+        0,
+        Math.round(toNum(firstDefined(src, ['metalloPz', 'MetalloPz', 'metallo', 'metal', 'pezzi_metallo', 'pezziMetallo'], 0)))
+      );
+  const vetro = explicitNoWaste
+    ? 0
+    : Math.max(
+        0,
+        Math.round(toNum(firstDefined(src, ['vetroPz', 'VetroPz', 'vetro', 'glass', 'pezzi_vetro', 'pezziVetro'], 0)))
+      );
+  const mozziconi = explicitNoWaste
+    ? 0
+    : Math.max(
+        0,
+        Math.round(toNum(firstDefined(src, ['mozziconiPz', 'MozziconiPz', 'mozziconi', 'butts', 'cigarette_butts', 'sigarette'], 0)))
+      );
+  const indifferenziato = explicitNoWaste
+    ? 0
+    : Math.max(
+        0,
+        Math.round(toNum(firstDefined(src, ['indifferenziatoPz', 'IndifferenziatoPz', 'indifferenziato', 'altro', 'misto', 'other', 'general'], 0)))
+      );
+  const peso_kg = explicitNoWaste
+    ? 0
+    : Math.max(
+        0,
+        Math.round(
+          toNum(firstDefined(src, ['pesoKg', 'PesoKg', 'peso_kg', 'peso_stimato_kg', 'peso', 'weight_kg', 'weightKg', 'estimated_weight_kg'], 0)) * 100
+        ) / 100
+      );
+
+  const totalPieces = plastica + metallo + vetro + mozziconi + indifferenziato;
+  const contieneRifiuti = explicitNoWaste
+    ? false
+    : rawContains === true
+      ? totalPieces > 0 || peso_kg > 0
+      : totalPieces > 0 || peso_kg > 0;
+
+  const rawEnv = firstDefined(src, ['ambiente', 'Ambiente', 'environment', 'tipo_ambiente'], null);
+
   return {
-    plastica: Math.max(
-      0,
-      Math.round(toNum(firstDefined(src, ['plasticaPz', 'PlasticaPz', 'plastica', 'plastic', 'pezzi_plastica', 'pezziPlastica'], 0)))
-    ),
-    metallo: Math.max(
-      0,
-      Math.round(toNum(firstDefined(src, ['metalloPz', 'MetalloPz', 'metallo', 'metal', 'pezzi_metallo', 'pezziMetallo'], 0)))
-    ),
-    vetro: Math.max(
-      0,
-      Math.round(toNum(firstDefined(src, ['vetroPz', 'VetroPz', 'vetro', 'glass', 'pezzi_vetro', 'pezziVetro'], 0)))
-    ),
-    mozziconi: Math.max(
-      0,
-      Math.round(toNum(firstDefined(src, ['mozziconiPz', 'MozziconiPz', 'mozziconi', 'butts', 'cigarette_butts', 'sigarette'], 0)))
-    ),
-    indifferenziato: Math.max(
-      0,
-      Math.round(toNum(firstDefined(src, ['indifferenziatoPz', 'IndifferenziatoPz', 'indifferenziato', 'altro', 'misto', 'other', 'general'], 0)))
-    ),
-    peso_kg: Math.max(
-      0,
-      Math.round(
-        toNum(firstDefined(src, ['pesoKg', 'PesoKg', 'peso_kg', 'peso_stimato_kg', 'peso', 'weight_kg', 'weightKg', 'estimated_weight_kg'], 0)) * 100
-      ) / 100
-    ),
-    ambiente: firstDefined(src, ['ambiente', 'Ambiente', 'environment', 'tipo_ambiente'], null)
-      ? normalizeEnvironment(firstDefined(src, ['ambiente', 'Ambiente', 'environment', 'tipo_ambiente']))
-      : null,
+    contieneRifiuti,
+    plastica,
+    metallo,
+    vetro,
+    mozziconi,
+    indifferenziato,
+    peso_kg,
+    ambiente: rawEnv ? normalizeEnvironment(rawEnv, { allowNull: true }) : null,
     descrizione,
     note: descrizione
   };
@@ -446,4 +538,93 @@ export async function reverseGeocode(lat, lng) {
   }
 
   return `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}`;
+}
+
+/**
+ * Ricerca luoghi con autocompletamento tramite OpenStreetMap Nominatim.
+ * Supporta AbortController per annullare chiamate superate e restituisce
+ * fino a 5 suggerimenti puliti con coordinate e comune.
+ */
+export async function searchPlaces(query, { signal } = {}) {
+  const q = String(query || '').trim();
+  if (q.length < 3) return [];
+
+  // Viewbox centrato su Italia e arco alpino (senza bounded=1: dà priorità all'Italia senza bloccare località di confine)
+  const url =
+    `https://nominatim.openstreetmap.org/search?format=jsonv2` +
+    `&q=${encodeURIComponent(q)}` +
+    `&limit=5&addressdetails=1&dedupe=1&accept-language=it&viewbox=6.6,47.1,18.6,35.5`;
+
+  const response = await fetch(url, {
+    signal,
+    headers: {
+      Accept: 'application/json'
+    },
+    referrerPolicy: 'no-referrer'
+  });
+
+  if (!response.ok) {
+    throw new Error('Ricerca luoghi momentaneamente non disponibile.');
+  }
+
+  const list = await response.json();
+  if (!Array.isArray(list)) return [];
+
+  const seen = new Set();
+  const results = [];
+
+  for (const item of list) {
+    const lat = Number(item?.lat);
+    const lng = Number(item?.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+
+    const addr = item?.address || {};
+    const primary =
+      item?.name ||
+      addr.natural ||
+      addr.park ||
+      addr.leisure ||
+      addr.waterway ||
+      addr.beach ||
+      addr.forest ||
+      addr.road ||
+      addr.pedestrian ||
+      addr.village ||
+      addr.town ||
+      addr.city ||
+      addr.municipality;
+
+    const locality =
+      addr.village ||
+      addr.town ||
+      addr.city ||
+      addr.municipality;
+
+    const regionParts = [addr.county || addr.province, addr.state]
+      .filter((x) => x && x !== locality && x !== primary);
+
+    const labelParts = [];
+    if (primary) labelParts.push(primary);
+    if (locality && locality !== primary) labelParts.push(locality);
+
+    const label =
+      labelParts.length > 0
+        ? labelParts.join(', ')
+        : String(item.display_name || '').split(',').slice(0, 2).map((s) => s.trim()).join(', ');
+
+    if (!label) continue;
+    const dedupeKey = `${label.toLowerCase()}|${lat.toFixed(3)}|${lng.toFixed(3)}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+
+    results.push({
+      label,
+      sublabel: regionParts.join(', ') || String(item.display_name || ''),
+      comune: locality || primary || '',
+      lat: Number(lat.toFixed(6)),
+      lng: Number(lng.toFixed(6))
+    });
+  }
+
+  return results;
 }

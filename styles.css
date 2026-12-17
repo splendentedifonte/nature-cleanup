@@ -546,7 +546,8 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.75rem;
   margin-block-end: 0.875rem;
 }
 
@@ -985,6 +986,12 @@ textarea {
   color: var(--brand-danger);
 }
 
+.ai-feedback--warning {
+  background: var(--bg-amber-soft);
+  border-color: #e6c28c;
+  color: #7c3504;
+}
+
 /* Location Box */
 .location-meta {
   display: flex;
@@ -1023,11 +1030,76 @@ textarea {
   gap: 0.5rem;
 }
 
-.coords-manual-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.625rem;
-  margin-top: 0.5rem;
+/* Autocompletamento Luogo (Nominatim) */
+.place-autocomplete {
+  position: relative;
+}
+
+.place-autocomplete__status {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 0.85rem;
+  transform: translateY(-50%);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--brand-water);
+  background: var(--bg-surface);
+  padding: 0.1rem 0.35rem;
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.place-suggestions {
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0.25rem;
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  z-index: 320;
+  background: var(--bg-surface);
+  border: 2px solid var(--brand-primary);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.place-suggestion-btn {
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  padding: 0.625rem 0.7rem;
+  min-height: 48px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+
+.place-suggestion-btn:hover,
+.place-suggestion-btn:focus-visible,
+.place-suggestion-btn.is-active {
+  background: var(--bg-subtle);
+}
+
+.place-suggestion__main {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  line-height: 1.25;
+}
+
+.place-suggestion__sub {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ==========================================================================
@@ -1090,29 +1162,6 @@ textarea {
   color: var(--brand-primary);
   flex-shrink: 0;
   min-width: 2rem;
-}
-
-.weight-nudges {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.45rem;
-  margin-top: 0.625rem;
-}
-
-.nudge-btn {
-  min-height: 44px;
-  border-radius: var(--radius-sm);
-  border: 1.5px solid var(--border-control);
-  background: var(--bg-surface);
-  color: var(--ink-primary);
-  font-size: 0.88rem;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.nudge-btn:hover {
-  background: #dce8dc;
-  border-color: var(--brand-primary);
 }
 
 /* Material Stepper List */
@@ -1330,6 +1379,61 @@ textarea {
   color: var(--ink-secondary);
 }
 
+.ai-balance-box {
+  margin-top: 0.85rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+  border: 1.5px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.ai-balance-box--flat {
+  margin-top: 0;
+}
+
+.ai-balance-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.65rem;
+  font-size: 0.84rem;
+}
+
+.ai-balance-row--net {
+  padding-top: 0.45rem;
+  border-top: 1px dashed var(--border-subtle);
+  font-size: 0.9rem;
+}
+
+.ai-balance-label {
+  color: var(--ink-secondary);
+  font-weight: 600;
+}
+
+.ai-balance-row--net .ai-balance-label {
+  color: var(--ink-primary);
+  font-weight: 800;
+}
+
+.ai-balance-val {
+  font-weight: 700;
+  color: var(--ink-primary);
+  text-align: right;
+  margin-inline-start: auto;
+}
+
+.ai-balance-val--positive {
+  color: var(--brand-primary);
+}
+
+.ai-balance-val--cost {
+  color: var(--brand-amber);
+}
+
 .impact-details {
   margin-top: 0.875rem;
   border-top: 1px solid var(--border-subtle);
@@ -1360,6 +1464,40 @@ textarea {
 /* ==========================================================================
    Impact & Map View
    ========================================================================== */
+
+/* Time Filter Chips (Personale & Community) */
+.time-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-block-end: 0.95rem;
+}
+
+.time-chip {
+  min-height: 38px;
+  padding: 0.35rem 0.72rem;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--border-control);
+  background: var(--bg-surface);
+  color: var(--ink-secondary);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.time-chip:hover {
+  background: var(--bg-subtle);
+  color: var(--ink-primary);
+  border-color: var(--brand-primary);
+}
+
+.time-chip[aria-pressed="true"] {
+  background: var(--brand-primary);
+  border-color: var(--brand-primary);
+  color: var(--ink-on-dark);
+}
 
 .segmented-toggle {
   display: grid;
