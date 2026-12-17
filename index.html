@@ -34,7 +34,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=7">
+  <link rel="stylesheet" href="./styles.css?v=8">
 </head>
 <body>
   <a href="#main-content" class="skip-link visually-hidden">Vai al contenuto principale</a>
@@ -934,6 +934,70 @@
           </div>
         </div>
 
+        <!-- La mia impronta annuale (strettamente privata — solo vista Personale) -->
+        <div id="personal-footprint-card" class="card card--footprint">
+          <div class="card__header">
+            <h2 class="card__title">
+              <span aria-hidden="true">🌍</span>
+              <span>La mia impronta annuale</span>
+            </h2>
+            <span class="card__badge card__badge--private">🔒 Solo tu</span>
+          </div>
+
+          <!-- Stato non ancora compilato -->
+          <div id="footprint-empty-state" class="footprint-empty">
+            <p class="footprint-empty__text">
+              Fai la prima stima in 1 minuto (fondamentali + hobby/extra) e confronta la tua quota compensabile con la CO₂ che risparmi raccogliendo rifiuti quest'anno.
+            </p>
+            <p class="field__hint" style="margin: 0 0 0.75rem;">
+              Resta strettamente personale: non compare nella Community e non altera i tuoi kg raccolti.
+            </p>
+            <button type="button" id="btn-open-footprint-start" class="btn btn--primary btn--sm btn--full">
+              ✨ Calcola la mia impronta
+            </button>
+          </div>
+
+          <!-- Stato compilato -->
+          <div id="footprint-filled-state" hidden>
+            <div class="footprint-kpis">
+              <div class="footprint-kpi footprint-kpi--total">
+                <span class="footprint-kpi__label">Impronta totale stimata</span>
+                <strong id="footprint-total-val" class="footprint-kpi__value tnum">0 kg CO₂e / anno</strong>
+                <span class="footprint-kpi__sub">Contesto generale annuale</span>
+              </div>
+              <div class="footprint-kpi footprint-kpi--comp">
+                <span class="footprint-kpi__label">Quota hobby &amp; extra</span>
+                <strong id="footprint-comp-val" class="footprint-kpi__value tnum">0 kg CO₂e / anno</strong>
+                <span class="footprint-kpi__sub">Compensabile con le raccolte</span>
+              </div>
+            </div>
+
+            <div class="footprint-progress-box">
+              <div class="footprint-progress-head">
+                <span id="footprint-progress-label" class="footprint-progress-label">Compensazione anno corrente</span>
+                <strong id="footprint-progress-pct" class="footprint-progress-pct tnum">0%</strong>
+              </div>
+              <div class="footprint-progress-bar" role="progressbar" id="footprint-progress-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="footprint-progress-label">
+                <div id="footprint-progress-fill" class="footprint-progress-bar__fill" style="width: 0%;"></div>
+              </div>
+              <p id="footprint-progress-detail" class="footprint-progress-detail tnum"></p>
+            </div>
+
+            <p id="footprint-meta-line" class="footprint-meta-line"></p>
+
+            <details class="impact-details">
+              <summary>Vedi dettaglio voci della tua impronta</summary>
+              <div id="footprint-breakdown-list" class="footprint-breakdown"></div>
+            </details>
+
+            <div class="footprint-card-actions">
+              <button type="button" id="btn-open-footprint-update" class="btn btn--secondary btn--sm btn--full">
+                ✨ Aggiorna / Modifica impronta
+              </button>
+            </div>
+          </div>
+        </div>
+
         <!-- Equivalenze Concrete Personali -->
         <div class="card">
           <div class="card__header">
@@ -1393,6 +1457,148 @@
     </div>
   </dialog>
 
+  <!-- Dialog nativo: La mia impronta annuale (prima compilazione + aggiornamento incrementale) -->
+  <dialog id="footprint-dialog" class="modal modal--tall" aria-labelledby="footprint-dialog-title">
+    <div class="modal__header">
+      <h2 id="footprint-dialog-title" class="modal__title">La mia impronta annuale</h2>
+      <button type="button" id="btn-close-footprint" class="icon-btn icon-btn--subtle" aria-label="Chiudi impronta">✕</button>
+    </div>
+
+    <p class="field__hint" style="margin: 0 0 0.75rem;">
+      🔒 Strettamente privata: visibile solo a te, non appare in Community e non altera i rifiuti raccolti.
+    </p>
+
+    <!-- Selettore modalità (visibile quando il profilo esiste già) -->
+    <div id="footprint-dialog-tabs" class="segmented-toggle segmented-toggle--compact" role="group" aria-label="Modalità aggiornamento impronta" hidden>
+      <button type="button" id="tab-footprint-note" class="segmented-toggle__btn" aria-pressed="true">
+        ✨ È cambiato qualcosa
+      </button>
+      <button type="button" id="tab-footprint-full" class="segmented-toggle__btn" aria-pressed="false">
+        📝 Fondamentali &amp; hobby
+      </button>
+    </div>
+
+    <!-- PANNELLO 1: Aggiornamento incrementale con una novità -->
+    <div id="panel-footprint-note" hidden>
+      <div id="footprint-note-recap" class="footprint-note-recap tnum"></div>
+      <form id="footprint-note-form" novalidate>
+        <div class="field">
+          <label for="field-footprint-note">Cosa è cambiato rispetto al tuo profilo?</label>
+          <p class="field__hint">L'IA aggiornerà o aggiungerà solo le voci coinvolte senza azzerare il resto del profilo.</p>
+          <textarea
+            id="field-footprint-note"
+            class="textarea"
+            maxlength="600"
+            placeholder="Es. Avevo detto 0 voli ma quest'anno ho fatto un A/R in Europa, oppure ho cambiato auto e faccio 120 km/settimana..."
+          ></textarea>
+        </div>
+
+        <div id="footprint-note-clarify-box" class="clarify-box" role="status" hidden>
+          <p class="clarify-box__title">Servono un paio di dettagli per una stima più accurata:</p>
+          <ul id="footprint-note-clarify-list" class="clarify-box__list"></ul>
+          <p class="clarify-box__hint">Modifica direttamente il testo qui sopra e riprova, oppure salva subito con una stima media.</p>
+          <div class="clarify-box__actions">
+            <button type="button" id="btn-footprint-note-retry" class="btn btn--primary btn--sm">Riprova con il testo aggiornato</button>
+            <button type="button" id="btn-footprint-note-force" class="btn btn--secondary btn--sm">Salva comunque con stima media</button>
+          </div>
+        </div>
+
+        <div id="footprint-note-feedback" class="ai-feedback" role="status" hidden style="margin-bottom: 0.75rem;"></div>
+
+        <button type="submit" id="btn-submit-footprint-note" class="btn btn--ai btn--full">
+          <span aria-hidden="true">✨</span>
+          <span>Aggiorna impronta con IA</span>
+        </button>
+      </form>
+    </div>
+
+    <!-- PANNELLO 2: Prima compilazione / Modifica fondamentali e hobby -->
+    <div id="panel-footprint-full">
+      <form id="footprint-full-form" novalidate>
+        <div class="footprint-section">
+          <h3 class="account-section__title">1. Fondamentali (calcolo istantaneo)</h3>
+
+          <fieldset class="fp-fieldset">
+            <legend class="fp-legend">Dieta abituale</legend>
+            <div class="fp-chip-grid">
+              <label class="fp-radio-chip"><input type="radio" name="fp_dieta" value="onnivora_media" checked><span>Onnivora media</span></label>
+              <label class="fp-radio-chip"><input type="radio" name="fp_dieta" value="poca_carne"><span>Poca carne</span></label>
+              <label class="fp-radio-chip"><input type="radio" name="fp_dieta" value="vegetariana"><span>Vegetariana</span></label>
+              <label class="fp-radio-chip"><input type="radio" name="fp_dieta" value="vegana"><span>Vegana</span></label>
+            </div>
+          </fieldset>
+
+          <fieldset class="fp-fieldset">
+            <legend class="fp-legend">Spostamenti quotidiani</legend>
+            <div class="fp-chip-grid">
+              <label class="fp-radio-chip"><input type="radio" name="fp_commute" value="auto" checked><span>Auto</span></label>
+              <label class="fp-radio-chip"><input type="radio" name="fp_commute" value="moto"><span>Moto/Scooter</span></label>
+              <label class="fp-radio-chip"><input type="radio" name="fp_commute" value="auto_elettrica_ibrida"><span>Elettrica/Ibrida</span></label>
+              <label class="fp-radio-chip"><input type="radio" name="fp_commute" value="mezzi"><span>Mezzi pubblici</span></label>
+              <label class="fp-radio-chip"><input type="radio" name="fp_commute" value="bici_piedi"><span>Bici / A piedi</span></label>
+            </div>
+            <div id="fp-km-row" class="fp-km-row">
+              <label for="field-fp-km">Chilometri a settimana (indicativi)</label>
+              <input type="text" id="field-fp-km" class="input tnum" inputmode="numeric" value="80" placeholder="Es. 80">
+            </div>
+          </fieldset>
+
+          <fieldset class="fp-fieldset">
+            <legend class="fp-legend">Voli aerei all'anno</legend>
+            <div class="fp-chip-grid">
+              <label class="fp-radio-chip"><input type="radio" name="fp_voli" value="0" checked><span>0 voli</span></label>
+              <label class="fp-radio-chip"><input type="radio" name="fp_voli" value="1_2_corto"><span>1–2 corto raggio</span></label>
+              <label class="fp-radio-chip"><input type="radio" name="fp_voli" value="3_piu_o_lungo"><span>3+ o lungo raggio</span></label>
+            </div>
+          </fieldset>
+
+          <fieldset class="fp-fieldset">
+            <legend class="fp-legend">Riscaldamento / energia casa</legend>
+            <div class="fp-chip-grid">
+              <label class="fp-radio-chip"><input type="radio" name="fp_energia" value="basso"><span>Basso</span></label>
+              <label class="fp-radio-chip"><input type="radio" name="fp_energia" value="medio" checked><span>Medio</span></label>
+              <label class="fp-radio-chip"><input type="radio" name="fp_energia" value="alto"><span>Alto</span></label>
+            </div>
+          </fieldset>
+
+          <div id="footprint-base-preview" class="footprint-base-preview tnum">
+            Stima fondamentali: ~4,2 t CO₂e / anno
+          </div>
+        </div>
+
+        <div class="footprint-section">
+          <h3 class="account-section__title">2. Altro, hobby e abitudini (facoltativo · IA)</h3>
+          <div class="field">
+            <label for="field-footprint-free">Descrivi hobby, acquisti o abitudini extra</label>
+            <p class="field__hint">L'IA separerà le voci generali dalla quota hobby/extra che vuoi compensare con le tue raccolte.</p>
+            <textarea
+              id="field-footprint-free"
+              class="textarea"
+              maxlength="800"
+              placeholder="Es. Stampante 3D usata 4 ore a settimana (~3 kg PLA/anno), 6 ordini di elettronica online, prototipi..."
+            ></textarea>
+          </div>
+
+          <div id="footprint-full-clarify-box" class="clarify-box" role="status" hidden>
+            <p class="clarify-box__title">Servono un paio di dettagli per una stima più accurata:</p>
+            <ul id="footprint-full-clarify-list" class="clarify-box__list"></ul>
+            <p class="clarify-box__hint">Aggiungi i dettagli nel testo qui sopra e riprova, oppure salva subito con una stima media.</p>
+            <div class="clarify-box__actions">
+              <button type="button" id="btn-footprint-full-retry" class="btn btn--primary btn--sm">Riprova con il testo aggiornato</button>
+              <button type="button" id="btn-footprint-full-force" class="btn btn--secondary btn--sm">Salva comunque con stima media</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="footprint-full-feedback" class="ai-feedback" role="status" hidden style="margin-bottom: 0.75rem;"></div>
+
+        <button type="submit" id="btn-submit-footprint-full" class="btn btn--primary btn--full">
+          <span>Calcola e salva impronta</span>
+        </button>
+      </form>
+    </div>
+  </dialog>
+
   <!-- Dialog nativo: Conferma uscita -->
   <dialog id="logout-dialog" class="modal" aria-labelledby="logout-title">
     <div class="modal__header">
@@ -1425,6 +1631,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=7"></script>
+  <script type="module" src="./app.js?v=8"></script>
 </body>
 </html>

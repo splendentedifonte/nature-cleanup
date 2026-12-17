@@ -72,6 +72,47 @@ export const IMPACT_CONFIG = Object.freeze({
     energyWhPerCall: 0.5,   // Wh per singola foto/chiamata vision leggera [Wh]
     co2GramsPerCall: 0.25,  // grammi di CO₂e per singola foto/chiamata [g CO₂e]
     waterMlPerCall: 1.5     // millilitri d'acqua (raffreddamento + generazione) [mL]
+  }),
+
+  /**
+   * Coefficienti deterministici per la stima dell'impronta annuale personale ("La mia impronta").
+   * Valori medi indicativi europei/italiani in [kg CO₂e / anno] o [kg CO₂e / km],
+   * isolati qui per essere facilmente studiati e calibrati.
+   */
+  annualFootprint: Object.freeze({
+    /** Impronta annua alimentazione [kg CO₂e / anno] */
+    dietKgCo2Year: Object.freeze({
+      onnivora_media: 2100, // dieta onnivora media europea/italiana
+      poca_carne: 1550,     // carne saltuaria / flexitariana
+      vegetariana: 1250,    // latto-ovo vegetariana
+      vegana: 950           // 100% vegetale
+    }),
+
+    /** Emissioni per chilometro percorso negli spostamenti quotidiani [kg CO₂e / km] */
+    commuteKgCo2PerKm: Object.freeze({
+      auto: 0.17,                   // auto media termica (ciclo reale)
+      moto: 0.11,                   // moto/scooter termico
+      auto_elettrica_ibrida: 0.08,  // auto elettrica/ibrida plug-in (mix elettrico IT)
+      mezzi: 0.045,                 // treno/bus/metro media
+      bici_piedi: 0                 // bicicletta o a piedi
+    }),
+
+    /** Impronta annua voli aerei [kg CO₂e / anno] (include effetto non-CO₂ in quota) */
+    flightsKgCo2Year: Object.freeze({
+      '0': 0,                 // nessun volo
+      '1_2_corto': 550,       // 1–2 A/R corto/medio raggio Europa
+      '3_piu_o_lungo': 1800   // 3+ voli oppure almeno 1 lungo raggio
+    }),
+
+    /** Impronta annua riscaldamento ed energia elettrica domestica (pro capite) [kg CO₂e / anno] */
+    homeEnergyKgCo2Year: Object.freeze({
+      basso: 750,   // casa efficiente / consumi ridotti / rinnovabili
+      medio: 1350,  // consumi domestici medi italiani
+      alto: 2200    // casa grande o poco isolata / consumi elevati
+    }),
+
+    /** Settimane in un anno per conversione km/settimana -> km/anno */
+    weeksPerYear: 52
   })
 });
 
@@ -220,6 +261,108 @@ export function formatInt(n) {
 
 export function formatKg(n) {
   return `${fmtDec2.format(toNonNegativeNumber(n))} kg`;
+}
+
+/**
+ * Calcola la parte deterministica (fondamentali) dell'impronta annuale personale.
+ */
+export function calculateBaseFootprint({
+  dieta = 'onnivora_media',
+  commuteMode = 'auto',
+  kmSettimana = 0,
+  voli = '0',
+  energiaCasa = 'medio'
+} = {}) {
+  const cfg = IMPACT_CONFIG.annualFootprint;
+
+  const safeDiet = Object.prototype.hasOwnProperty.call(cfg.dietKgCo2Year, dieta) ? dieta : 'onnivora_media';
+  const safeCommute = Object.prototype.hasOwnProperty.call(cfg.commuteKgCo2PerKm, commuteMode) ? commuteMode : 'auto';
+  const safeFlights = Object.prototype.hasOwnProperty.call(cfg.flightsKgCo2Year, String(voli)) ? String(voli) : '0';
+  const safeEnergy = Object.prototype.hasOwnProperty.call(cfg.homeEnergyKgCo2Year, energiaCasa) ? energiaCasa : 'medio';
+  const safeKmWeek = safeCommute === 'bici_piedi'
+    ? 0
+    : Math.min(5000, Math.round(toNonNegativeNumber(kmSettimana)));
+
+  const dietLabels = {
+    onnivora_media: 'Dieta onnivora media',
+    poca_carne: 'Dieta con poca carne',
+    vegetariana: 'Dieta vegetariana',
+    vegana: 'Dieta vegana'
+  };
+  const commuteLabels = {
+    auto: 'Auto',
+    moto: 'Moto/Scooter',
+    auto_elettrica_ibrida: 'Auto elettrica/ibrida',
+    mezzi: 'Mezzi pubblici',
+    bici_piedi: 'Bici / a piedi'
+  };
+  const flightLabels = {
+    '0': 'Nessun volo',
+    '1_2_corto': '1–2 voli corto raggio',
+    '3_piu_o_lungo': '3+ voli o lungo raggio'
+  };
+  const energyLabels = {
+    basso: 'Consumi casa bassi',
+    medio: 'Consumi casa medi',
+    alto: 'Consumi casa alti'
+  };
+
+  const dietKg = cfg.dietKgCo2Year[safeDiet];
+  const kmYear = safeKmWeek * cfg.weeksPerYear;
+  const commuteKg = Math.round(kmYear * cfg.commuteKgCo2PerKm[safeCommute]);
+  const flightsKg = cfg.flightsKgCo2Year[safeFlights];
+  const energyKg = cfg.homeEnergyKgCo2Year[safeEnergy];
+
+  const vociBase = [
+    {
+      nome: `Alimentazione (${dietLabels[safeDiet]})`,
+      co2KgAnno: dietKg,
+      notaBreve: `${dietLabels[safeDiet]} — stima media annua`
+    },
+    {
+      nome: `Spostamenti (${commuteLabels[safeCommute]})`,
+      co2KgAnno: commuteKg,
+      notaBreve: safeCommute === 'bici_piedi'
+        ? 'Spostamenti a zero emissioni dirette'
+        : `${safeKmWeek} km/sett. (${fmtInt.format(kmYear)} km/anno)`
+    },
+    {
+      nome: `Voli aerei (${flightLabels[safeFlights]})`,
+      co2KgAnno: flightsKg,
+      notaBreve: flightLabels[safeFlights]
+    },
+    {
+      nome: `Riscaldamento ed energia (${energyLabels[safeEnergy]})`,
+      co2KgAnno: energyKg,
+      notaBreve: energyLabels[safeEnergy]
+    }
+  ];
+
+  const totaleBaseKgAnno = dietKg + commuteKg + flightsKg + energyKg;
+
+  return {
+    risposte: {
+      dieta: safeDiet,
+      commuteMode: safeCommute,
+      kmSettimana: safeKmWeek,
+      voli: safeFlights,
+      energiaCasa: safeEnergy
+    },
+    vociBase,
+    totaleBaseKgAnno
+  };
+}
+
+/**
+ * Formatta un'impronta annuale in tonnellate (es. "4,2 t CO₂e") se >= 1000 kg,
+ * oppure in chilogrammi (es. "340 kg CO₂e").
+ */
+export function formatTonnesOrKgCo2(kgValue) {
+  const kg = toNonNegativeNumber(kgValue);
+  if (kg >= 1000) {
+    return `${fmtDec1.format(kg / 1000)} t CO₂e`;
+  }
+  return `${fmtInt.format(Math.round(kg))} kg CO₂e`;
 }
 
 export function formatCo2(n) {

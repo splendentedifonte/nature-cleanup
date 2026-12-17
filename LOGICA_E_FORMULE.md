@@ -118,3 +118,23 @@ $$\text{Bilancio Netto CO}_2 = \text{CO}_{2,\text{evitata}} - \frac{\text{Chiama
 $$\text{Bilancio Netto Acqua} = \text{Acqua}_{\text{evitata}} - \frac{\text{ChiamateIA} \times 1.5}{1000}\;[\text{L}]$$
 
 > Esempio concreto: raccogliere anche solo **1 bottiglia di plastica** (`~85 g CO₂`, `25 L acqua`) compensa circa **340 analisi foto IA** in termini di CO₂ e oltre **16.000 analisi IA** in termini d'acqua.
+
+---
+
+## 3. Modulo "La mia impronta annuale" (privato, ibrido deterministico + IA)
+
+Il profilo di impronta annuale è salvato nel foglio dedicato **`ProfiloImpatto`** (`Utente | DataAggiornamento | TotaleCO2eKgAnno | QuotaCompensabileKgAnno | ProfiloJSON | UltimeNote | ChiamateIA`), con **1 sola riga per utente** accessibile esclusivamente previa verifica di `nome + password/pin` e mai condivisa nella vista Community.
+
+### 3.1 Coefficienti deterministici dei fondamentali (`IMPACT_CONFIG.annualFootprint` in `impact.js`)
+
+| Ambito | Scelta | Coefficiente |
+|---|---|---|
+| **Dieta** | Onnivora media / Poca carne / Vegetariana / Vegana | `2.100` / `1.550` / `1.250` / `950 kg CO₂e/anno` |
+| **Spostamenti** | Auto / Moto / Elettrica-Ibrida / Mezzi pubblici / Bici-Piedi | `0,17` / `0,11` / `0,08` / `0,045` / `0 kg CO₂e/km` ($\times \text{km/sett.} \times 52$) |
+| **Voli aerei** | 0 voli / 1–2 corto raggio / 3+ o lungo raggio | `0` / `550` / `1.800 kg CO₂e/anno` |
+| **Energia & riscaldamento casa** | Basso / Medio / Alto | `750` / `1.350` / `2.200 kg CO₂e/anno` |
+
+### 3.2 Scomposizione IA, aggiornamento incrementale e giro di chiarimento
+- **Prima compilazione (`estimate_footprint`):** i fondamentali vengono calcolati in locale (`0` chiamate IA se il campo libero è vuoto). Se l'utente descrive hobby, acquisti o abitudini extra, `gemini-3.5-flash-lite` scompone il testo in singole voci (`nome`, `co2KgAnno`, `notaBreve`) separando **`vociGeneraliExtra`** dalla **`vociCompensabili`** (quota hobby & extra confrontata con la barra di avanzamento rispetto alla CO₂ netta risparmiata dalle proprie raccolte nell'anno corrente).
+- **Aggiornamento incrementale (`update_footprint_with_note`):** invia all'IA il **`ProfiloJSON` precedente + la nuova nota**. Il modello aggiorna o aggiunge solo le voci coinvolte (senza azzerare né reinventare il resto) e restituisce il nuovo JSON completo con un `riepilogoModifiche` di 1–2 righe e la variazione in `kg CO₂e/anno`.
+- **Controllo sufficienza dati (no chat):** se mancano dati essenziali di ordine di grandezza, l'IA risponde con `datiSufficienti: false` e al massimo 3 `domandeChiarimento` concrete. Il backend **non salva e non sovrascrive** il profilo, il frontend lascia il testo originale nella textarea e propone **`Riprova con il testo aggiornato`** oppure **`Salva comunque con stima media`** (`forceEstimate: true`). Ogni chiamata IA rispetta la gestione `AI_RATE_LIMIT` e aggiorna `ChiamateIA` in `ProfiloImpatto`.

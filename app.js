@@ -10,25 +10,30 @@ import {
   saveReport,
   resolveReport,
   changePin,
+  estimateFootprint,
+  updateFootprintWithNote,
   reverseGeocode,
   searchPlaces,
   extractComuneForCommunity,
   normalizeCleanupRecord,
   normalizeReportRecord
-} from './api.js?v=7';
+} from './api.js?v=8';
 import {
   processPhotoFile,
   getBrowserLocation,
   toDatetimeLocalValue,
   MAX_PHOTOS
-} from './media.js?v=7';
+} from './media.js?v=8';
 import {
   calculateImpact,
+  calculateAiFootprint,
   calculateNetImpact,
   calculateEquivalences,
+  calculateBaseFootprint,
   formatInt,
   formatKg,
   formatCo2,
+  formatTonnesOrKgCo2,
   formatCo2Smart,
   formatCo2Grams,
   formatLiters,
@@ -36,11 +41,12 @@ import {
   formatWaterMl,
   formatLitersFull,
   formatDateTime
-} from './impact.js?v=7';
+} from './impact.js?v=8';
 
 const STORAGE_AUTH_KEY = 'natura_pulita_auth_v1';
 const STORAGE_CACHE_KEY = 'natura_pulita_cleanups_cache_v1';
 const STORAGE_REPORTS_CACHE_KEY = 'natura_pulita_reports_cache_v1';
+const STORAGE_FOOTPRINT_CACHE_KEY = 'natura_pulita_footprint_cache_v1';
 
 const MAX_BAGS = 10;
 const BAG_VOLUME_PRESETS = ['10', '30', '60', '110'];
@@ -82,6 +88,10 @@ const state = {
   authMode: 'login', // 'login' | 'signup'
   cleanups: [],
   reports: [],
+  footprintProfile: null,
+  footprintDialogTab: 'note', // 'note' | 'full'
+  footprintPendingAiCalls: 0,
+  isSavingFootprint: false,
   activeView: 'new', // 'personal' | 'new' | 'community'
   newEntryMode: 'cleanup', // 'cleanup' | 'report'
   cleanupInputMode: 'photo', // 'photo' | 'bags'
@@ -328,6 +338,51 @@ const els = {
   personalReportsFooter: $('personal-reports-footer'),
   btnTogglePersonalReports: $('btn-toggle-personal-reports'),
   personalReportsEmpty: $('personal-reports-empty'),
+
+  // La mia impronta annuale (Card Personale + Dialog)
+  footprintEmptyState: $('footprint-empty-state'),
+  footprintFilledState: $('footprint-filled-state'),
+  btnOpenFootprintStart: $('btn-open-footprint-start'),
+  btnOpenFootprintUpdate: $('btn-open-footprint-update'),
+  footprintTotalVal: $('footprint-total-val'),
+  footprintCompVal: $('footprint-comp-val'),
+  footprintProgressLabel: $('footprint-progress-label'),
+  footprintProgressPct: $('footprint-progress-pct'),
+  footprintProgressBar: $('footprint-progress-bar'),
+  footprintProgressFill: $('footprint-progress-fill'),
+  footprintProgressDetail: $('footprint-progress-detail'),
+  footprintMetaLine: $('footprint-meta-line'),
+  footprintBreakdownList: $('footprint-breakdown-list'),
+
+  footprintDialog: $('footprint-dialog'),
+  footprintDialogTitle: $('footprint-dialog-title'),
+  btnCloseFootprint: $('btn-close-footprint'),
+  footprintDialogTabs: $('footprint-dialog-tabs'),
+  tabFootprintNote: $('tab-footprint-note'),
+  tabFootprintFull: $('tab-footprint-full'),
+  panelFootprintNote: $('panel-footprint-note'),
+  panelFootprintFull: $('panel-footprint-full'),
+  footprintNoteRecap: $('footprint-note-recap'),
+  footprintNoteForm: $('footprint-note-form'),
+  fieldFootprintNote: $('field-footprint-note'),
+  footprintNoteClarifyBox: $('footprint-note-clarify-box'),
+  footprintNoteClarifyList: $('footprint-note-clarify-list'),
+  btnFootprintNoteRetry: $('btn-footprint-note-retry'),
+  btnFootprintNoteForce: $('btn-footprint-note-force'),
+  footprintNoteFeedback: $('footprint-note-feedback'),
+  btnSubmitFootprintNote: $('btn-submit-footprint-note'),
+
+  footprintFullForm: $('footprint-full-form'),
+  fpKmRow: $('fp-km-row'),
+  fieldFpKm: $('field-fp-km'),
+  footprintBasePreview: $('footprint-base-preview'),
+  fieldFootprintFree: $('field-footprint-free'),
+  footprintFullClarifyBox: $('footprint-full-clarify-box'),
+  footprintFullClarifyList: $('footprint-full-clarify-list'),
+  btnFootprintFullRetry: $('btn-footprint-full-retry'),
+  btnFootprintFullForce: $('btn-footprint-full-force'),
+  footprintFullFeedback: $('footprint-full-feedback'),
+  btnSubmitFootprintFull: $('btn-submit-footprint-full'),
 
   // Scheda Community (Destra)
   communitySubtitle: $('community-subtitle'),
@@ -589,10 +644,44 @@ function clearAuth() {
   state.auth = null;
   state.cleanups = [];
   state.reports = [];
+  state.footprintProfile = null;
+  state.footprintPendingAiCalls = 0;
   state.editingCleanupId = null;
   localStorage.removeItem(STORAGE_AUTH_KEY);
   localStorage.removeItem(STORAGE_CACHE_KEY);
   localStorage.removeItem(STORAGE_REPORTS_CACHE_KEY);
+  localStorage.removeItem(STORAGE_FOOTPRINT_CACHE_KEY);
+}
+
+function loadCachedFootprint(expectedUser) {
+  try {
+    const raw = localStorage.getItem(STORAGE_FOOTPRINT_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (
+      expectedUser &&
+      parsed.utente &&
+      parsed.utente.trim().toLowerCase() !== expectedUser.trim().toLowerCase()
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function saveCachedFootprint(profile) {
+  try {
+    if (!profile) {
+      localStorage.removeItem(STORAGE_FOOTPRINT_CACHE_KEY);
+    } else {
+      localStorage.setItem(STORAGE_FOOTPRINT_CACHE_KEY, JSON.stringify(profile));
+    }
+  } catch {
+    // ignore quota error
+  }
 }
 
 function loadCachedCleanups() {
@@ -706,8 +795,10 @@ async function refreshCleanups({ silent = false } = {}) {
     const result = await verifyAndLoadData(state.auth.nome, state.auth.password);
     state.cleanups = result.cleanups;
     state.reports = result.reports || [];
+    state.footprintProfile = result.footprintProfile ?? null;
     saveCachedCleanups(state.cleanups);
     saveCachedReports(state.reports);
+    saveCachedFootprint(state.footprintProfile);
     updateOpenReportsBadge();
     renderActiveDataView();
     if (!silent) {
@@ -2881,6 +2972,7 @@ function renderPersonalView() {
     badgeEl: els.personalAiCallsBadge
   });
 
+  renderPersonalFootprintCard();
   renderEquivalencesInto(els.personalEquivalencesList, stats);
   renderPersonalMap(mine);
   if (mine.length <= PERSONAL_LIST_LIMIT) {
@@ -3868,6 +3960,397 @@ function renderHistoryInto({
 }
 
 /* ==========================================================================
+   La mia impronta annuale (Privata — Card Personale + Dialog Ibrido + IA)
+   ========================================================================== */
+
+function getCurrentYearPersonalNetCo2Kg() {
+  const yearMine = filterRecordsByPeriod(getPersonalCleanups(), 'year');
+  const stats = computeSummaryStats(yearMine);
+  const footprintAiCalls = state.footprintProfile?.chiamateIA || 0;
+  const totalAiCalls = stats.totalAiCalls + footprintAiCalls;
+  const net = calculateNetImpact({
+    co2Kg: stats.totalCo2,
+    waterLiters: stats.totalWater,
+    aiCalls: totalAiCalls
+  });
+  return {
+    yearCount: yearMine.length,
+    avoidedCo2Kg: stats.totalCo2,
+    netCo2Kg: Math.max(0, net.netCo2Kg),
+    footprintAiCalls
+  };
+}
+
+function renderFootprintBreakdown(profileObj) {
+  const groups = [
+    { title: 'Fondamentali annuali', items: profileObj?.vociBase || [] },
+    { title: 'Altre voci generali', items: profileObj?.vociGeneraliExtra || [] },
+    { title: 'Quota compensabile (hobby & extra)', items: profileObj?.vociCompensabili || [] }
+  ].filter((g) => g.items.length > 0);
+
+  if (groups.length === 0) {
+    els.footprintBreakdownList.replaceChildren();
+    return;
+  }
+
+  els.footprintBreakdownList.replaceChildren(
+    ...groups.map((g) => {
+      const wrap = document.createElement('div');
+      const heading = document.createElement('h4');
+      heading.className = 'footprint-group__title';
+      heading.textContent = g.title;
+
+      const ul = document.createElement('ul');
+      ul.className = 'footprint-group__list';
+      ul.append(
+        ...g.items.map((item) => {
+          const li = document.createElement('li');
+          li.className = 'footprint-item-row';
+
+          const left = document.createElement('div');
+          const name = document.createElement('span');
+          name.className = 'footprint-item-row__name';
+          name.textContent = item.nome;
+          left.append(name);
+          if (item.notaBreve) {
+            const note = document.createElement('span');
+            note.className = 'footprint-item-row__note';
+            note.textContent = item.notaBreve;
+            left.append(note);
+          }
+
+          const kg = document.createElement('span');
+          kg.className = 'footprint-item-row__kg tnum';
+          kg.textContent = `${formatInt(item.co2KgAnno)} kg/anno`;
+
+          li.append(left, kg);
+          return li;
+        })
+      );
+
+      wrap.append(heading, ul);
+      return wrap;
+    })
+  );
+}
+
+function renderPersonalFootprintCard() {
+  const fp = state.footprintProfile;
+  if (!fp || !fp.profilo) {
+    els.footprintEmptyState.hidden = false;
+    els.footprintFilledState.hidden = true;
+    return;
+  }
+
+  els.footprintEmptyState.hidden = true;
+  els.footprintFilledState.hidden = false;
+
+  const totalKg = fp.totaleCO2eKgAnno || 0;
+  const compKg = fp.quotaCompensabileKgAnno || 0;
+  const yearNow = new Date().getFullYear();
+  const yearStats = getCurrentYearPersonalNetCo2Kg();
+
+  els.footprintTotalVal.textContent = `~${formatTonnesOrKgCo2(totalKg)} / anno`;
+  els.footprintCompVal.textContent = `${formatInt(compKg)} kg CO₂e / anno`;
+
+  if (compKg > 0) {
+    const rawPct = (yearStats.netCo2Kg / compKg) * 100;
+    const clampedPct = Math.max(0, Math.min(100, Math.round(rawPct)));
+    els.footprintProgressLabel.textContent = `Compensazione quota hobby & extra (${yearNow})`;
+    els.footprintProgressPct.textContent = `${rawPct >= 100 ? Math.round(rawPct) : clampedPct}%`;
+    els.footprintProgressBar.setAttribute('aria-valuenow', String(clampedPct));
+    els.footprintProgressFill.style.width = `${clampedPct}%`;
+    els.footprintProgressDetail.textContent =
+      rawPct >= 100
+        ? `Obiettivo hobby & extra superato! ${formatCo2Smart(yearStats.netCo2Kg)} netti risparmiati nel ${yearNow} su ${formatInt(compKg)} kg CO₂e.`
+        : `${formatCo2Smart(yearStats.netCo2Kg)} netti risparmiati dalle raccolte ${yearNow} su ${formatInt(compKg)} kg CO₂e di quota hobby & extra.`;
+  } else {
+    const totalPct = totalKg > 0 ? Math.min(100, Math.round((yearStats.netCo2Kg / totalKg) * 100)) : 0;
+    els.footprintProgressLabel.textContent = `Raccolte ${yearNow} vs impronta totale`;
+    els.footprintProgressPct.textContent = `${totalPct}%`;
+    els.footprintProgressBar.setAttribute('aria-valuenow', String(totalPct));
+    els.footprintProgressFill.style.width = `${totalPct}%`;
+    els.footprintProgressDetail.textContent =
+      `Nessuna quota hobby/extra separata: hai evitato ${formatCo2Smart(yearStats.netCo2Kg)} netti nel ${yearNow}. Aggiungi i tuoi hobby per tracciare la quota compensabile.`;
+  }
+
+  const aiFootprint = calculateAiFootprint(fp.chiamateIA || 0);
+  const metaParts = [];
+  if (fp.dataAggiornamento) {
+    metaParts.push(`Aggiornata il ${formatDateTime(fp.dataAggiornamento)}`);
+  }
+  if (fp.chiamateIA > 0) {
+    metaParts.push(`IA impronta: ${fp.chiamateIA} ${fp.chiamateIA === 1 ? 'chiamata' : 'chiamate'} (−${formatCo2Grams(aiFootprint.co2Grams)} · −${formatWaterMl(aiFootprint.waterMl)})`);
+  }
+  if (fp.profilo.riepilogoModifiche) {
+    metaParts.push(fp.profilo.riepilogoModifiche);
+  }
+  els.footprintMetaLine.textContent = metaParts.join(' · ');
+
+  renderFootprintBreakdown(fp.profilo);
+}
+
+function readFootprintBaseAnswers() {
+  const getRadioVal = (name, fallback) => {
+    const checked = els.footprintFullForm.querySelector(`input[name="${name}"]:checked`);
+    return checked ? checked.value : fallback;
+  };
+  const commuteMode = getRadioVal('fp_commute', 'auto');
+  const kmSettimana = commuteMode === 'bici_piedi' ? 0 : parseIntInput(els.fieldFpKm.value);
+
+  return {
+    dieta: getRadioVal('fp_dieta', 'onnivora_media'),
+    commuteMode,
+    kmSettimana,
+    voli: getRadioVal('fp_voli', '0'),
+    energiaCasa: getRadioVal('fp_energia', 'medio')
+  };
+}
+
+function updateFootprintBasePreview() {
+  const answers = readFootprintBaseAnswers();
+  const isZeroCommute = answers.commuteMode === 'bici_piedi';
+  els.fpKmRow.hidden = isZeroCommute;
+  els.fieldFpKm.disabled = isZeroCommute;
+
+  const base = calculateBaseFootprint(answers);
+  els.footprintBasePreview.textContent =
+    `Stima fondamentali: ~${formatTonnesOrKgCo2(base.totaleBaseKgAnno)} / anno`;
+  return base;
+}
+
+function populateFootprintFullFormFromProfile(fp) {
+  const f = fp?.profilo?.fondamentali;
+  const setRadio = (name, val) => {
+    if (!val) return;
+    const radio = els.footprintFullForm.querySelector(`input[name="${name}"][value="${CSS.escape(String(val))}"]`);
+    if (radio) radio.checked = true;
+  };
+
+  if (f) {
+    setRadio('fp_dieta', f.dieta);
+    setRadio('fp_commute', f.commuteMode);
+    els.fieldFpKm.value = String(f.kmSettimana ?? 0);
+    setRadio('fp_voli', f.voli);
+    setRadio('fp_energia', f.energiaCasa);
+  } else {
+    els.footprintFullForm.reset();
+    els.fieldFpKm.value = '80';
+  }
+  els.fieldFootprintFree.value = fp?.profilo?.testoLibero || '';
+  updateFootprintBasePreview();
+}
+
+function setFootprintDialogTab(tab) {
+  const hasProfile = Boolean(state.footprintProfile?.profilo);
+  const effectiveTab = hasProfile && tab === 'note' ? 'note' : 'full';
+  state.footprintDialogTab = effectiveTab;
+
+  els.footprintDialogTabs.hidden = !hasProfile;
+  els.tabFootprintNote.setAttribute('aria-pressed', String(effectiveTab === 'note'));
+  els.tabFootprintFull.setAttribute('aria-pressed', String(effectiveTab === 'full'));
+  els.panelFootprintNote.hidden = effectiveTab !== 'note';
+  els.panelFootprintFull.hidden = effectiveTab !== 'full';
+
+  if (hasProfile) {
+    const fp = state.footprintProfile;
+    els.footprintNoteRecap.textContent =
+      `Profilo attuale: ~${formatTonnesOrKgCo2(fp.totaleCO2eKgAnno)} / anno · Quota hobby & extra: ${formatInt(fp.quotaCompensabileKgAnno)} kg/anno`;
+  }
+}
+
+function hideFootprintClarifyBoxes() {
+  els.footprintFullClarifyBox.hidden = true;
+  els.footprintFullClarifyList.replaceChildren();
+  els.footprintNoteClarifyBox.hidden = true;
+  els.footprintNoteClarifyList.replaceChildren();
+}
+
+function showClarifyQuestions(boxEl, listEl, questions) {
+  const list = Array.isArray(questions) ? questions.filter(Boolean).slice(0, 3) : [];
+  if (list.length === 0) {
+    boxEl.hidden = true;
+    listEl.replaceChildren();
+    return;
+  }
+  listEl.replaceChildren(
+    ...list.map((q) => {
+      const li = document.createElement('li');
+      li.textContent = q;
+      return li;
+    })
+  );
+  boxEl.hidden = false;
+  boxEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function openFootprintDialog() {
+  if (!state.auth) return;
+  const hasProfile = Boolean(state.footprintProfile?.profilo);
+  state.footprintPendingAiCalls = 0;
+
+  hideFootprintClarifyBoxes();
+  els.footprintFullFeedback.hidden = true;
+  els.footprintNoteFeedback.hidden = true;
+  els.fieldFootprintNote.value = '';
+  populateFootprintFullFormFromProfile(state.footprintProfile);
+
+  els.footprintDialogTitle.textContent = hasProfile
+    ? 'Aggiorna la tua impronta'
+    : 'Calcola la tua impronta';
+
+  setFootprintDialogTab(hasProfile ? 'note' : 'full');
+
+  if (!els.footprintDialog.open) {
+    els.footprintDialog.showModal();
+  }
+}
+
+async function submitFootprintFull({ forceEstimate = false } = {}) {
+  if (!state.auth || state.isSavingFootprint) return;
+
+  const base = calculateBaseFootprint(readFootprintBaseAnswers());
+  const testoLibero = els.fieldFootprintFree.value.trim();
+  const usesAi = testoLibero.length >= 3;
+
+  state.isSavingFootprint = true;
+  const idleHtml = '<span>Calcola e salva impronta</span>';
+  const loadingText = usesAi
+    ? (forceEstimate ? 'Salvataggio con stima media...' : 'Analisi IA e calcolo impronta...')
+    : 'Salvataggio impronta...';
+  setButtonLoading(els.btnSubmitFootprintFull, true, loadingText, idleHtml);
+  els.btnFootprintFullRetry.disabled = true;
+  els.btnFootprintFullForce.disabled = true;
+  els.footprintFullFeedback.hidden = true;
+
+  try {
+    const res = await estimateFootprint({
+      nome: state.auth.nome,
+      password: state.auth.password,
+      fondamentali: base.risposte,
+      vociBase: base.vociBase,
+      testoLibero,
+      forceEstimate,
+      pendingAiCalls: state.footprintPendingAiCalls
+    });
+
+    if (!res.datiSufficienti && !forceEstimate && res.domandeChiarimento.length > 0) {
+      // NON salvare e NON sovrascrivere il profilo; lascia il testo originale nella textarea
+      state.footprintPendingAiCalls += res.aiCallsDelta || 1;
+      showClarifyQuestions(
+        els.footprintFullClarifyBox,
+        els.footprintFullClarifyList,
+        res.domandeChiarimento
+      );
+      els.fieldFootprintFree.focus();
+      showToast('Aggiungi i dettagli richiesti nel testo o scegli "Salva comunque con stima media".', 'info');
+      return;
+    }
+
+    hideFootprintClarifyBoxes();
+    state.footprintPendingAiCalls = 0;
+    if (res.profilo) {
+      state.footprintProfile = res.profilo;
+      saveCachedFootprint(res.profilo);
+    }
+    renderPersonalFootprintCard();
+    els.footprintDialog.close();
+    showToast('La tua impronta annuale è stata salvata!', 'success');
+  } catch (err) {
+    const isRate = Boolean(err?.isRateLimit || err?.errorCode === 'AI_RATE_LIMIT');
+    showAiFeedback(
+      els.footprintFullFeedback,
+      err.message || 'Impossibile calcolare o salvare l’impronta. Riprova tra poco.',
+      isRate ? 'ratelimit' : 'error'
+    );
+    showToast(isRate ? 'Servizio IA momentaneamente affollato.' : 'Errore nel salvataggio impronta.', 'error');
+  } finally {
+    state.isSavingFootprint = false;
+    setButtonLoading(els.btnSubmitFootprintFull, false, '', idleHtml);
+    els.btnFootprintFullRetry.disabled = false;
+    els.btnFootprintFullForce.disabled = false;
+  }
+}
+
+async function submitFootprintNote({ forceEstimate = false } = {}) {
+  if (!state.auth || state.isSavingFootprint) return;
+
+  const nota = els.fieldFootprintNote.value.trim();
+  if (nota.length < 3) {
+    showAiFeedback(
+      els.footprintNoteFeedback,
+      'Scrivi brevemente cosa è cambiato (almeno 3 caratteri).',
+      'warning'
+    );
+    els.fieldFootprintNote.focus();
+    return;
+  }
+
+  state.isSavingFootprint = true;
+  const idleHtml = '<span aria-hidden="true">✨</span><span>Aggiorna impronta con IA</span>';
+  const loadingText = forceEstimate ? 'Aggiornamento con stima media...' : 'Aggiornamento impronta con IA...';
+  setButtonLoading(els.btnSubmitFootprintNote, true, loadingText, idleHtml);
+  els.btnFootprintNoteRetry.disabled = true;
+  els.btnFootprintNoteForce.disabled = true;
+  els.footprintNoteFeedback.hidden = true;
+
+  try {
+    const res = await updateFootprintWithNote({
+      nome: state.auth.nome,
+      password: state.auth.password,
+      nota,
+      forceEstimate,
+      pendingAiCalls: state.footprintPendingAiCalls
+    });
+
+    if (!res.datiSufficienti && !forceEstimate && res.domandeChiarimento.length > 0) {
+      // NON salvare e NON sovrascrivere il profilo; lascia la nota originale nella textarea
+      state.footprintPendingAiCalls += res.aiCallsDelta || 1;
+      showClarifyQuestions(
+        els.footprintNoteClarifyBox,
+        els.footprintNoteClarifyList,
+        res.domandeChiarimento
+      );
+      els.fieldFootprintNote.focus();
+      showToast('Aggiungi i dettagli richiesti nella nota o scegli "Salva comunque con stima media".', 'info');
+      return;
+    }
+
+    hideFootprintClarifyBoxes();
+    state.footprintPendingAiCalls = 0;
+    if (res.profilo) {
+      state.footprintProfile = res.profilo;
+      saveCachedFootprint(res.profilo);
+    }
+    renderPersonalFootprintCard();
+    setFootprintDialogTab('note');
+    els.fieldFootprintNote.value = '';
+
+    const deltaSign = res.deltaKgAnno > 0 ? '+' : '';
+    const deltaLabel = res.deltaKgAnno !== 0 ? ` (${deltaSign}${formatInt(res.deltaKgAnno)} kg CO₂e/anno)` : '';
+    const msg = res.riepilogoModifiche
+      ? `${res.riepilogoModifiche}${deltaLabel && !res.riepilogoModifiche.includes('kg') ? deltaLabel : ''}`
+      : `Impronta aggiornata${deltaLabel}!`;
+
+    showAiFeedback(els.footprintNoteFeedback, msg, 'success');
+    showToast('Impronta aggiornata con successo!', 'success');
+  } catch (err) {
+    const isRate = Boolean(err?.isRateLimit || err?.errorCode === 'AI_RATE_LIMIT');
+    showAiFeedback(
+      els.footprintNoteFeedback,
+      err.message || 'Impossibile aggiornare l’impronta con la nota. Riprova tra poco.',
+      isRate ? 'ratelimit' : 'error'
+    );
+    showToast(isRate ? 'Servizio IA momentaneamente affollato.' : 'Errore aggiornamento impronta.', 'error');
+  } finally {
+    state.isSavingFootprint = false;
+    setButtonLoading(els.btnSubmitFootprintNote, false, '', idleHtml);
+    els.btnFootprintNoteRetry.disabled = false;
+    els.btnFootprintNoteForce.disabled = false;
+  }
+}
+
+/* ==========================================================================
    Impostazioni Account (Profilo, Cambio PIN, Permesso GPS, Logout)
    ========================================================================== */
 
@@ -4100,8 +4583,10 @@ function bindEvents() {
       saveAuth({ nome: res.user.nome || nome, password });
       state.cleanups = res.cleanups;
       state.reports = res.reports || [];
+      state.footprintProfile = res.footprintProfile ?? null;
       saveCachedCleanups(state.cleanups);
       saveCachedReports(state.reports);
+      saveCachedFootprint(state.footprintProfile);
       els.loginForm.reset();
       els.loginPin.type = 'password';
       els.signupPasswordConfirm.type = 'password';
@@ -4397,6 +4882,30 @@ function bindEvents() {
 
   els.cleanupForm.addEventListener('submit', handleSaveCleanup);
 
+  // La mia impronta annuale (Personale + Dialog)
+  els.btnOpenFootprintStart.addEventListener('click', openFootprintDialog);
+  els.btnOpenFootprintUpdate.addEventListener('click', openFootprintDialog);
+  els.btnCloseFootprint.addEventListener('click', () => els.footprintDialog.close());
+  els.tabFootprintNote.addEventListener('click', () => setFootprintDialogTab('note'));
+  els.tabFootprintFull.addEventListener('click', () => setFootprintDialogTab('full'));
+
+  els.footprintFullForm.addEventListener('change', updateFootprintBasePreview);
+  els.fieldFpKm.addEventListener('input', updateFootprintBasePreview);
+
+  els.footprintFullForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    submitFootprintFull({ forceEstimate: false });
+  });
+  els.btnFootprintFullRetry.addEventListener('click', () => submitFootprintFull({ forceEstimate: false }));
+  els.btnFootprintFullForce.addEventListener('click', () => submitFootprintFull({ forceEstimate: true }));
+
+  els.footprintNoteForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    submitFootprintNote({ forceEstimate: false });
+  });
+  els.btnFootprintNoteRetry.addEventListener('click', () => submitFootprintNote({ forceEstimate: false }));
+  els.btnFootprintNoteForce.addEventListener('click', () => submitFootprintNote({ forceEstimate: true }));
+
   // Personal & Community refresh buttons, Mostra tutte/meno toggles, Community sub-tabs, Reports filter & Time period filters
   els.btnRefreshPersonal.addEventListener('click', () => refreshCleanups({ silent: false }));
   els.btnRefreshCommunity.addEventListener('click', () => refreshCleanups({ silent: false }));
@@ -4465,6 +4974,7 @@ function init() {
     state.auth = savedAuth;
     state.cleanups = loadCachedCleanups();
     state.reports = loadCachedReports();
+    state.footprintProfile = loadCachedFootprint(savedAuth.nome);
     enterAppShell();
     refreshCleanups({ silent: true });
   } else {

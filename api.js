@@ -3,7 +3,7 @@
  * Nota CORS GAS: tutte le POST usano Content-Type: text/plain;charset=utf-8 e redirect: 'follow'.
  */
 
-import { calculateImpact } from './impact.js?v=7';
+import { calculateImpact } from './impact.js?v=8';
 
 export const BACKEND_URL =
   'https://script.google.com/macros/s/AKfycbyHITFIU4T7I-yoSZ5yT2-qfAMsiRLtLhm7-d_p9VULw4LROudu294I19ekt6PhNyKA/exec';
@@ -425,6 +425,67 @@ export function normalizeReportAnalyzeResponse(json) {
   };
 }
 
+function normalizeFootprintItems(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((item) => item && typeof item === 'object' && String(item.nome || item.name || '').trim())
+    .map((item) => ({
+      nome: String(item.nome || item.name || '').trim(),
+      co2KgAnno: Math.max(0, Math.round(toNum(item.co2KgAnno ?? item.co2Kg, 0))),
+      notaBreve: String(item.notaBreve || item.nota || '').trim()
+    }));
+}
+
+/**
+ * Normalizza il profilo annuale personale "La mia impronta" proveniente da GAS.
+ */
+export function normalizeFootprintProfile(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const inner = raw.profilo && typeof raw.profilo === 'object' ? raw.profilo : raw;
+  const vociBase = normalizeFootprintItems(inner.vociBase);
+  const vociGeneraliExtra = normalizeFootprintItems(inner.vociGeneraliExtra);
+  const vociCompensabili = normalizeFootprintItems(inner.vociCompensabili);
+
+  const computedTotal =
+    vociBase.reduce((s, x) => s + x.co2KgAnno, 0) +
+    vociGeneraliExtra.reduce((s, x) => s + x.co2KgAnno, 0) +
+    vociCompensabili.reduce((s, x) => s + x.co2KgAnno, 0);
+  const computedComp = vociCompensabili.reduce((s, x) => s + x.co2KgAnno, 0);
+
+  const totaleCO2eKgAnno =
+    computedTotal > 0
+      ? computedTotal
+      : Math.max(0, Math.round(toNum(raw.totaleCO2eKgAnno ?? inner.totaleCO2eKgAnno, 0)));
+  const quotaCompensabileKgAnno =
+    vociCompensabili.length > 0
+      ? computedComp
+      : Math.max(0, Math.round(toNum(raw.quotaCompensabileKgAnno ?? inner.quotaCompensabileKgAnno, 0)));
+
+  if (totaleCO2eKgAnno === 0 && vociBase.length === 0 && vociGeneraliExtra.length === 0 && vociCompensabili.length === 0) {
+    return null;
+  }
+
+  return {
+    utente: String(raw.utente || raw.Utente || '').trim(),
+    dataAggiornamento: String(raw.dataAggiornamento || raw.DataAggiornamento || ''),
+    totaleCO2eKgAnno,
+    quotaCompensabileKgAnno,
+    chiamateIA: Math.max(0, Math.round(toNum(raw.chiamateIA ?? raw.ChiamateIA, 0))),
+    ultimeNote: String(raw.ultimeNote || raw.UltimeNote || inner.riepilogoModifiche || '').trim(),
+    profilo: {
+      version: 1,
+      fondamentali: inner.fondamentali || null,
+      testoLibero: String(inner.testoLibero || '').trim(),
+      vociBase,
+      vociGeneraliExtra,
+      vociCompensabili,
+      totaleCO2eKgAnno,
+      quotaCompensabileKgAnno,
+      riepilogoModifiche: String(inner.riepilogoModifiche || raw.ultimeNote || '').trim()
+    }
+  };
+}
+
 function buildAuthDataResponse(json, fallbackName) {
   const rawList = extractRecordsArray(json);
   const cleanups = rawList
@@ -436,10 +497,13 @@ function buildAuthDataResponse(json, fallbackName) {
     .map((item, idx) => normalizeReportRecord(item, idx))
     .sort((a, b) => (Date.parse(b.timestamp) || 0) - (Date.parse(a.timestamp) || 0));
 
+  const footprintProfile = normalizeFootprintProfile(json?.profiloImpatto ?? json?.profilo);
+
   return {
     raw: json,
     cleanups,
     reports,
+    footprintProfile,
     user: {
       nome: String(firstDefined(json, ['utente', 'Utente', 'nome', 'Nome', 'user'], fallbackName)).trim()
     }
@@ -691,6 +755,94 @@ export async function changePin({ nome, currentPassword, newPassword }) {
     currentPassword: String(currentPassword || '').trim(),
     newPassword: String(newPassword || '').trim()
   });
+}
+
+/**
+ * Carica il profilo privato "La mia impronta" dell'utente autenticato.
+ */
+export async function getFootprintProfile({ nome, password, pin }) {
+  const secret = String(password ?? pin ?? '').trim();
+  const json = await postGasAction({
+    action: 'get_footprint_profile',
+    nome: nome.trim(),
+    password: secret,
+    pin: secret
+  });
+  return normalizeFootprintProfile(json?.profilo);
+}
+
+/**
+ * Salva / stima la prima compilazione (o modifica completa) dell'impronta annuale.
+ * Supporta datiSufficienti: false con domandeChiarimento e forceEstimate: true.
+ */
+export async function estimateFootprint({
+  nome,
+  password,
+  pin,
+  fondamentali,
+  vociBase,
+  testoLibero = '',
+  forceEstimate = false,
+  pendingAiCalls = 0
+}) {
+  const secret = String(password ?? pin ?? '').trim();
+  const json = await postGasAction({
+    action: 'estimate_footprint',
+    nome: nome.trim(),
+    password: secret,
+    pin: secret,
+    data: {
+      fondamentali,
+      vociBase,
+      testoLibero: String(testoLibero || '').trim(),
+      forceEstimate: Boolean(forceEstimate),
+      pendingAiCalls: Math.max(0, Math.round(Number(pendingAiCalls) || 0))
+    }
+  });
+
+  return {
+    datiSufficienti: json?.datiSufficienti !== false,
+    saved: Boolean(json?.saved),
+    aiCallsDelta: Math.max(0, Math.round(toNum(json?.aiCallsDelta, 0))),
+    domandeChiarimento: normalizeStringList(json?.domandeChiarimento),
+    riepilogoModifiche: String(json?.riepilogoModifiche || '').trim(),
+    profilo: normalizeFootprintProfile(json?.profilo)
+  };
+}
+
+/**
+ * Aggiorna incrementalmente il profilo esistente con una nota testuale libera ("È cambiato qualcosa").
+ */
+export async function updateFootprintWithNote({
+  nome,
+  password,
+  pin,
+  nota,
+  forceEstimate = false,
+  pendingAiCalls = 0
+}) {
+  const secret = String(password ?? pin ?? '').trim();
+  const json = await postGasAction({
+    action: 'update_footprint_with_note',
+    nome: nome.trim(),
+    password: secret,
+    pin: secret,
+    data: {
+      nota: String(nota || '').trim(),
+      forceEstimate: Boolean(forceEstimate),
+      pendingAiCalls: Math.max(0, Math.round(Number(pendingAiCalls) || 0))
+    }
+  });
+
+  return {
+    datiSufficienti: json?.datiSufficienti !== false,
+    saved: Boolean(json?.saved),
+    aiCallsDelta: Math.max(0, Math.round(toNum(json?.aiCallsDelta, 0))),
+    deltaKgAnno: Math.round(toNum(json?.deltaKgAnno, 0)),
+    domandeChiarimento: normalizeStringList(json?.domandeChiarimento),
+    riepilogoModifiche: String(json?.riepilogoModifiche || '').trim(),
+    profilo: normalizeFootprintProfile(json?.profilo)
+  };
 }
 
 /**

@@ -2580,6 +2580,332 @@ textarea {
   margin-top: 0.75rem;
 }
 
+/* ==========================================================================
+   La mia impronta annuale (Card Personale + Dialog)
+   ========================================================================== */
+
+.card__badge--private {
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+  border: 1px solid var(--border-subtle);
+}
+
+.footprint-empty__text {
+  margin: 0 0 0.45rem;
+  font-size: 0.9rem;
+  color: var(--ink-primary);
+  line-height: 1.45;
+}
+
+.footprint-kpis {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.footprint-kpi {
+  padding: 0.75rem;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-subtle);
+  background: var(--bg-canvas);
+}
+
+.footprint-kpi--total {
+  background: #f4f7f5;
+  border-color: #c5d4c9;
+}
+
+.footprint-kpi--comp {
+  background: var(--bg-co2-soft);
+  border-color: #93c9a2;
+}
+
+.footprint-kpi__label {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ink-secondary);
+}
+
+.footprint-kpi__value {
+  display: block;
+  margin: 0.22rem 0 0.15rem;
+  font-size: 1.04rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+  line-height: 1.2;
+}
+
+.footprint-kpi__sub {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--ink-secondary);
+  line-height: 1.25;
+}
+
+.footprint-progress-box {
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+  border: 1.5px solid var(--border-subtle);
+}
+
+.footprint-progress-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+
+.footprint-progress-label {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.footprint-progress-pct {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--brand-primary);
+}
+
+.footprint-progress-bar {
+  height: 11px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.footprint-progress-bar__fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, #16a34a 0%, #14532d 100%);
+  transition: width 0.25s ease;
+}
+
+.footprint-progress-detail {
+  margin: 0.45rem 0 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  line-height: 1.35;
+}
+
+.footprint-meta-line {
+  margin: 0.6rem 0 0;
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+  line-height: 1.35;
+}
+
+.footprint-breakdown {
+  margin-top: 0.55rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.footprint-group__title {
+  margin: 0 0 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--brand-primary);
+}
+
+.footprint-group__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.footprint-item-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.55rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+}
+
+.footprint-item-row__name {
+  display: block;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.footprint-item-row__note {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--ink-secondary);
+  margin-top: 0.1rem;
+}
+
+.footprint-item-row__kg {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+  white-space: nowrap;
+}
+
+.footprint-card-actions {
+  margin-top: 0.75rem;
+}
+
+/* Dialog Impronta */
+.footprint-section {
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.footprint-section:last-of-type {
+  border-bottom: none;
+}
+
+.fp-fieldset {
+  border: none;
+  padding: 0;
+  margin: 0 0 0.8rem;
+}
+
+.fp-legend {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+  margin-bottom: 0.4rem;
+  padding: 0;
+}
+
+.fp-chip-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.fp-radio-chip {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+
+.fp-radio-chip input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.fp-radio-chip span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0.32rem 0.7rem;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--border-control);
+  background: var(--bg-surface);
+  color: var(--ink-secondary);
+  font-size: 0.82rem;
+  font-weight: 700;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.fp-radio-chip input:checked + span {
+  background: var(--brand-primary);
+  border-color: var(--brand-primary);
+  color: var(--ink-on-dark);
+}
+
+.fp-radio-chip input:focus-visible + span {
+  outline: 3px solid var(--brand-focus);
+  outline-offset: 2px;
+}
+
+.fp-km-row {
+  margin-top: 0.55rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.fp-km-row label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.footprint-base-preview {
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--brand-primary);
+}
+
+.footprint-note-recap {
+  margin-bottom: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+/* Box di chiarimento IA (datiSufficienti: false — no chat) */
+.clarify-box {
+  margin: 0.65rem 0 0.75rem;
+  padding: 0.8rem 0.85rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-amber-soft);
+  border: 1.5px solid #d97706;
+  color: #6b2b06;
+}
+
+.clarify-box__title {
+  margin: 0 0 0.4rem;
+  font-size: 0.86rem;
+  font-weight: 800;
+}
+
+.clarify-box__list {
+  margin: 0 0 0.5rem;
+  padding-inline-start: 1.15rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.4;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.clarify-box__hint {
+  margin: 0 0 0.65rem;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.clarify-box__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
 .empty-state {
   text-align: center;
   padding: 1.75rem 1rem;
@@ -2760,7 +3086,8 @@ dialog.modal::backdrop {
 @media (max-width: 380px) {
   .env-grid,
   .photo-actions,
-  .impact-preview {
+  .impact-preview,
+  .footprint-kpis {
     grid-template-columns: 1fr;
   }
 

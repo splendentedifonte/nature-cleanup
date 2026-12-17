@@ -18,11 +18,15 @@
  *       1..12: ID, DataOra, Utente, Latitudine, Longitudine, Luogo,
  *              Descrizione, Stato, AttrezzaturaConsigliata,
  *              MaterialiPericolosi, ChiamateIA, Note
+ *   - ProfiloImpatto (foglio privato per utente — 1 riga per utente):
+ *       1..7:  Utente, DataAggiornamento, TotaleCO2eKgAnno,
+ *              QuotaCompensabileKgAnno, ProfiloJSON, UltimeNote, ChiamateIA
  */
 
 const SHEET_UTENTI = 'Utenti';
 const SHEET_RACCOLTE = 'Raccolte';
 const SHEET_SEGNALAZIONI = 'Segnalazioni';
+const SHEET_PROFILO_IMPATTO = 'ProfiloImpatto';
 
 const RACCOLTE_HEADERS = [
   'ID', 'DataOra', 'Utente', 'Latitudine', 'Longitudine',
@@ -35,6 +39,11 @@ const SEGNALAZIONI_HEADERS = [
   'ID', 'DataOra', 'Utente', 'Latitudine', 'Longitudine',
   'Luogo', 'Descrizione', 'Stato', 'AttrezzaturaConsigliata',
   'MaterialiPericolosi', 'ChiamateIA', 'Note'
+];
+
+const PROFILO_IMPATTO_HEADERS = [
+  'Utente', 'DataAggiornamento', 'TotaleCO2eKgAnno',
+  'QuotaCompensabileKgAnno', 'ProfiloJSON', 'UltimeNote', 'ChiamateIA'
 ];
 
 // Coefficienti speculari a impact.js per ricalcolo sicuro lato server in update_cleanup
@@ -95,7 +104,10 @@ const AI_CONFIG = {
     maxPiecesPerCategory: 5000,
     maxBags: 10,
     maxHazards: 8,
-    maxEquipment: 8
+    maxEquipment: 8,
+    maxFootprintItems: 25,
+    maxFootprintItemKg: 50000,
+    maxClarificationQuestions: 3
   },
 
   rateLimitMessageIt:
@@ -145,6 +157,33 @@ const AI_CONFIG = {
   "descrizione": "descrizione chiara in italiano del quantitativo stimato da recuperare e tipologia dei rifiuti",
   "materialiPericolosi": ["eventuali pericoli reali, oppure []"],
   "attrezzaturaConsigliata": ["elenco concreto di attrezzature per il recupero, es. Guanti antitaglio, Sacchi pesanti"]
+}`,
+
+  footprintEstimateSchemaDoc: `{
+  "datiSufficienti": true o false,
+  "domandeChiarimento": ["max 3 domande brevi, concrete e pratiche — SOLO se datiSufficienti è false, altrimenti []"],
+  "vociGeneraliExtra": [
+    { "nome": "Voce generale extra", "co2KgAnno": 120, "notaBreve": "breve spiegazione del calcolo" }
+  ],
+  "vociCompensabili": [
+    { "nome": "Hobby o spesa discrezionale compensabile", "co2KgAnno": 45, "notaBreve": "breve spiegazione del calcolo" }
+  ],
+  "riepilogoModifiche": "1-2 righe sintetiche in italiano sul risultato della stima"
+}`,
+
+  footprintUpdateSchemaDoc: `{
+  "datiSufficienti": true o false,
+  "domandeChiarimento": ["max 3 domande brevi, concrete e pratiche — SOLO se datiSufficienti è false, altrimenti []"],
+  "vociBase": [
+    { "nome": "...", "co2KgAnno": 1550, "notaBreve": "..." }
+  ],
+  "vociGeneraliExtra": [
+    { "nome": "...", "co2KgAnno": 120, "notaBreve": "..." }
+  ],
+  "vociCompensabili": [
+    { "nome": "...", "co2KgAnno": 45, "notaBreve": "..." }
+  ],
+  "riepilogoModifiche": "1-2 righe chiare in italiano che spiegano cosa è cambiato e di quanti kg CO₂e/anno è variato il totale"
 }`,
 
   buildSystemPrompt: function (photoCount) {
@@ -287,6 +326,79 @@ const AI_CONFIG = {
       'Restituisci SOLO un JSON valido con questo schema esatto:',
       AI_CONFIG.reportJsonSchemaDoc
     ].join('\n');
+  },
+
+  buildFootprintEstimatePrompt: function (vociBase, testoLibero, forceEstimate) {
+    const baseSummary = (Array.isArray(vociBase) ? vociBase : []).map(function (v) {
+      return '- ' + v.nome + ': ' + v.co2KgAnno + ' kg CO2e/anno';
+    }).join('\n');
+
+    const sufficiencyRule = forceEstimate
+      ? 'MODALITÀ STIMA MEDIA FORZATA: imposta SEMPRE "datiSufficienti": true e "domandeChiarimento": []. Se mancano dettagli precisi, usa medie realistiche italiane/europee e spiegale brevemente in "notaBreve".'
+      : [
+          'REGOLA SUFFICIENZA DATI:',
+          '- Imposta "datiSufficienti": false SOLO quando mancano dati essenziali di ordine di grandezza (es. frequenza, ore/settimana, kg/anno, tratta del volo, numero di ordini o durata) che cambierebbero molto la stima (es. di 3x o più).',
+          '- In quel caso inserisci in "domandeChiarimento" al massimo 3 domande brevi, concrete e pratiche in italiano (niente convenevoli), e lascia vuoti gli array delle voci.',
+          '- Se il testo è già ragionevolmente stimabile, imposta "datiSufficienti": true e lascia "domandeChiarimento": [].'
+        ].join('\n');
+
+    return [
+      'Sei un analista rigoroso di impronta carbonica personale (contesto Italia/Europa).',
+      'L\'utente ha già stimato deterministicamente i suoi fondamentali annuali:',
+      baseSummary || '(nessuna voce base)',
+      '',
+      'Testo libero scritto dall\'utente su altro, hobby, acquisti e abitudini extra:',
+      '"' + String(testoLibero || '').trim() + '"',
+      '',
+      'COMPITO:',
+      '1. Scomponi il testo libero in SINGOLE VOCI realistiche in kg CO2e/anno (interi >= 0), SENZA duplicare voci già coperte nei fondamentali.',
+      '2. Separa chiaramente:',
+      '   - "vociGeneraliExtra": elementi di vita quotidiana, viaggi o consumi strutturali extra.',
+      '   - "vociCompensabili": hobby, passatempi, stampa 3D, prototipi, elettronica/acquisti extra, attività discrezionali che l\'utente vuole compensare raccogliendo rifiuti.',
+      '3. Ogni voce deve avere "nome", "co2KgAnno" (numero intero realistico, non esagerato) e "notaBreve" (max 120 caratteri).',
+      '',
+      sufficiencyRule,
+      '',
+      'Restituisci SOLO un JSON valido con questo schema esatto:',
+      AI_CONFIG.footprintEstimateSchemaDoc
+    ].join('\n');
+  },
+
+  buildFootprintUpdatePrompt: function (prevProfile, nota, forceEstimate) {
+    const cleanPrev = {
+      vociBase: Array.isArray(prevProfile && prevProfile.vociBase) ? prevProfile.vociBase : [],
+      vociGeneraliExtra: Array.isArray(prevProfile && prevProfile.vociGeneraliExtra) ? prevProfile.vociGeneraliExtra : [],
+      vociCompensabili: Array.isArray(prevProfile && prevProfile.vociCompensabili) ? prevProfile.vociCompensabili : []
+    };
+
+    const sufficiencyRule = forceEstimate
+      ? 'MODALITÀ STIMA MEDIA FORZATA: imposta SEMPRE "datiSufficienti": true e "domandeChiarimento": []. Per eventuali dettagli non specificati usa stime medie realistiche italiane/europee.'
+      : [
+          'REGOLA SUFFICIENZA DATI:',
+          '- Imposta "datiSufficienti": false SOLO quando nella nuova nota mancano dati essenziali di ordine di grandezza (es. frequenza, tratta del volo, tipo di auto/km, numero di ordini, ore/settimana) che cambierebbero molto la stima.',
+          '- In quel caso inserisci in "domandeChiarimento" al massimo 3 domande brevi, concrete e pratiche in italiano e restituisci invariate le voci precedenti.',
+          '- Se la novità è già stimabile con ragionevole precisione, imposta "datiSufficienti": true e lascia "domandeChiarimento": [].'
+        ].join('\n');
+
+    return [
+      'Sei un analista rigoroso di impronta carbonica personale (contesto Italia/Europa).',
+      'Report JSON precedente dell\'utente:',
+      JSON.stringify(cleanPrev, null, 2),
+      '',
+      'Nuova nota scritta dall\'utente ("È cambiato qualcosa"):',
+      '"' + String(nota || '').trim() + '"',
+      '',
+      'COMPITO:',
+      '1. Integra la novità nel report esistente aggiornando, rimuovendo o aggiungendo SOLO le voci coinvolte dalla nota.',
+      '2. REGOLA FONDAMENTALE: NON azzerare, NON alterare e NON reinventare le altre voci non citate nella nota; mantienile identiche al report precedente.',
+      '3. Restituisci il JSON completo aggiornato ("vociBase", "vociGeneraliExtra", "vociCompensabili") mantenendo ben separati i fondamentali/generali dalla quota hobby/extra compensabile.',
+      '4. Scrivi un "riepilogoModifiche" chiaro di 1-2 righe in italiano che spieghi cosa è cambiato e di quanti kg CO2e/anno è variato il totale.',
+      '',
+      sufficiencyRule,
+      '',
+      'Restituisci SOLO un JSON valido con questo schema esatto:',
+      AI_CONFIG.footprintUpdateSchemaDoc
+    ].join('\n');
   }
 };
 
@@ -318,6 +430,14 @@ function setupSheets() {
     segSheet.appendRow(SEGNALAZIONI_HEADERS);
   } else {
     ensureColumns(segSheet, SEGNALAZIONI_HEADERS);
+  }
+
+  let profSheet = ss.getSheetByName(SHEET_PROFILO_IMPATTO);
+  if (!profSheet) {
+    profSheet = ss.insertSheet(SHEET_PROFILO_IMPATTO);
+    profSheet.appendRow(PROFILO_IMPATTO_HEADERS);
+  } else {
+    ensureColumns(profSheet, PROFILO_IMPATTO_HEADERS);
   }
 }
 
@@ -744,6 +864,172 @@ function resolveSegnalazioneRow(sheet, utenteValido, targetId) {
 }
 
 /* ============================================================================
+ * PROFILO IMPATTO ANNUALE (PRIVATO PER SINGOLO UTENTE)
+ * ============================================================================ */
+
+function sanitizeFootprintItems(rawList) {
+  if (!Array.isArray(rawList)) return [];
+  const maxItems = AI_CONFIG.validationLimits.maxFootprintItems;
+  const maxKg = AI_CONFIG.validationLimits.maxFootprintItemKg;
+  const out = [];
+  for (let i = 0; i < rawList.length && out.length < maxItems; i++) {
+    const item = rawList[i];
+    if (!item || typeof item !== 'object') continue;
+    const nome = String(item.nome || item.name || '').trim().slice(0, 120);
+    if (!nome) continue;
+    const rawKg = Math.round(Number(item.co2KgAnno !== undefined ? item.co2KgAnno : item.co2Kg) || 0);
+    const co2KgAnno = isFinite(rawKg) && rawKg > 0 ? Math.min(rawKg, maxKg) : 0;
+    const notaBreve = String(item.notaBreve || item.nota || '').trim().slice(0, 220);
+    out.push({
+      nome: nome,
+      co2KgAnno: co2KgAnno,
+      notaBreve: notaBreve
+    });
+  }
+  return out;
+}
+
+function sumFootprintItems(items) {
+  let total = 0;
+  for (let i = 0; i < items.length; i++) {
+    total += Math.max(0, Math.round(Number(items[i].co2KgAnno) || 0));
+  }
+  return total;
+}
+
+function findProfiloImpattoRow(sheet, utenteValido) {
+  const target = String(utenteValido || '').trim().toLowerCase();
+  if (!target) return null;
+  const rows = sheet.getDataRange().getValues();
+  if (!rows || rows.length <= 1) return null;
+  const headers = rows[0].map(function (h) { return String(h || '').trim(); });
+  const userIdx = headers.indexOf('Utente');
+  if (userIdx === -1) return null;
+
+  for (let i = 1; i < rows.length; i++) {
+    const rowUser = String(rows[i][userIdx] || '').trim();
+    if (rowUser && rowUser.toLowerCase() === target) {
+      const map = {};
+      headers.forEach(function (h, idx) {
+        map[h] = rows[i][idx];
+      });
+      return {
+        rowNumber: i + 1,
+        headers: headers,
+        map: map
+      };
+    }
+  }
+  return null;
+}
+
+function formatProfiloImpattoFromMap(map) {
+  let parsedJson = null;
+  try {
+    parsedJson = map.ProfiloJSON ? JSON.parse(String(map.ProfiloJSON)) : null;
+  } catch (e) {
+    parsedJson = null;
+  }
+
+  const vociBase = sanitizeFootprintItems(parsedJson && parsedJson.vociBase);
+  const vociGeneraliExtra = sanitizeFootprintItems(parsedJson && parsedJson.vociGeneraliExtra);
+  const vociCompensabili = sanitizeFootprintItems(parsedJson && parsedJson.vociCompensabili);
+  const computedTotal = sumFootprintItems(vociBase) + sumFootprintItems(vociGeneraliExtra) + sumFootprintItems(vociCompensabili);
+  const computedComp = sumFootprintItems(vociCompensabili);
+
+  const storedTotal = Math.round(Number(map.TotaleCO2eKgAnno) || 0);
+  const storedComp = Math.round(Number(map.QuotaCompensabileKgAnno) || 0);
+  const totaleCO2eKgAnno = computedTotal > 0 ? computedTotal : Math.max(0, storedTotal);
+  const quotaCompensabileKgAnno = vociCompensabili.length > 0 ? computedComp : Math.max(0, storedComp);
+  const rawAi = Number(map.ChiamateIA);
+  const chiamateIA = isFinite(rawAi) && rawAi > 0 ? Math.round(rawAi) : 0;
+
+  return {
+    utente: String(map.Utente || '').trim(),
+    dataAggiornamento: map.DataAggiornamento ? String(map.DataAggiornamento) : '',
+    totaleCO2eKgAnno: totaleCO2eKgAnno,
+    quotaCompensabileKgAnno: quotaCompensabileKgAnno,
+    chiamateIA: chiamateIA,
+    ultimeNote: String(map.UltimeNote || '').trim(),
+    profilo: {
+      version: 1,
+      fondamentali: (parsedJson && parsedJson.fondamentali) || null,
+      testoLibero: String((parsedJson && parsedJson.testoLibero) || '').trim(),
+      vociBase: vociBase,
+      vociGeneraliExtra: vociGeneraliExtra,
+      vociCompensabili: vociCompensabili,
+      totaleCO2eKgAnno: totaleCO2eKgAnno,
+      quotaCompensabileKgAnno: quotaCompensabileKgAnno,
+      riepilogoModifiche: String((parsedJson && parsedJson.riepilogoModifiche) || map.UltimeNote || '').trim()
+    }
+  };
+}
+
+/**
+ * Legge esclusivamente la riga dell'utente autenticato (privacy garantita lato server).
+ */
+function getProfiloImpattoForUser(utenteValido) {
+  setupSheets();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEET_PROFILO_IMPATTO);
+  if (!sheet) return null;
+  const found = findProfiloImpattoRow(sheet, utenteValido);
+  if (!found) return null;
+  return formatProfiloImpattoFromMap(found.map);
+}
+
+function upsertProfiloImpattoRow(sheet, utenteValido, payload) {
+  const headers = ensureColumns(sheet, PROFILO_IMPATTO_HEADERS);
+  const found = findProfiloImpattoRow(sheet, utenteValido);
+  const prevAi = found ? Math.max(0, Math.round(Number(found.map.ChiamateIA) || 0)) : 0;
+  const addAi = Math.max(0, Math.round(Number(payload.aiCallsDelta) || 0)) +
+    Math.max(0, Math.round(Number(payload.pendingAiCalls) || 0));
+  const nextAi = prevAi + addAi;
+
+  const vociBase = sanitizeFootprintItems(payload.profiloObj && payload.profiloObj.vociBase);
+  const vociGeneraliExtra = sanitizeFootprintItems(payload.profiloObj && payload.profiloObj.vociGeneraliExtra);
+  const vociCompensabili = sanitizeFootprintItems(payload.profiloObj && payload.profiloObj.vociCompensabili);
+  const totaleCO2eKgAnno = sumFootprintItems(vociBase) + sumFootprintItems(vociGeneraliExtra) + sumFootprintItems(vociCompensabili);
+  const quotaCompensabileKgAnno = sumFootprintItems(vociCompensabili);
+  const nowIso = new Date().toISOString();
+
+  const normalizedProfile = {
+    version: 1,
+    fondamentali: (payload.profiloObj && payload.profiloObj.fondamentali) || null,
+    testoLibero: String((payload.profiloObj && payload.profiloObj.testoLibero) || '').trim().slice(0, 1200),
+    vociBase: vociBase,
+    vociGeneraliExtra: vociGeneraliExtra,
+    vociCompensabili: vociCompensabili,
+    totaleCO2eKgAnno: totaleCO2eKgAnno,
+    quotaCompensabileKgAnno: quotaCompensabileKgAnno,
+    riepilogoModifiche: String(payload.riepilogoModifiche || '').trim().slice(0, 400)
+  };
+
+  const ultimeNote = String(payload.ultimeNote || normalizedProfile.riepilogoModifiche || '').trim().slice(0, 500);
+  const valuesByHeader = {
+    Utente: utenteValido,
+    DataAggiornamento: nowIso,
+    TotaleCO2eKgAnno: totaleCO2eKgAnno,
+    QuotaCompensabileKgAnno: quotaCompensabileKgAnno,
+    ProfiloJSON: JSON.stringify(normalizedProfile),
+    UltimeNote: ultimeNote,
+    ChiamateIA: nextAi
+  };
+
+  const row = headers.map(function (h) {
+    return Object.prototype.hasOwnProperty.call(valuesByHeader, h) ? valuesByHeader[h] : '';
+  });
+
+  if (found) {
+    sheet.getRange(found.rowNumber, 1, 1, row.length).setValues([row]);
+  } else {
+    sheet.appendRow(row);
+  }
+
+  return formatProfiloImpattoFromMap(valuesByHeader);
+}
+
+/* ============================================================================
  * ENDPOINT HTTP (doGet / doPost)
  * ============================================================================ */
 
@@ -764,7 +1050,8 @@ function doGet(e) {
     ok: true,
     utente: utenteValido,
     raccolte: getRaccolteList(),
-    segnalazioni: getSegnalazioniList()
+    segnalazioni: getSegnalazioniList(),
+    profiloImpatto: getProfiloImpattoForUser(utenteValido)
   });
 }
 
@@ -786,7 +1073,8 @@ function doPost(e) {
         ok: true,
         utente: reg.utente,
         raccolte: getRaccolteList(),
-        segnalazioni: getSegnalazioniList()
+        segnalazioni: getSegnalazioniList(),
+        profiloImpatto: null
       });
     }
 
@@ -810,7 +1098,8 @@ function doPost(e) {
         ok: true,
         utente: utenteValido,
         raccolte: getRaccolteList(),
-        segnalazioni: getSegnalazioniList()
+        segnalazioni: getSegnalazioniList(),
+        profiloImpatto: getProfiloImpattoForUser(utenteValido)
       });
     }
 
@@ -885,6 +1174,159 @@ function doPost(e) {
       const sheet = ss.getSheetByName(SHEET_SEGNALAZIONI);
       const targetId = body.id || '';
       return jsonResponse(resolveSegnalazioneRow(sheet, utenteValido, targetId));
+    }
+
+    if (body.action === 'get_footprint_profile') {
+      return jsonResponse({
+        ok: true,
+        profilo: getProfiloImpattoForUser(utenteValido)
+      });
+    }
+
+    if (body.action === 'estimate_footprint' || body.action === 'save_footprint_profile') {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const sheet = ss.getSheetByName(SHEET_PROFILO_IMPATTO);
+      const d = body.data || body;
+      const fondamentali = d.fondamentali || null;
+      const vociBase = sanitizeFootprintItems(d.vociBase);
+      const testoLibero = String(d.testoLibero || '').trim();
+      const forceEstimate = Boolean(d.forceEstimate || body.forceEstimate);
+      const pendingAiCalls = Math.max(0, Math.round(Number(d.pendingAiCalls || body.pendingAiCalls) || 0));
+
+      if (vociBase.length === 0) {
+        return jsonResponse({ ok: false, error: 'Compila prima le risposte fondamentali dell’impronta.' });
+      }
+
+      if (testoLibero.length < 3) {
+        const riepilogo = 'Stima salvata dai fondamentali annuali (nessuna voce extra).';
+        const saved = upsertProfiloImpattoRow(sheet, utenteValido, {
+          profiloObj: {
+            fondamentali: fondamentali,
+            testoLibero: '',
+            vociBase: vociBase,
+            vociGeneraliExtra: [],
+            vociCompensabili: []
+          },
+          riepilogoModifiche: riepilogo,
+          ultimeNote: riepilogo,
+          aiCallsDelta: 0,
+          pendingAiCalls: pendingAiCalls
+        });
+        return jsonResponse({
+          ok: true,
+          datiSufficienti: true,
+          saved: true,
+          aiCallsDelta: 0,
+          domandeChiarimento: [],
+          riepilogoModifiche: riepilogo,
+          profilo: saved
+        });
+      }
+
+      const aiRes = stimaImprontaConGemini(vociBase, testoLibero, forceEstimate);
+      if (!forceEstimate && aiRes.datiSufficienti === false && aiRes.domandeChiarimento.length > 0) {
+        return jsonResponse({
+          ok: true,
+          datiSufficienti: false,
+          saved: false,
+          aiCallsDelta: 1,
+          domandeChiarimento: aiRes.domandeChiarimento
+        });
+      }
+
+      const riepilogo = aiRes.riepilogoModifiche || 'Impronta annuale stimata con fondamentali e note personalizzate.';
+      const saved = upsertProfiloImpattoRow(sheet, utenteValido, {
+        profiloObj: {
+          fondamentali: fondamentali,
+          testoLibero: testoLibero,
+          vociBase: vociBase,
+          vociGeneraliExtra: aiRes.vociGeneraliExtra,
+          vociCompensabili: aiRes.vociCompensabili
+        },
+        riepilogoModifiche: riepilogo,
+        ultimeNote: riepilogo,
+        aiCallsDelta: 1,
+        pendingAiCalls: pendingAiCalls
+      });
+
+      return jsonResponse({
+        ok: true,
+        datiSufficienti: true,
+        saved: true,
+        aiCallsDelta: 1,
+        domandeChiarimento: [],
+        riepilogoModifiche: riepilogo,
+        profilo: saved
+      });
+    }
+
+    if (body.action === 'update_footprint_with_note') {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const sheet = ss.getSheetByName(SHEET_PROFILO_IMPATTO);
+      const existing = getProfiloImpattoForUser(utenteValido);
+      if (!existing || !existing.profilo) {
+        return jsonResponse({
+          ok: false,
+          errorCode: 'NO_PROFILE',
+          error: 'Compila prima la tua impronta iniziale prima di registrare una novità.'
+        });
+      }
+
+      const nota = String(body.nota || (body.data && body.data.nota) || '').trim();
+      if (nota.length < 3) {
+        return jsonResponse({
+          ok: false,
+          error: 'Scrivi una breve nota su cosa è cambiato (almeno 3 caratteri).'
+        });
+      }
+
+      const forceEstimate = Boolean(body.forceEstimate || (body.data && body.data.forceEstimate));
+      const pendingAiCalls = Math.max(0, Math.round(Number(body.pendingAiCalls || (body.data && body.data.pendingAiCalls)) || 0));
+
+      const aiRes = aggiornaImprontaConNotaGemini(existing.profilo, nota, forceEstimate);
+      if (!forceEstimate && aiRes.datiSufficienti === false && aiRes.domandeChiarimento.length > 0) {
+        return jsonResponse({
+          ok: true,
+          datiSufficienti: false,
+          saved: false,
+          aiCallsDelta: 1,
+          domandeChiarimento: aiRes.domandeChiarimento
+        });
+      }
+
+      const nextVociBase = aiRes.vociBase.length > 0 ? aiRes.vociBase : existing.profilo.vociBase;
+      const nextTotal = sumFootprintItems(nextVociBase) +
+        sumFootprintItems(aiRes.vociGeneraliExtra) +
+        sumFootprintItems(aiRes.vociCompensabili);
+      const deltaKgAnno = nextTotal - existing.totaleCO2eKgAnno;
+      const deltaSign = deltaKgAnno > 0 ? '+' : '';
+      const fallbackSummary = 'Impronta aggiornata dalla tua nota (' + deltaSign + deltaKgAnno + ' kg CO₂e/anno).';
+      const riepilogo = aiRes.riepilogoModifiche || fallbackSummary;
+
+      const saved = upsertProfiloImpattoRow(sheet, utenteValido, {
+        profiloObj: {
+          fondamentali: existing.profilo.fondamentali,
+          testoLibero: existing.profilo.testoLibero,
+          vociBase: nextVociBase,
+          vociGeneraliExtra: aiRes.vociGeneraliExtra,
+          vociCompensabili: aiRes.vociCompensabili
+        },
+        riepilogoModifiche: riepilogo,
+        ultimeNote: nota + ' → ' + riepilogo,
+        aiCallsDelta: 1,
+        pendingAiCalls: pendingAiCalls
+      });
+
+      return jsonResponse({
+        ok: true,
+        datiSufficienti: true,
+        saved: true,
+        aiCallsDelta: 1,
+        deltaKgAnno: deltaKgAnno,
+        domandeChiarimento: [],
+        riepilogoModifiche: riepilogo,
+        profilo: saved
+      });
     }
 
     return jsonResponse({ ok: false, error: 'Azione non riconosciuta' });
@@ -1212,6 +1654,76 @@ function analizzaSegnalazioneConGemini(images, userDescription) {
     });
   }
   return validateAndNormalizeReportAiResult(callGeminiApi(parts));
+}
+
+function validateFootprintEstimateAiResult(raw, forceEstimate) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const explicitInsufficient =
+    !forceEstimate &&
+    (src.datiSufficienti === false || String(src.datiSufficienti).trim().toLowerCase() === 'false');
+  const domande = sanitizeStringArray(
+    splitListField(src.domandeChiarimento),
+    AI_CONFIG.validationLimits.maxClarificationQuestions
+  );
+
+  if (explicitInsufficient && domande.length > 0) {
+    return {
+      datiSufficienti: false,
+      domandeChiarimento: domande,
+      vociGeneraliExtra: [],
+      vociCompensabili: [],
+      riepilogoModifiche: ''
+    };
+  }
+
+  return {
+    datiSufficienti: true,
+    domandeChiarimento: [],
+    vociGeneraliExtra: sanitizeFootprintItems(src.vociGeneraliExtra),
+    vociCompensabili: sanitizeFootprintItems(src.vociCompensabili),
+    riepilogoModifiche: String(src.riepilogoModifiche || '').trim().slice(0, 400)
+  };
+}
+
+function validateFootprintUpdateAiResult(raw, prevProfile, forceEstimate) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const explicitInsufficient =
+    !forceEstimate &&
+    (src.datiSufficienti === false || String(src.datiSufficienti).trim().toLowerCase() === 'false');
+  const domande = sanitizeStringArray(
+    splitListField(src.domandeChiarimento),
+    AI_CONFIG.validationLimits.maxClarificationQuestions
+  );
+
+  if (explicitInsufficient && domande.length > 0) {
+    return {
+      datiSufficienti: false,
+      domandeChiarimento: domande,
+      vociBase: prevProfile && Array.isArray(prevProfile.vociBase) ? prevProfile.vociBase : [],
+      vociGeneraliExtra: prevProfile && Array.isArray(prevProfile.vociGeneraliExtra) ? prevProfile.vociGeneraliExtra : [],
+      vociCompensabili: prevProfile && Array.isArray(prevProfile.vociCompensabili) ? prevProfile.vociCompensabili : [],
+      riepilogoModifiche: ''
+    };
+  }
+
+  return {
+    datiSufficienti: true,
+    domandeChiarimento: [],
+    vociBase: sanitizeFootprintItems(src.vociBase),
+    vociGeneraliExtra: sanitizeFootprintItems(src.vociGeneraliExtra),
+    vociCompensabili: sanitizeFootprintItems(src.vociCompensabili),
+    riepilogoModifiche: String(src.riepilogoModifiche || '').trim().slice(0, 400)
+  };
+}
+
+function stimaImprontaConGemini(vociBase, testoLibero, forceEstimate) {
+  const parts = [{ text: AI_CONFIG.buildFootprintEstimatePrompt(vociBase, testoLibero, Boolean(forceEstimate)) }];
+  return validateFootprintEstimateAiResult(callGeminiApi(parts), Boolean(forceEstimate));
+}
+
+function aggiornaImprontaConNotaGemini(prevProfile, nota, forceEstimate) {
+  const parts = [{ text: AI_CONFIG.buildFootprintUpdatePrompt(prevProfile, nota, Boolean(forceEstimate)) }];
+  return validateFootprintUpdateAiResult(callGeminiApi(parts), prevProfile, Boolean(forceEstimate));
 }
 
 function jsonResponse(obj) {
