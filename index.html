@@ -6,7 +6,7 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Natura Pulita — Raccolta Rifiuti</title>
   <meta name="description" content="Progressive Web App per tracciare la raccolta di rifiuti nella natura con il gruppo di amici, analizzare foto con IA e visualizzare impatto ambientale e mappa.">
-  <meta name="theme-color" content="#f5f6f7">
+  <meta name="theme-color" content="#061412">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Natura Pulita">
@@ -34,9 +34,15 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=11">
+  <link rel="stylesheet" href="./styles.css?v=12">
 </head>
 <body>
+  <!-- Sfondo atmosferico botanico/lagunare -->
+  <div id="ambient-bg" class="ambient-bg" aria-hidden="true">
+    <span class="ambient-orb ambient-orb--1"></span>
+    <span class="ambient-orb ambient-orb--2"></span>
+    <span class="ambient-orb ambient-orb--3"></span>
+  </div>
   <a href="#main-content" class="skip-link visually-hidden">Vai al contenuto principale</a>
 
   <!-- Banner stato offline -->
@@ -220,7 +226,7 @@
     </header>
 
     <main id="main-content" class="app-main" tabindex="-1">
-      <!-- Indicatore Pull-to-Refresh nativo (Personale & Community) -->
+      <!-- Indicatore Pull-to-Refresh nativo (scheda Impatto) -->
       <div id="ptr-indicator" class="ptr-indicator" aria-live="polite">
         <div class="ptr-pill">
           <span id="ptr-spinner" class="ptr-spinner" aria-hidden="true"></span>
@@ -613,7 +619,7 @@
 
             <div class="impact-preview">
               <div class="impact-stat impact-stat--co2">
-                <span class="impact-stat__label">Bilancio CO₂e</span>
+                <span id="preview-co2-label" class="impact-stat__label">CO₂e evitata</span>
                 <strong id="preview-co2" class="impact-stat__value tnum">0 kg CO₂e</strong>
                 <span id="preview-co2-eq" class="impact-stat__eq">0 km auto evitati</span>
               </div>
@@ -627,11 +633,11 @@
 
             <div id="preview-ai-balance" class="ai-balance-box" aria-label="Bilancio netto impatto e chiamate IA">
               <div class="ai-balance-row">
-                <span class="ai-balance-label">Impatto evitato (rifiuti)</span>
+                <span class="ai-balance-label">Impatto rifiuti</span>
                 <span id="preview-bal-avoided" class="ai-balance-val ai-balance-val--positive tnum">+0 g CO₂ · +0 L</span>
               </div>
               <div class="ai-balance-row">
-                <span id="preview-bal-ai-label" class="ai-balance-label">Costo stimato analisi IA (0 foto)</span>
+                <span id="preview-bal-ai-label" class="ai-balance-label">Costo IA (0)</span>
                 <span id="preview-bal-ai-cost" class="ai-balance-val ai-balance-val--cost tnum">0 g CO₂ · 0 mL</span>
               </div>
               <div class="ai-balance-row ai-balance-row--net">
@@ -849,18 +855,28 @@
       </section>
 
       <!-- ==================================================================
-           SCHERMATA 3A: SCHEDA PERSONALE (SINISTRA)
+           SCHERMATA 3A: IMPATTO UNIFICATO (SINISTRA — IO | COMMUNITY)
            ================================================================== -->
-      <section id="view-personal" aria-labelledby="heading-personal" hidden>
+      <section id="view-impact" aria-labelledby="heading-impact" hidden>
         <div class="view-header">
           <div>
-            <h1 id="heading-personal" class="view-title">Il mio impatto</h1>
-            <p id="personal-subtitle" class="view-subtitle"></p>
+            <h1 id="heading-impact" class="view-title">Impatto</h1>
+            <p id="impact-subtitle" class="view-subtitle"></p>
           </div>
         </div>
 
-        <!-- Filtri temporali veloci Personale -->
-        <div class="time-filter-bar" role="group" aria-label="Filtro temporale personale" data-time-scope="personal">
+        <!-- Selettore stabile Io | Community (zero salti verticali) -->
+        <div class="segmented-toggle" role="group" aria-label="Ambito impatto">
+          <button type="button" id="tab-impact-me" class="segmented-toggle__btn" aria-pressed="true">
+            Io
+          </button>
+          <button type="button" id="tab-impact-community" class="segmented-toggle__btn" aria-pressed="false">
+            Community
+          </button>
+        </div>
+
+        <!-- Filtri temporali su una sola riga scorrevole -->
+        <div class="time-filter-bar" role="group" aria-label="Filtro temporale" data-time-scope="impact">
           <button type="button" class="time-chip" data-period="today" aria-pressed="false">Oggi</button>
           <button type="button" class="time-chip" data-period="week" aria-pressed="false">Settimana</button>
           <button type="button" class="time-chip" data-period="month" aria-pressed="false">Mese</button>
@@ -868,37 +884,43 @@
           <button type="button" class="time-chip" data-period="all" aria-pressed="true">Sempre</button>
         </div>
 
-        <!-- Hero Card a 3 parametri (Personale): Acqua animata | Rimossi statico | CO2e dinamico -->
-        <div class="hero-trio" aria-label="Riepilogo impatto personale">
+        <!-- Hero Card condivisa a 3 parametri: Acqua (loop seamless) | Rimossi | CO2e -->
+        <div class="hero-trio" aria-label="Riepilogo impatto">
           <div class="hero-tile hero-tile--water">
-            <div id="personal-water-fill" class="hero-water-fill" style="--water-pct: 10%;" aria-hidden="true">
-              <svg class="hero-water-wave" viewBox="0 0 240 24" preserveAspectRatio="none">
-                <path d="M0 12 Q 30 2, 60 12 T 120 12 T 180 12 T 240 12 V 24 H 0 Z" fill="currentColor"/>
-              </svg>
+            <div id="impact-water-fill" class="hero-water-fill" style="--water-pct: 10%;" aria-hidden="true">
+              <div class="hero-water-track">
+                <svg class="hero-water-svg" viewBox="0 0 120 20" preserveAspectRatio="none">
+                  <path d="M0 10 C 30 2, 30 2, 60 10 C 90 18, 90 18, 120 10 L 120 20 L 0 20 Z" fill="currentColor"/>
+                </svg>
+                <svg class="hero-water-svg" viewBox="0 0 120 20" preserveAspectRatio="none">
+                  <path d="M0 10 C 30 2, 30 2, 60 10 C 90 18, 90 18, 120 10 L 120 20 L 0 20 Z" fill="currentColor"/>
+                </svg>
+              </div>
+              <div class="hero-water-body"></div>
             </div>
             <div class="hero-tile__content">
               <span class="hero-tile__label">
                 <svg class="ui-icon ui-icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg>
                 <span>Acqua</span>
               </span>
-              <strong id="personal-kpi-water" class="hero-tile__value tnum">~0 L</strong>
-              <span id="personal-kpi-water-sub" class="hero-tile__sub tnum">0 docce</span>
+              <strong id="impact-kpi-water" class="hero-tile__value tnum">~0 L</strong>
+              <span id="impact-kpi-water-sub" class="hero-tile__sub tnum">0 docce</span>
             </div>
           </div>
 
           <div class="hero-tile hero-tile--center">
             <div class="hero-tile__content">
               <span class="hero-tile__label">Rimossi</span>
-              <strong id="personal-kpi-kg" class="hero-tile__value hero-tile__value--main tnum">0 kg</strong>
-              <span id="personal-kpi-count-summary" class="hero-tile__sub tnum">0 pz</span>
+              <strong id="impact-kpi-kg" class="hero-tile__value hero-tile__value--main tnum">0 kg</strong>
+              <span id="impact-kpi-count-summary" class="hero-tile__sub tnum">0 pz</span>
             </div>
           </div>
 
-          <div id="personal-co2-card" class="hero-tile hero-tile--co2" data-co2-state="positive">
+          <div id="impact-co2-card" class="hero-tile hero-tile--co2" data-co2-state="positive">
             <div class="hero-co2-bg hero-co2-bg--pos" aria-hidden="true">
               <svg class="hero-co2-ring" viewBox="0 0 120 120">
-                <circle cx="60" cy="60" r="30" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.32"/>
-                <circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width="1" opacity="0.18"/>
+                <circle cx="60" cy="60" r="30" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.34"/>
+                <circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width="1" opacity="0.2"/>
               </svg>
             </div>
             <div class="hero-co2-bg hero-co2-bg--neg" aria-hidden="true">
@@ -911,405 +933,221 @@
             <div class="hero-tile__content">
               <span class="hero-tile__label">
                 <svg class="ui-icon ui-icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/><path d="M9.6 4.6A2 2 0 1 1 11 8H2"/><path d="M12.6 19.4A2 2 0 1 0 14 16H2"/></svg>
-                <span>CO₂e</span>
+                <span id="impact-co2-label">CO₂e evitata</span>
               </span>
-              <strong id="personal-kpi-co2" class="hero-tile__value tnum">0 kg</strong>
-              <span id="personal-kpi-co2-sub" class="hero-tile__sub tnum">0 km auto</span>
+              <strong id="impact-kpi-co2" class="hero-tile__value tnum">0 kg</strong>
+              <span id="impact-kpi-co2-sub" class="hero-tile__sub tnum">0 km auto</span>
             </div>
           </div>
         </div>
 
-        <!-- Bilancio netto IA Personale -->
+        <!-- Bilancio netto IA condiviso -->
         <div class="card">
           <div class="card__header">
             <h2 class="card__title">Bilancio netto IA</h2>
-            <span id="personal-ai-calls-badge" class="card__badge tnum">0 analisi IA</span>
+            <span id="impact-ai-calls-badge" class="card__badge tnum">0 analisi</span>
           </div>
           <div class="ai-balance-box ai-balance-box--flat">
             <div class="ai-balance-row">
-              <span class="ai-balance-label">Impatto evitato (rifiuti raccolti)</span>
-              <span id="personal-bal-avoided" class="ai-balance-val ai-balance-val--positive tnum">+0 g CO₂ · +0 L</span>
+              <span class="ai-balance-label">Impatto rifiuti</span>
+              <span id="impact-bal-avoided" class="ai-balance-val ai-balance-val--positive tnum">+0 g CO₂ · +0 L</span>
             </div>
             <div class="ai-balance-row">
-              <span id="personal-bal-ai-label" class="ai-balance-label">Costo stimato analisi IA</span>
-              <span id="personal-bal-ai-cost" class="ai-balance-val ai-balance-val--cost tnum">0 g CO₂ · 0 mL</span>
+              <span id="impact-bal-ai-label" class="ai-balance-label">Costo IA (0)</span>
+              <span id="impact-bal-ai-cost" class="ai-balance-val ai-balance-val--cost tnum">0 g CO₂ · 0 mL</span>
             </div>
             <div class="ai-balance-row ai-balance-row--net">
               <span class="ai-balance-label">Bilancio netto</span>
-              <strong id="personal-bal-net" class="ai-balance-val tnum">0 g CO₂ · 0 L</strong>
+              <strong id="impact-bal-net" class="ai-balance-val tnum">0 g CO₂ · 0 L</strong>
             </div>
           </div>
         </div>
 
-        <!-- La mia impronta annuale (strettamente privata — solo vista Personale) -->
-        <div id="personal-footprint-card" class="card card--footprint">
-          <div class="card__header">
-            <h2 class="card__title">La mia impronta</h2>
-            <span class="card__badge card__badge--private">Solo tu</span>
-          </div>
-
-          <!-- Stato non ancora compilato -->
-          <div id="footprint-empty-state" class="footprint-empty">
-            <p class="footprint-empty__text">
-              Stima la tua impronta annuale in 1 minuto e confronta la quota hobby/extra con la CO₂ risparmiata quest'anno.
-            </p>
-            <button type="button" id="btn-open-footprint-start" class="btn btn--primary btn--sm btn--full">
-              Calcola la mia impronta
-            </button>
-          </div>
-
-          <!-- Stato compilato -->
-          <div id="footprint-filled-state" hidden>
-            <div class="footprint-kpis">
-              <div class="footprint-kpi footprint-kpi--total">
-                <span class="footprint-kpi__label">Impronta totale stimata</span>
-                <strong id="footprint-total-val" class="footprint-kpi__value tnum">0 kg CO₂e / anno</strong>
-                <span class="footprint-kpi__sub">Contesto generale annuale</span>
-              </div>
-              <div class="footprint-kpi footprint-kpi--comp">
-                <span class="footprint-kpi__label">Quota hobby &amp; extra</span>
-                <strong id="footprint-comp-val" class="footprint-kpi__value tnum">0 kg CO₂e / anno</strong>
-                <span class="footprint-kpi__sub">Compensabile con le raccolte</span>
-              </div>
-            </div>
-
-            <div class="footprint-progress-box">
-              <div class="footprint-progress-head">
-                <span id="footprint-progress-label" class="footprint-progress-label">Compensazione anno corrente</span>
-                <strong id="footprint-progress-pct" class="footprint-progress-pct tnum">0%</strong>
-              </div>
-              <div class="footprint-progress-bar" role="progressbar" id="footprint-progress-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="footprint-progress-label">
-                <div id="footprint-progress-fill" class="footprint-progress-bar__fill" style="width: 0%;"></div>
-              </div>
-              <p id="footprint-progress-detail" class="footprint-progress-detail tnum"></p>
-            </div>
-
-            <p id="footprint-meta-line" class="footprint-meta-line"></p>
-
-            <details class="impact-details">
-              <summary>Vedi dettaglio voci della tua impronta</summary>
-              <div id="footprint-breakdown-list" class="footprint-breakdown"></div>
-            </details>
-
-            <div class="footprint-card-actions">
-              <button type="button" id="btn-open-footprint-update" class="btn btn--secondary btn--sm btn--full">
-                Aggiorna impronta
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Equivalenze Concrete Personali -->
+        <!-- Equivalenze condivise -->
         <div class="card">
           <div class="card__header">
             <h2 class="card__title">Equivalenze</h2>
           </div>
-          <ul id="personal-equivalences-list" class="equiv-list"></ul>
+          <ul id="impact-equivalences-list" class="equiv-list"></ul>
         </div>
 
-        <!-- Mappa Personale Leaflet -->
-        <div class="card">
-          <div class="card__header">
-            <h2 class="card__title">Mappa</h2>
-            <span id="personal-map-pins-badge" class="card__badge card__badge--water tnum">0 pin</span>
-          </div>
-          <div id="personal-map-stage" class="map-stage">
-            <div class="map-stage__bar">
-              <span class="map-stage__title">Tocca un pin per i dettagli</span>
-              <button type="button" id="btn-expand-personal-map" class="btn btn--secondary btn--sm map-expand-btn" aria-expanded="false">
-                ⛶ Espandi
+        <!-- Slot specifico: IO (privato) -->
+        <div id="impact-me-slot">
+          <!-- La mia impronta annuale (privata, senza badge ridondanti né cornici annidate) -->
+          <div id="personal-footprint-card" class="card card--footprint">
+            <div class="card__header">
+              <h2 class="card__title">La mia impronta</h2>
+            </div>
+
+            <div id="footprint-empty-state" class="footprint-empty">
+              <p class="footprint-empty__text">
+                Stima la tua impronta annuale in 1 minuto e confronta la quota hobby/extra con la CO₂e evitata quest'anno.
+              </p>
+              <button type="button" id="btn-open-footprint-start" class="btn btn--primary btn--sm btn--full">
+                Calcola la mia impronta
               </button>
             </div>
-            <div id="personal-map" class="map-container" role="region" aria-label="Mappa delle tue raccolte geotaggate"></div>
-            <div id="personal-map-detail" class="map-detail-card" hidden></div>
+
+            <div id="footprint-filled-state" hidden>
+              <div class="footprint-kpis">
+                <div class="footprint-kpi footprint-kpi--total">
+                  <span class="footprint-kpi__label">Impronta totale</span>
+                  <strong id="footprint-total-val" class="footprint-kpi__value tnum">0 kg CO₂e / anno</strong>
+                  <span class="footprint-kpi__sub">Contesto annuale</span>
+                </div>
+                <div class="footprint-kpi footprint-kpi--comp">
+                  <span class="footprint-kpi__label">Quota hobby &amp; extra</span>
+                  <strong id="footprint-comp-val" class="footprint-kpi__value tnum">0 kg CO₂e / anno</strong>
+                  <span class="footprint-kpi__sub">Compensabile</span>
+                </div>
+              </div>
+
+              <div class="footprint-progress-box">
+                <div class="footprint-progress-head">
+                  <span id="footprint-progress-label" class="footprint-progress-label">Compensazione anno corrente</span>
+                  <strong id="footprint-progress-pct" class="footprint-progress-pct tnum">0%</strong>
+                </div>
+                <div class="footprint-progress-bar" role="progressbar" id="footprint-progress-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="footprint-progress-label">
+                  <div id="footprint-progress-fill" class="footprint-progress-bar__fill" style="width: 0%;"></div>
+                </div>
+                <p id="footprint-progress-detail" class="footprint-progress-detail tnum"></p>
+              </div>
+
+              <button type="button" id="btn-toggle-footprint-details" class="footprint-details-toggle" aria-expanded="false" aria-controls="footprint-details-panel">
+                <span>Vedi dettaglio voci</span>
+                <svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
+              <div id="footprint-details-panel" class="footprint-details-panel" hidden>
+                <p id="footprint-meta-line" class="footprint-meta-line"></p>
+                <div id="footprint-breakdown-list" class="footprint-breakdown"></div>
+              </div>
+
+              <div class="footprint-card-actions">
+                <button type="button" id="btn-open-footprint-update" class="btn btn--secondary btn--sm btn--full">
+                  Aggiorna impronta
+                </button>
+              </div>
+            </div>
           </div>
-          <p id="personal-map-empty-note" class="map-empty-note" hidden>
-            Non hai ancora raccolte geotaggate. Quando registri una raccolta con GPS comparirà qui.
-          </p>
+
+          <!-- Storico Personale -->
+          <div class="card">
+            <div class="card__header">
+              <h2 class="card__title">Raccolte</h2>
+              <span id="personal-history-count-badge" class="card__badge tnum">0</span>
+            </div>
+            <ul id="personal-history-list" class="history-list"></ul>
+            <div id="personal-history-footer" class="list-expand-footer" hidden>
+              <button type="button" id="btn-toggle-personal-history" class="btn btn--secondary btn--sm btn--full">
+                Mostra tutte
+              </button>
+            </div>
+            <div id="personal-history-empty" class="empty-state" hidden>
+              <p class="empty-state__title">Nessuna raccolta personale</p>
+              <p class="empty-state__desc">Tocca il pulsante + al centro in basso per registrare la tua prima uscita.</p>
+            </div>
+          </div>
+
+          <!-- Proprie Segnalazioni -->
+          <div class="card">
+            <div class="card__header">
+              <h2 class="card__title">Le tue segnalazioni</h2>
+              <span id="personal-reports-count-badge" class="card__badge card__badge--amber tnum">0</span>
+            </div>
+            <ul id="personal-reports-list" class="history-list"></ul>
+            <div id="personal-reports-footer" class="list-expand-footer" hidden>
+              <button type="button" id="btn-toggle-personal-reports" class="btn btn--secondary btn--sm btn--full">
+                Mostra tutte
+              </button>
+            </div>
+            <div id="personal-reports-empty" class="empty-state" hidden>
+              <p class="empty-state__title">Nessuna segnalazione personale</p>
+              <p class="empty-state__desc">Le segnalazioni inviate nel periodo selezionato compariranno qui.</p>
+            </div>
+          </div>
         </div>
 
-        <!-- Storico Personale -->
-        <div class="card">
-          <div class="card__header">
-            <h2 class="card__title">Raccolte</h2>
-            <span id="personal-history-count-badge" class="card__badge tnum">0</span>
+        <!-- Slot specifico: COMMUNITY -->
+        <div id="impact-community-slot" hidden>
+          <div id="community-contributors-card" class="card">
+            <div class="card__header">
+              <h2 class="card__title">Partecipanti</h2>
+              <span id="community-members-count" class="card__badge tnum">0</span>
+            </div>
+            <ul id="community-contributors-list" class="leaderboard-list"></ul>
           </div>
-          <ul id="personal-history-list" class="history-list"></ul>
-          <div id="personal-history-footer" class="list-expand-footer" hidden>
-            <button type="button" id="btn-toggle-personal-history" class="btn btn--secondary btn--sm btn--full">
-              Mostra tutte
-            </button>
-          </div>
-          <div id="personal-history-empty" class="empty-state" hidden>
-            <p class="empty-state__title">Nessuna raccolta personale</p>
-            <p class="empty-state__desc">Tocca il pulsante + al centro in basso per registrare la tua prima uscita nella natura.</p>
-          </div>
-        </div>
 
-        <!-- Proprie Segnalazioni -->
-        <div class="card">
-          <div class="card__header">
-            <h2 class="card__title">Le tue segnalazioni</h2>
-            <span id="personal-reports-count-badge" class="card__badge card__badge--amber tnum">0</span>
-          </div>
-          <ul id="personal-reports-list" class="history-list"></ul>
-          <div id="personal-reports-footer" class="list-expand-footer" hidden>
-            <button type="button" id="btn-toggle-personal-reports" class="btn btn--secondary btn--sm btn--full">
-              Mostra tutte
-            </button>
-          </div>
-          <div id="personal-reports-empty" class="empty-state" hidden>
-            <p class="empty-state__title">Nessuna segnalazione personale</p>
-            <p class="empty-state__desc">Quando segnali rifiuti da recuperare nel periodo selezionato compariranno qui.</p>
+          <div class="card">
+            <div class="card__header">
+              <h2 class="card__title">Ultime raccolte</h2>
+              <span id="community-history-count-badge" class="card__badge tnum">0</span>
+            </div>
+            <ul id="community-history-list" class="history-list"></ul>
+            <p id="community-history-limit-note" class="list-limit-note tnum" hidden></p>
+            <div id="community-history-empty" class="empty-state" hidden>
+              <p class="empty-state__title">Nessuna raccolta nel periodo</p>
+              <p class="empty-state__desc">Tocca il pulsante + al centro in basso per registrare una nuova raccolta.</p>
+            </div>
           </div>
         </div>
       </section>
 
       <!-- ==================================================================
-           SCHERMATA 3B: SCHEDA COMMUNITY (DESTRA — TUTTI INSIEME)
+           SCHERMATA 3B: MAPPA FULLSCREEN UNIFICATA (DESTRA)
            ================================================================== -->
-      <section id="view-community" aria-labelledby="heading-community" hidden>
-        <div class="view-header">
-          <div>
-            <h1 id="heading-community" class="view-title">Community</h1>
-            <p id="community-subtitle" class="view-subtitle"></p>
-          </div>
-        </div>
-
-        <!-- Sotto-schede Community: Raccolte vs Segnalazioni -->
-        <div class="segmented-toggle" role="group" aria-label="Sezione Community">
-          <button type="button" id="tab-community-cleanups" class="segmented-toggle__btn" aria-pressed="true">
-            Raccolte
+      <section id="view-map" class="map-view" aria-label="Mappa completa" hidden>
+        <div id="map-floating-filters" class="map-floating-filters" role="group" aria-label="Filtri mappa">
+          <button type="button" id="map-filter-cleanups" class="map-filter-pill" aria-pressed="true">
+            <span class="map-filter-dot map-filter-dot--cleanup" aria-hidden="true"></span>
+            <span>Raccolte</span>
           </button>
-          <button type="button" id="tab-community-reports" class="segmented-toggle__btn" aria-pressed="false">
-            Segnalazioni <span id="community-open-reports-badge" class="inline-count-pill tnum" hidden>0</span>
+          <button type="button" id="map-filter-open" class="map-filter-pill map-filter-pill--open" aria-pressed="true">
+            <span class="map-filter-dot map-filter-dot--open" aria-hidden="true"></span>
+            <span>Segnalazioni aperte</span>
+          </button>
+          <button type="button" id="map-filter-resolved" class="map-filter-pill" aria-pressed="true">
+            <span class="map-filter-dot map-filter-dot--resolved" aria-hidden="true"></span>
+            <span>Risolte</span>
+          </button>
+          <button type="button" id="map-filter-mine" class="map-filter-pill map-filter-pill--scope" aria-pressed="false">
+            <span id="map-filter-mine-label">Tutti</span>
           </button>
         </div>
 
-        <div id="community-cleanups-panel">
-        <!-- Filtri temporali veloci Community -->
-        <div class="time-filter-bar" role="group" aria-label="Filtro temporale community" data-time-scope="community">
-          <button type="button" class="time-chip" data-period="today" aria-pressed="false">Oggi</button>
-          <button type="button" class="time-chip" data-period="week" aria-pressed="false">Settimana</button>
-          <button type="button" class="time-chip" data-period="month" aria-pressed="false">Mese</button>
-          <button type="button" class="time-chip" data-period="year" aria-pressed="false">Anno</button>
-          <button type="button" class="time-chip" data-period="all" aria-pressed="true">Sempre</button>
-        </div>
-
-        <!-- Hero Card a 3 parametri (Community): Acqua animata | Rimossi statico | CO2e dinamico -->
-        <div class="hero-trio" aria-label="Riepilogo impatto community">
-          <div class="hero-tile hero-tile--water">
-            <div id="community-water-fill" class="hero-water-fill" style="--water-pct: 10%;" aria-hidden="true">
-              <svg class="hero-water-wave" viewBox="0 0 240 24" preserveAspectRatio="none">
-                <path d="M0 12 Q 30 2, 60 12 T 120 12 T 180 12 T 240 12 V 24 H 0 Z" fill="currentColor"/>
-              </svg>
-            </div>
-            <div class="hero-tile__content">
-              <span class="hero-tile__label">
-                <svg class="ui-icon ui-icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg>
-                <span>Acqua</span>
-              </span>
-              <strong id="community-kpi-water" class="hero-tile__value tnum">~0 L</strong>
-              <span id="community-kpi-water-sub" class="hero-tile__sub tnum">0 docce</span>
-            </div>
-          </div>
-
-          <div class="hero-tile hero-tile--center">
-            <div class="hero-tile__content">
-              <span class="hero-tile__label">Rimossi</span>
-              <strong id="community-kpi-kg" class="hero-tile__value hero-tile__value--main tnum">0 kg</strong>
-              <span id="community-kpi-count-summary" class="hero-tile__sub tnum">0 pz</span>
-            </div>
-          </div>
-
-          <div id="community-co2-card" class="hero-tile hero-tile--co2" data-co2-state="positive">
-            <div class="hero-co2-bg hero-co2-bg--pos" aria-hidden="true">
-              <svg class="hero-co2-ring" viewBox="0 0 120 120">
-                <circle cx="60" cy="60" r="30" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.32"/>
-                <circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width="1" opacity="0.18"/>
-              </svg>
-            </div>
-            <div class="hero-co2-bg hero-co2-bg--neg" aria-hidden="true">
-              <svg class="hero-co2-vapor" viewBox="0 0 100 100">
-                <path class="vapor-line vapor-line--1" d="M26 94 Q 20 72, 28 50 T 24 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-                <path class="vapor-line vapor-line--2" d="M50 96 Q 56 72, 46 50 T 52 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-                <path class="vapor-line vapor-line--3" d="M74 92 Q 68 70, 76 48 T 70 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-              </svg>
-            </div>
-            <div class="hero-tile__content">
-              <span class="hero-tile__label">
-                <svg class="ui-icon ui-icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/><path d="M9.6 4.6A2 2 0 1 1 11 8H2"/><path d="M12.6 19.4A2 2 0 1 0 14 16H2"/></svg>
-                <span>CO₂e</span>
-              </span>
-              <strong id="community-kpi-co2" class="hero-tile__value tnum">0 kg</strong>
-              <span id="community-kpi-co2-sub" class="hero-tile__sub tnum">0 km auto</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Bilancio netto IA Community -->
-        <div class="card">
-          <div class="card__header">
-            <h2 class="card__title">Bilancio netto IA</h2>
-            <span id="community-ai-calls-badge" class="card__badge tnum">0 analisi IA</span>
-          </div>
-          <div class="ai-balance-box ai-balance-box--flat">
-            <div class="ai-balance-row">
-              <span class="ai-balance-label">Impatto evitato (rifiuti raccolti)</span>
-              <span id="community-bal-avoided" class="ai-balance-val ai-balance-val--positive tnum">+0 g CO₂ · +0 L</span>
-            </div>
-            <div class="ai-balance-row">
-              <span id="community-bal-ai-label" class="ai-balance-label">Costo stimato analisi IA</span>
-              <span id="community-bal-ai-cost" class="ai-balance-val ai-balance-val--cost tnum">0 g CO₂ · 0 mL</span>
-            </div>
-            <div class="ai-balance-row ai-balance-row--net">
-              <span class="ai-balance-label">Bilancio netto</span>
-              <strong id="community-bal-net" class="ai-balance-val tnum">0 g CO₂ · 0 L</strong>
-            </div>
-          </div>
-        </div>
-
-        <!-- Equivalenze Concrete Collettive -->
-        <div class="card">
-          <div class="card__header">
-            <h2 class="card__title">Equivalenze</h2>
-          </div>
-          <ul id="community-equivalences-list" class="equiv-list"></ul>
-        </div>
-
-        <!-- Mappa Totale Community -->
-        <div class="card">
-          <div class="card__header">
-            <h2 class="card__title">Mappa</h2>
-            <span id="community-map-pins-badge" class="card__badge card__badge--water tnum">0 pin</span>
-          </div>
-          <div class="map-legend" aria-label="Legenda mappa">
-            <span class="map-legend__item"><span class="map-legend__dot map-legend__dot--mine" aria-hidden="true"></span>Le tue raccolte</span>
-            <span class="map-legend__item"><span class="map-legend__dot map-legend__dot--group" aria-hidden="true"></span>Altri partecipanti</span>
-          </div>
-          <div id="community-map-stage" class="map-stage">
-            <div class="map-stage__bar">
-              <span class="map-stage__title">Tocca un pin per i dettagli</span>
-              <button type="button" id="btn-expand-community-map" class="btn btn--secondary btn--sm map-expand-btn" aria-expanded="false">
-                ⛶ Espandi
-              </button>
-            </div>
-            <div id="community-map" class="map-container" role="region" aria-label="Mappa globale di tutte le raccolte della community"></div>
-            <div id="community-map-detail" class="map-detail-card" hidden></div>
-          </div>
-          <p id="community-map-empty-note" class="map-empty-note" hidden>
-            Nessuna raccolta geotaggata ancora nella community. Le uscite con GPS compariranno qui come pin cliccabili.
-          </p>
-        </div>
-
-        <!-- Contributi dei partecipanti (panoramica collaborativa, non competitiva) -->
-        <div id="community-contributors-card" class="card">
-          <div class="card__header">
-            <h2 class="card__title">Partecipanti</h2>
-            <span id="community-members-count" class="card__badge tnum">0</span>
-          </div>
-          <ul id="community-contributors-list" class="leaderboard-list"></ul>
-        </div>
-
-        <!-- Attività Recenti di tutta la Community -->
-        <div class="card">
-          <div class="card__header">
-            <h2 class="card__title">Ultime raccolte</h2>
-            <span id="community-history-count-badge" class="card__badge tnum">0</span>
-          </div>
-          <ul id="community-history-list" class="history-list"></ul>
-          <p id="community-history-limit-note" class="list-limit-note tnum" hidden></p>
-          <div id="community-history-empty" class="empty-state" hidden>
-            <p class="empty-state__title">Nessuna raccolta ancora registrata</p>
-            <p class="empty-state__desc">Inizia tu! Tocca il pulsante + al centro in basso per registrare la prima raccolta del gruppo.</p>
-          </div>
-        </div>
-        </div>
-
-        <!-- Sotto-pannello Segnalazioni Community -->
-        <div id="community-reports-panel" hidden>
-          <div class="time-filter-bar" role="group" aria-label="Filtro temporale segnalazioni community" data-time-scope="community-reports">
-            <button type="button" class="time-chip" data-period="today" aria-pressed="false">Oggi</button>
-            <button type="button" class="time-chip" data-period="week" aria-pressed="false">Settimana</button>
-            <button type="button" class="time-chip" data-period="month" aria-pressed="false">Mese</button>
-            <button type="button" class="time-chip" data-period="year" aria-pressed="false">Anno</button>
-            <button type="button" class="time-chip" data-period="all" aria-pressed="true">Sempre</button>
-          </div>
-
-          <div class="time-filter-bar" role="group" aria-label="Filtro stato segnalazioni" id="reports-status-filter">
-            <button type="button" class="time-chip" data-report-filter="all" aria-pressed="true">Tutte</button>
-            <button type="button" class="time-chip" data-report-filter="open" aria-pressed="false">Solo aperte</button>
-          </div>
-
-          <div class="card">
-            <div class="card__header">
-              <h2 class="card__title">Mappa segnalazioni</h2>
-              <span id="reports-map-pins-badge" class="card__badge card__badge--amber tnum">0 pin</span>
-            </div>
-            <div class="map-legend" aria-label="Legenda mappa segnalazioni">
-              <span class="map-legend__item"><span class="map-legend__dot map-legend__dot--report-open" aria-hidden="true"></span>Da raccogliere (aperta)</span>
-              <span class="map-legend__item"><span class="map-legend__dot map-legend__dot--mine" aria-hidden="true"></span>Risolta</span>
-            </div>
-            <div id="reports-map-stage" class="map-stage">
-              <div class="map-stage__bar">
-                <span class="map-stage__title">Tocca un pin per i dettagli</span>
-                <button type="button" id="btn-expand-reports-map" class="btn btn--secondary btn--sm map-expand-btn" aria-expanded="false">
-                  ⛶ Espandi
-                </button>
-              </div>
-              <div id="reports-map" class="map-container" role="region" aria-label="Mappa delle segnalazioni di rifiuti da raccogliere"></div>
-              <div id="reports-map-detail" class="map-detail-card" hidden></div>
-            </div>
-            <p id="reports-map-empty-note" class="map-empty-note" hidden>
-              Nessuna segnalazione geotaggata in questo filtro.
-            </p>
-          </div>
-
-          <div class="card">
-            <div class="card__header">
-              <h2 class="card__title">Ultime segnalazioni</h2>
-              <span id="reports-count-badge" class="card__badge card__badge--amber tnum">0</span>
-            </div>
-            <ul id="reports-list" class="history-list"></ul>
-            <p id="community-reports-limit-note" class="list-limit-note tnum" hidden></p>
-            <div id="reports-empty" class="empty-state" hidden>
-              <p class="empty-state__title">Nessuna segnalazione in questo filtro</p>
-              <p class="empty-state__desc">Puoi segnalare rifiuti che non riesci a raccogliere subito dal pulsante + in basso, selezionando "Segnalazione".</p>
-            </div>
-          </div>
-        </div>
+        <div id="unified-map" class="unified-map-canvas" role="region" aria-label="Mappa interattiva di raccolte e segnalazioni"></div>
+        <div id="map-count-pill" class="map-count-pill tnum" aria-live="polite">0 pin</div>
+        <div id="map-bottom-sheet" class="map-bottom-sheet" role="region" aria-label="Dettaglio elemento selezionato" hidden></div>
       </section>
     </main>
 
-    <!-- Barra di navigazione inferiore mobile-first (3 schede con + al centro) -->
+    <!-- Barra di navigazione inferiore mobile-first (3 schede: Impatto | + | Mappa) -->
     <nav class="bottom-nav" aria-label="Navigazione principale">
       <div class="bottom-nav__list bottom-nav__list--three">
-        <button type="button" id="nav-btn-personal" class="nav-tab nav-tab--secondary" aria-current="false" data-view="personal">
+        <button type="button" id="nav-btn-impact" class="nav-tab nav-tab--secondary" aria-current="false" data-view="impact">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/>
-            <circle cx="12" cy="7" r="4"/>
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
           </svg>
-          <span>Personale</span>
+          <span>Impatto</span>
         </button>
 
-        <button type="button" id="nav-btn-new" class="nav-tab nav-tab--center" aria-current="page" data-view="new" aria-label="Nuova raccolta">
+        <button type="button" id="nav-btn-new" class="nav-tab nav-tab--center" aria-current="page" data-view="new" aria-label="Nuova raccolta o segnalazione">
           <span class="nav-plus-fab" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
               <line x1="12" y1="5" x2="12" y2="19"/>
               <line x1="5" y1="12" x2="19" y2="12"/>
             </svg>
           </span>
-          <span class="nav-tab__center-label">Raccolta</span>
+          <span class="nav-tab__center-label">Nuova</span>
         </button>
 
-        <button type="button" id="nav-btn-community" class="nav-tab nav-tab--secondary" aria-current="false" data-view="community">
+        <button type="button" id="nav-btn-map" class="nav-tab nav-tab--secondary" aria-current="false" data-view="map">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
-            <circle cx="9" cy="7" r="4"/>
-            <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
-            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/>
+            <line x1="9" y1="3" x2="9" y2="18"/>
+            <line x1="15" y1="6" x2="15" y2="21"/>
           </svg>
-          <span>Community</span>
+          <span>Mappa</span>
         </button>
       </div>
     </nav>
@@ -1643,6 +1481,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=11"></script>
+  <script type="module" src="./app.js?v=12"></script>
 </body>
 </html>
