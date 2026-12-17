@@ -159,6 +159,25 @@ input[type="datetime-local"] {
   font-variant-numeric: tabular-nums;
 }
 
+/* Uniform Linear SVG Icons */
+.ui-icon {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.ui-icon--xs {
+  width: 13px;
+  height: 13px;
+}
+
+.ui-icon--sm {
+  width: 15px;
+  height: 15px;
+}
+
 /* ==========================================================================
    Offline & Install Banners
    ========================================================================== */
@@ -287,7 +306,7 @@ input[type="datetime-local"] {
   position: sticky;
   top: 0;
   z-index: 400;
-  background: rgba(245, 246, 247, 0.86);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(245, 246, 247, 0.86) 100%);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border-bottom: 1px solid var(--divider);
@@ -426,7 +445,7 @@ input[type="datetime-local"] {
   width: 100%;
   max-width: var(--max-width);
   margin: 0 auto;
-  padding: 0.9rem 1rem calc(var(--nav-height) + env(safe-area-inset-bottom) + 2rem);
+  padding: 0.85rem 0.85rem calc(var(--nav-height) + env(safe-area-inset-bottom) + 2rem);
 }
 
 .view-header {
@@ -469,7 +488,7 @@ input[type="datetime-local"] {
   bottom: 0;
   inset-inline: 0;
   z-index: 500;
-  background: rgba(255, 255, 255, 0.88);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(248, 250, 249, 0.95) 100%);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-top: 1px solid var(--divider);
@@ -648,11 +667,13 @@ input[type="datetime-local"] {
   line-height: 1.2;
   cursor: pointer;
   text-decoration: none;
-  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.1s ease, opacity 0.14s ease;
+  position: relative;
+  overflow: hidden;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.15s ease;
 }
 
 .btn:active:not(:disabled) {
-  transform: scale(0.985);
+  transform: scale(0.96);
 }
 
 .btn:disabled {
@@ -672,24 +693,41 @@ input[type="datetime-local"] {
 }
 
 .btn--primary {
-  background: var(--brand-primary);
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
   color: var(--ink-on-dark);
-  border-color: var(--brand-primary);
+  border-color: transparent;
+  box-shadow: 0 4px 12px rgba(4, 120, 87, 0.24);
 }
 
 .btn--primary:hover:not(:disabled) {
-  background: var(--brand-primary-hover);
-  border-color: var(--brand-primary-hover);
+  background: linear-gradient(135deg, #047857 0%, #065f46 100%);
 }
 
 .btn--ai {
-  background: var(--ink-primary);
+  background: linear-gradient(135deg, #1f2937 0%, #111827 100%);
   color: var(--ink-on-dark);
-  border-color: var(--ink-primary);
+  border-color: transparent;
+  box-shadow: 0 3px 10px rgba(17, 24, 39, 0.18);
 }
 
 .btn--ai:hover:not(:disabled) {
-  background: #1f2937;
+  background: linear-gradient(135deg, #374151 0%, #1f2937 100%);
+}
+
+.btn--celebrate::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.45) 50%, transparent 80%);
+  transform: translateX(-120%);
+  animation: btnShimmer 0.65s ease-out forwards;
+  pointer-events: none;
+}
+
+@keyframes btnShimmer {
+  to {
+    transform: translateX(120%);
+  }
 }
 
 .btn--secondary {
@@ -799,9 +837,9 @@ input[type="datetime-local"] {
 }
 
 .segmented-toggle__btn[aria-pressed="true"] {
-  background: var(--bg-surface);
+  background: linear-gradient(180deg, #ffffff 0%, #f9fafb 100%);
   color: var(--ink-primary);
-  box-shadow: 0 1px 3px rgba(17, 24, 39, 0.08), 0 1px 1px rgba(17, 24, 39, 0.04);
+  box-shadow: 0 1px 3px rgba(17, 24, 39, 0.1), 0 1px 1px rgba(17, 24, 39, 0.04);
 }
 
 .inline-count-pill {
@@ -1366,6 +1404,18 @@ input[type="datetime-local"] {
 
 .bag-card__body {
   padding: 0.9rem 0.85rem;
+  animation: panelReveal 0.18s ease-out;
+}
+
+@keyframes panelReveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .bag-card__body[hidden] {
@@ -1490,7 +1540,11 @@ input[type="datetime-local"] {
   font-size: 0.79rem;
   font-weight: 700;
   cursor: pointer;
-  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.equip-pill:active {
+  transform: scale(0.94);
 }
 
 .equip-pill[aria-pressed="true"] {
@@ -1935,6 +1989,12 @@ input[type="datetime-local"] {
   color: var(--sem-success);
 }
 
+.impact-stat--co2 .impact-stat__value.is-negative,
+.ai-balance-val--negative,
+.history-item__co2.is-negative {
+  color: var(--sem-danger);
+}
+
 .impact-stat--water .impact-stat__value {
   color: var(--sem-water);
 }
@@ -2035,79 +2095,219 @@ input[type="datetime-local"] {
 }
 
 /* ==========================================================================
-   Unified Apple Health / Strava Hero KPI Dashboard Panel
+   3-Column Animated Hero Card (Acqua | Rimossi Statico | CO2e Dinamico)
    ========================================================================== */
 
-.kpi-grid {
+.hero-trio {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
+  grid-template-columns: 1fr 1.25fr 1fr;
+  gap: 0.48rem;
   margin-block-end: 0.85rem;
+  align-items: stretch;
 }
 
-.kpi-card {
-  padding: 0.95rem 1.05rem;
-  background: transparent;
-}
-
-.kpi-card--featured {
-  grid-column: 1 / -1;
-  padding: 1.15rem 1.1rem 1rem;
-  border-bottom: 1px solid var(--divider);
+.hero-tile {
+  position: relative;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  overflow: hidden;
+  min-height: 112px;
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  padding: 0.8rem 0.45rem;
 }
 
-.kpi-card--featured .kpi-card__value {
-  font-size: 2.45rem;
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  color: var(--ink-primary);
-  line-height: 1.08;
-  margin: 0.25rem 0 0.25rem;
+.hero-tile__content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.16rem;
+  min-width: 0;
 }
 
-.kpi-card--water {
-  border-inline-end: 1px solid var(--divider);
-}
-
-.kpi-card--water .kpi-card__value {
-  color: var(--sem-water);
-}
-
-.kpi-card--co2 .kpi-card__value {
-  color: var(--sem-success);
-}
-
-.kpi-card__label {
-  display: block;
-  font-size: 0.7rem;
+.hero-tile__label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.22rem;
+  font-size: 0.66rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.055em;
   color: var(--ink-muted);
 }
 
-.kpi-card__value {
+.hero-tile__value {
   display: block;
-  font-size: 1.35rem;
+  font-size: clamp(0.88rem, 3.6vw, 1.06rem);
   font-weight: 800;
   letter-spacing: -0.025em;
-  color: var(--ink-primary);
-  margin: 0.22rem 0 0.12rem;
   line-height: 1.15;
+  color: var(--ink-primary);
+  white-space: nowrap;
 }
 
-.kpi-card__eq {
+.hero-tile__value--main {
+  font-size: clamp(1.38rem, 5.8vw, 1.78rem);
+  letter-spacing: -0.04em;
+  color: var(--ink-primary);
+}
+
+.hero-tile__sub {
   display: block;
-  font-size: 0.77rem;
+  font-size: 0.69rem;
   font-weight: 600;
   color: var(--ink-muted);
+  line-height: 1.2;
+}
+
+/* Center static protagonist */
+.hero-tile--center {
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Left: Animated SVG water wave */
+.hero-tile--water {
+  background: linear-gradient(180deg, #f8feff 0%, #e0f7fa 100%);
+  border-color: rgba(14, 116, 144, 0.14);
+}
+
+.hero-tile--water .hero-tile__value {
+  color: #0c4a6e;
+}
+
+.hero-tile--water .hero-tile__label {
+  color: var(--sem-water);
+}
+
+.hero-water-fill {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(6, 182, 212, 0.18) 0%, rgba(14, 116, 144, 0.28) 100%);
+  transform: translateY(calc(100% - var(--water-pct, 12%)));
+  transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.hero-water-wave {
+  position: absolute;
+  top: -12px;
+  left: 0;
+  width: 200%;
+  height: 16px;
+  color: rgba(6, 182, 212, 0.28);
+  animation: waveSlide 4.4s linear infinite;
+}
+
+@keyframes waveSlide {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Right: Dynamic CO2e card (positive emerald breathe / negative coral vapor) */
+.hero-tile--co2[data-co2-state="positive"] {
+  background: linear-gradient(180deg, #f3fdf7 0%, #dcfce7 100%);
+  border-color: rgba(4, 120, 87, 0.14);
+}
+
+.hero-tile--co2[data-co2-state="positive"] .hero-tile__value,
+.hero-tile--co2[data-co2-state="positive"] .hero-tile__label {
+  color: var(--sem-success);
+}
+
+.hero-tile--co2[data-co2-state="negative"] {
+  background: linear-gradient(180deg, #fffaf5 0%, #fee2e2 100%);
+  border-color: rgba(200, 30, 30, 0.18);
+}
+
+.hero-tile--co2[data-co2-state="negative"] .hero-tile__value,
+.hero-tile--co2[data-co2-state="negative"] .hero-tile__label {
+  color: var(--sem-danger);
+}
+
+.hero-co2-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.hero-tile--co2[data-co2-state="positive"] .hero-co2-bg--pos {
+  opacity: 1;
+  color: var(--brand-vivid);
+}
+
+.hero-tile--co2[data-co2-state="negative"] .hero-co2-bg--neg {
+  opacity: 1;
+  color: rgba(180, 83, 9, 0.42);
+}
+
+.hero-co2-ring {
+  width: 112%;
+  height: 112%;
+  animation: co2Breathe 4.6s ease-in-out infinite;
+}
+
+@keyframes co2Breathe {
+  0%, 100% {
+    transform: scale(0.92);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.95;
+  }
+}
+
+.hero-co2-vapor {
+  width: 100%;
+  height: 100%;
+}
+
+.vapor-line {
+  stroke-dasharray: 28 36;
+  animation: vaporRise 3.2s linear infinite;
+}
+
+.vapor-line--2 {
+  animation-delay: -1.1s;
+  animation-duration: 3.7s;
+}
+
+.vapor-line--3 {
+  animation-delay: -2.2s;
+  animation-duration: 2.9s;
+}
+
+@keyframes vaporRise {
+  from {
+    stroke-dashoffset: 0;
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.65;
+  }
+  to {
+    stroke-dashoffset: 64;
+    opacity: 0.25;
+  }
 }
 
 /* Flat Hairline Equivalences */
@@ -2469,7 +2669,7 @@ input[type="datetime-local"] {
 }
 
 .history-item {
-  padding: 0.85rem 0;
+  padding: 0.72rem 0;
   border-bottom: 1px solid var(--divider);
 }
 
@@ -2482,32 +2682,94 @@ input[type="datetime-local"] {
   padding-bottom: 0.1rem;
 }
 
+.history-item__summary-btn {
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 0.15rem 0;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
 .history-item__top {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.65rem;
+  width: 100%;
+}
+
+.history-item__right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.08rem;
+  flex-shrink: 0;
 }
 
 .history-item__place {
   margin: 0;
-  font-size: 0.92rem;
+  font-size: 0.91rem;
   font-weight: 700;
   color: var(--ink-primary);
-  line-height: 1.28;
+  line-height: 1.25;
+}
+
+.history-item__meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
 }
 
 .history-item__meta {
-  margin: 0.15rem 0 0;
-  font-size: 0.77rem;
+  margin: 0;
+  font-size: 0.76rem;
   color: var(--ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-item__chevron {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  flex-shrink: 0;
+}
+
+.history-item__summary-btn[aria-expanded="true"] .history-item__chevron svg {
+  transform: rotate(180deg);
+}
+
+.history-item__chevron svg {
+  transition: transform 0.18s ease;
 }
 
 .history-item__weight {
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   font-weight: 800;
-  color: var(--brand-primary);
+  color: var(--ink-primary);
   white-space: nowrap;
+}
+
+.history-item__co2 {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--sem-success);
+  white-space: nowrap;
+}
+
+.history-item__details {
+  padding-top: 0.5rem;
+  animation: panelReveal 0.16s ease-out;
 }
 
 .history-item__chips {
@@ -2534,6 +2796,11 @@ input[type="datetime-local"] {
 .mini-chip--co2 {
   background: var(--sem-success-soft);
   color: var(--sem-success);
+}
+
+.mini-chip--co2.is-negative {
+  background: var(--sem-danger-soft);
+  color: var(--sem-danger);
 }
 
 .mini-chip--hazard {
@@ -2938,6 +3205,123 @@ input[type="datetime-local"] {
   gap: 0.4rem;
 }
 
+/* Preferenze app (Switch Suoni UI & Obiettivo Acqua) */
+.pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.pref-row__label {
+  display: block;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.pref-row__hint {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.pref-switch {
+  position: relative;
+  width: 48px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  border: none;
+  background: var(--bg-muted);
+  padding: 3px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.2s ease;
+}
+
+.pref-switch[aria-checked="true"] {
+  background: var(--brand-primary);
+}
+
+.pref-switch__thumb {
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(17, 24, 39, 0.2);
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.pref-switch[aria-checked="true"] .pref-switch__thumb {
+  transform: translateX(20px);
+}
+
+.pref-goal-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.pref-goal-row .input {
+  flex: 1;
+}
+
+/* Ephemeral SVG FX Overlay (Save Celebration & Report Radar Pin) */
+.fx-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fx-burst {
+  width: 140px;
+  height: 140px;
+  animation: fxFade 0.7s ease-out forwards;
+}
+
+.fx-dot {
+  transform-origin: 70px 70px;
+  animation: fxPop 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fxPop {
+  from {
+    transform: scale(0.2);
+    opacity: 1;
+  }
+  to {
+    transform: translate(var(--tx), var(--ty)) scale(1);
+    opacity: 0;
+  }
+}
+
+.fx-radar-ring {
+  transform-origin: 50px 50px;
+  animation: fxRadar 0.75s ease-out forwards;
+}
+
+@keyframes fxRadar {
+  from {
+    transform: scale(0.35);
+    opacity: 0.85;
+  }
+  to {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+@keyframes fxFade {
+  0% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
 /* ==========================================================================
    Toast Notifications
    ========================================================================== */
@@ -3143,6 +3527,12 @@ dialog.modal::backdrop {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .hero-water-wave,
+  .hero-co2-ring,
+  .vapor-line {
+    animation: none !important;
   }
 }
 

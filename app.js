@@ -17,7 +17,7 @@ import {
   extractComuneForCommunity,
   normalizeCleanupRecord,
   normalizeReportRecord
-} from './api.js?v=8';
+} from './api.js?v=11';
 import {
   processPhotoFile,
   getBrowserLocation,
@@ -25,6 +25,7 @@ import {
   MAX_PHOTOS
 } from './media.js?v=8';
 import {
+  IMPACT_CONFIG,
   calculateImpact,
   calculateAiFootprint,
   calculateNetImpact,
@@ -41,12 +42,21 @@ import {
   formatWaterMl,
   formatLitersFull,
   formatDateTime
-} from './impact.js?v=8';
+} from './impact.js?v=11';
 
 const STORAGE_AUTH_KEY = 'natura_pulita_auth_v1';
 const STORAGE_CACHE_KEY = 'natura_pulita_cleanups_cache_v1';
 const STORAGE_REPORTS_CACHE_KEY = 'natura_pulita_reports_cache_v1';
 const STORAGE_FOOTPRINT_CACHE_KEY = 'natura_pulita_footprint_cache_v1';
+const STORAGE_SOUNDS_KEY = 'natura_pulita_sounds_v1';
+const STORAGE_WATER_GOAL_KEY = 'natura_pulita_water_goal_v1';
+
+// Uniform linear SVG icons for dynamic UI
+const SVG_SPARKLE = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>';
+const SVG_CHEVRON = '<svg class="ui-icon ui-icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
+const SVG_CAMERA = '<svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>';
+const SVG_IMAGE = '<svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>';
+const SVG_COMPASS = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>';
 
 const MAX_BAGS = 10;
 const BAG_VOLUME_PRESETS = ['10', '30', '60', '110'];
@@ -135,6 +145,8 @@ const state = {
   isSaving: false,
   isSavingReport: false,
   isLoadingData: false,
+  uiSoundsEnabled: true,
+  waterGoalLiters: IMPACT_CONFIG.defaultWaterGoalLiters,
   deferredInstallPrompt: null
 };
 
@@ -312,6 +324,8 @@ const els = {
 
   // Scheda Personale (Sinistra)
   personalSubtitle: $('personal-subtitle'),
+  personalWaterFill: $('personal-water-fill'),
+  personalCo2Card: $('personal-co2-card'),
   personalKpiKg: $('personal-kpi-kg'),
   personalKpiCountSummary: $('personal-kpi-count-summary'),
   personalKpiWater: $('personal-kpi-water'),
@@ -405,6 +419,8 @@ const els = {
   communityReportsLimitNote: $('community-reports-limit-note'),
   reportsEmpty: $('reports-empty'),
 
+  communityWaterFill: $('community-water-fill'),
+  communityCo2Card: $('community-co2-card'),
   communityKpiKg: $('community-kpi-kg'),
   communityKpiCountSummary: $('community-kpi-count-summary'),
   communityKpiWater: $('community-kpi-water'),
@@ -455,6 +471,9 @@ const els = {
   changePinFeedback: $('change-pin-feedback'),
   btnSubmitChangePin: $('btn-submit-change-pin'),
   accountGpsSection: $('account-gps-section'),
+  toggleUiSounds: $('toggle-ui-sounds'),
+  inputWaterGoal: $('input-water-goal'),
+  btnSaveWaterGoal: $('btn-save-water-goal'),
   gpsPermissionBadge: $('gps-permission-badge'),
   btnAccountCheckGps: $('btn-account-check-gps'),
   btnAccountLogout: $('btn-account-logout'),
@@ -468,6 +487,7 @@ const els = {
   btnCancelLogout: $('btn-cancel-logout'),
   btnConfirmLogout: $('btn-confirm-logout'),
 
+  fxOverlay: $('fx-overlay'),
   toastRegion: $('toast-region'),
   srAnnouncer: $('sr-announcer')
 };
@@ -502,14 +522,150 @@ function formatWeightForInput(num) {
   return String(rounded).replace('.', ',');
 }
 
+/* ==========================================================================
+   Procedural Web Audio API Feedback & Ephemeral SVG Micro-Animations
+   ========================================================================== */
+
+let audioCtx = null;
+
+function getAudioContext() {
+  if (!state.uiSoundsEnabled) return null;
+  if (typeof window === 'undefined') return null;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  try {
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return audioCtx;
+  } catch {
+    return null;
+  }
+}
+
+const soundFx = {
+  playTone({ freq = 660, endFreq = null, duration = 0.08, type = 'sine', gain = 0.05, delay = 0 } = {}) {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const amp = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq !== null) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+      }
+      amp.gain.setValueAtTime(0.0001, now);
+      amp.gain.linearRampToValueAtTime(gain, now + 0.01);
+      amp.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(amp);
+      amp.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    } catch {
+      // ignore blocked audio
+    }
+  },
+  playSaveCleanup() {
+    this.playTone({ freq: 523.25, duration: 0.14, type: 'sine', gain: 0.06, delay: 0 });
+    this.playTone({ freq: 783.99, duration: 0.24, type: 'triangle', gain: 0.05, delay: 0.09 });
+  },
+  playSaveReport() {
+    this.playTone({ freq: 620, endFreq: 880, duration: 0.1, type: 'sine', gain: 0.055 });
+  },
+  playError() {
+    this.playTone({ freq: 220, endFreq: 160, duration: 0.12, type: 'sine', gain: 0.05 });
+  },
+  playTick() {
+    this.playTone({ freq: 920, duration: 0.024, type: 'sine', gain: 0.022 });
+  }
+};
+
+function prefersReducedMotion() {
+  return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+function triggerCelebrationFx(btnEl) {
+  if (prefersReducedMotion()) return;
+  if (btnEl) {
+    btnEl.classList.remove('btn--celebrate');
+    void btnEl.offsetWidth;
+    btnEl.classList.add('btn--celebrate');
+    window.setTimeout(() => btnEl.classList.remove('btn--celebrate'), 700);
+  }
+  if (!els.fxOverlay) return;
+  const angles = [0, 45, 90, 135, 180, 225, 270, 315];
+  const colors = ['#059669', '#047857', '#0e7490', '#10b981'];
+  const dots = angles.map((deg, i) => {
+    const rad = (deg * Math.PI) / 180;
+    const dist = i % 2 === 0 ? 52 : 38;
+    const tx = `${Math.round(Math.cos(rad) * dist)}px`;
+    const ty = `${Math.round(Math.sin(rad) * dist)}px`;
+    return `<circle class="fx-dot" cx="70" cy="70" r="${i % 2 === 0 ? 5 : 3.5}" fill="${colors[i % colors.length]}" style="--tx:${tx};--ty:${ty}"/>`;
+  }).join('');
+  els.fxOverlay.innerHTML = `<svg class="fx-burst" viewBox="0 0 140 140">${dots}<circle cx="70" cy="70" r="18" fill="#047857"/><path d="M62 70l5.5 5.5L78.5 64" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  window.setTimeout(() => { els.fxOverlay.innerHTML = ''; }, 720);
+}
+
+function triggerReportRadarFx() {
+  if (prefersReducedMotion() || !els.fxOverlay) return;
+  els.fxOverlay.innerHTML = '<svg class="fx-burst" viewBox="0 0 100 100"><circle class="fx-radar-ring" cx="50" cy="50" r="24" fill="none" stroke="#047857" stroke-width="2.5"/><circle cx="50" cy="50" r="12" fill="#047857"/><circle cx="50" cy="50" r="4" fill="#ffffff"/></svg>';
+  window.setTimeout(() => { els.fxOverlay.innerHTML = ''; }, 760);
+}
+
+function loadAppPreferences() {
+  try {
+    const rawSound = localStorage.getItem(STORAGE_SOUNDS_KEY);
+    state.uiSoundsEnabled = rawSound === null ? true : rawSound === 'true';
+    const rawGoal = Number(localStorage.getItem(STORAGE_WATER_GOAL_KEY));
+    state.waterGoalLiters = Number.isFinite(rawGoal) && rawGoal >= 100 ? Math.round(rawGoal) : IMPACT_CONFIG.defaultWaterGoalLiters;
+  } catch {
+    state.uiSoundsEnabled = true;
+    state.waterGoalLiters = IMPACT_CONFIG.defaultWaterGoalLiters;
+  }
+}
+
+function saveUiSoundsPref(enabled) {
+  state.uiSoundsEnabled = Boolean(enabled);
+  try {
+    localStorage.setItem(STORAGE_SOUNDS_KEY, String(state.uiSoundsEnabled));
+  } catch {
+    // ignore
+  }
+  if (els.toggleUiSounds) {
+    els.toggleUiSounds.setAttribute('aria-checked', String(state.uiSoundsEnabled));
+  }
+}
+
+function saveWaterGoalPref(liters) {
+  const clean = Math.max(100, Math.min(10000000, Math.round(Number(liters) || IMPACT_CONFIG.defaultWaterGoalLiters)));
+  state.waterGoalLiters = clean;
+  try {
+    localStorage.setItem(STORAGE_WATER_GOAL_KEY, String(clean));
+  } catch {
+    // ignore
+  }
+  if (els.inputWaterGoal) {
+    els.inputWaterGoal.value = String(clean);
+  }
+  renderActiveDataView();
+}
+
 function showToast(message, type = 'info') {
   const toast = document.createElement('div');
   toast.className = `toast ${type === 'success' ? 'toast--success' : type === 'error' ? 'toast--error' : ''}`;
-  const icon = type === 'success' ? '✅' : type === 'error' ? '⚠️' : 'ℹ️';
+  if (type === 'error') {
+    soundFx.playError();
+  }
+  const iconSvg =
+    type === 'success'
+      ? '<svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>'
+      : type === 'error'
+        ? '<svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
+        : '<svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>';
 
   const iconSpan = document.createElement('span');
-  iconSpan.setAttribute('aria-hidden', 'true');
-  iconSpan.textContent = icon;
+  iconSpan.innerHTML = iconSvg;
 
   const textSpan = document.createElement('span');
   textSpan.textContent = message;
@@ -1177,7 +1333,7 @@ async function applyCoordinates(lat, lng, source, { autoGeocode = true } = {}) {
 }
 
 async function triggerBrowserGps({ silent = false } = {}) {
-  const idleHtml = '<span aria-hidden="true">🧭</span><span>Usa GPS attuale</span>';
+  const idleHtml = `${SVG_COMPASS}<span>GPS attuale</span>`;
   setButtonLoading(els.btnGpsNow, true, 'Ricerca GPS...', idleHtml);
   try {
     const pos = await getBrowserLocation();
@@ -1245,7 +1401,7 @@ async function applyReportCoordinates(lat, lng, source, { autoGeocode = true } =
 }
 
 async function triggerReportBrowserGps({ silent = false } = {}) {
-  const idleHtml = '<span aria-hidden="true">🧭</span><span>Usa GPS attuale</span>';
+  const idleHtml = `${SVG_COMPASS}<span>GPS attuale</span>`;
   setButtonLoading(els.btnReportGpsNow, true, 'Ricerca GPS...', idleHtml);
   try {
     const pos = await getBrowserLocation();
@@ -1273,7 +1429,7 @@ async function triggerReportBrowserGps({ silent = false } = {}) {
 function getAnalyzeIdleHtml() {
   const count = state.photos.length;
   const label = count > 1 ? `Analizza ${count} foto con IA` : 'Analizza foto con IA';
-  return `<span aria-hidden="true">✨</span><span>${label}</span>`;
+  return `${SVG_SPARKLE}<span>${label}</span>`;
 }
 
 function renderPhotosUI() {
@@ -1625,7 +1781,7 @@ function getEstimateBagsIdleHtml() {
   const photoCount = state.bags.filter((b) => Boolean(b.photo?.base64)).length;
   const baseLabel = n > 1 ? `Stima tutti i ${n} sacchi con IA` : 'Stima sacco con IA';
   const label = photoCount > 0 ? `${baseLabel} (+${photoCount} foto)` : baseLabel;
-  return `<span aria-hidden="true">✨</span><span>${label}</span>`;
+  return `${SVG_SPARKLE}<span>${label}</span>`;
 }
 
 function formatBagSummaryLine(bag, idx) {
@@ -1750,6 +1906,7 @@ function renderBagsList() {
       toggleBtn.append(summaryEl, chevron);
       toggleBtn.addEventListener('click', () => {
         state.activeBagId = isOpen ? null : bag.id;
+        soundFx.playTick();
         renderBagsList();
       });
 
@@ -1764,6 +1921,7 @@ function renderBagsList() {
         rmBtn.textContent = '✕';
         rmBtn.addEventListener('click', () => {
           state.bags = state.bags.filter((b) => b.id !== bag.id);
+          soundFx.playError();
           if (state.activeBagId === bag.id) {
             const fallbackIdx = Math.min(idx, state.bags.length - 1);
             state.activeBagId = state.bags[fallbackIdx]?.id ?? null;
@@ -1834,7 +1992,7 @@ function renderBagsList() {
         const camLabel = document.createElement('label');
         camLabel.className = 'bag-photo-btn';
         camLabel.setAttribute('for', camId);
-        camLabel.innerHTML = '<span aria-hidden="true">📷</span><span>Scatta</span>';
+        camLabel.innerHTML = `${SVG_CAMERA}<span>Scatta</span>`;
 
         const camInput = document.createElement('input');
         camInput.type = 'file';
@@ -1847,7 +2005,7 @@ function renderBagsList() {
         const galLabel = document.createElement('label');
         galLabel.className = 'bag-photo-btn';
         galLabel.setAttribute('for', galId);
-        galLabel.innerHTML = '<span aria-hidden="true">🖼️</span><span>Galleria</span>';
+        galLabel.innerHTML = `${SVG_IMAGE}<span>Galleria</span>`;
 
         const galInput = document.createElement('input');
         galInput.type = 'file';
@@ -2154,17 +2312,20 @@ function renderNetBalancePanel({
     badgeEl.textContent = `${formatInt(calls)} ${calls === 1 ? 'analisi IA' : 'analisi IA'}`;
   }
 
-  avoidedEl.textContent = `+${formatCo2Smart(net.avoidedCo2Kg)} · +${formatWaterSmart(net.avoidedWaterLiters)}`;
+  avoidedEl.textContent = `${formatCo2Smart(net.avoidedCo2Kg, { signed: true })} · ~+${formatWaterSmart(net.avoidedWaterLiters)}`;
+  avoidedEl.classList.toggle('ai-balance-val--positive', net.avoidedCo2Kg >= 0);
+  avoidedEl.classList.toggle('ai-balance-val--negative', net.avoidedCo2Kg < 0);
 
   if (calls === 0) {
     aiLabelEl.textContent = 'Costo stimato analisi IA (0 analisi)';
-    aiCostEl.textContent = '0 g CO₂ · 0 mL';
+    aiCostEl.textContent = '0 g CO₂e · 0 mL';
   } else {
     aiLabelEl.textContent = `Costo stimato analisi IA (${formatInt(calls)} analisi)`;
     aiCostEl.textContent = `−${formatCo2Grams(net.ai.co2Grams)} · −${formatWaterMl(net.ai.waterMl)}`;
   }
 
-  netEl.textContent = `${formatCo2Smart(net.netCo2Kg, { signed: true })} · ${formatWaterSmart(net.netWaterLiters, { signed: true })}`;
+  netEl.textContent = `${formatCo2Smart(net.netCo2Kg, { signed: true })} · ~${formatWaterSmart(net.netWaterLiters, { signed: true })}`;
+  netEl.classList.toggle('ai-balance-val--negative', net.netCo2Kg < 0);
 }
 
 function updateLiveImpactPreview() {
@@ -2178,19 +2339,23 @@ function updateLiveImpactPreview() {
   });
 
   els.totalPiecesBadge.textContent = `${formatInt(impact.totalPieces)} ${impact.totalPieces === 1 ? 'pezzo' : 'pezzi'}`;
-  els.previewCo2.textContent = formatCo2(impact.co2_kg);
-  els.previewCo2Eq.textContent = `≈ ${formatInt(eq.carKmAvoided)} km in auto evitati`;
-  els.previewWater.textContent = formatLiters(impact.acqua_litri);
+  els.previewCo2.textContent = formatCo2(impact.co2_kg, { signed: true });
+  els.previewCo2.classList.toggle('is-negative', impact.co2_kg < 0);
+  els.previewCo2Eq.textContent =
+    impact.co2_kg < 0
+      ? 'Malus smaltimento indiff.'
+      : `≈ ${formatInt(eq.carKmAvoided)} km auto evitati`;
+  els.previewWater.textContent = `~${formatLiters(impact.acqua_litri)}`;
   els.previewWaterEq.textContent =
     eq.bathtubsEquivalent >= 2
-      ? `≈ ${formatInt(eq.bathtubsEquivalent)} vasche da bagno`
-      : `≈ ${formatInt(eq.showersEquivalent)} docce protette`;
+      ? `≈ ${formatInt(eq.bathtubsEquivalent)} vasche`
+      : `≈ ${formatInt(eq.showersEquivalent)} docce`;
 
   // Totali sempre visibili sotto la lista accordion dei sacchi
-  els.bagsLiveWeight.textContent = `⚖️ ${formatKg(vals.peso_kg)}`;
-  els.bagsLivePieces.textContent = `♻️ ${formatInt(impact.totalPieces)} ${impact.totalPieces === 1 ? 'pezzo' : 'pezzi'}`;
-  els.bagsLiveImpact.textContent = `🌱 ${formatCo2(impact.co2_kg)} · 💧 ${formatLiters(impact.acqua_litri)}`;
-  els.bagsLiveAi.textContent = `✨ ${formatInt(state.aiCalls)} IA`;
+  els.bagsLiveWeight.textContent = formatKg(vals.peso_kg);
+  els.bagsLivePieces.textContent = `${formatInt(impact.totalPieces)} pz`;
+  els.bagsLiveImpact.textContent = `${formatCo2(impact.co2_kg, { signed: true })} · ~${formatLiters(impact.acqua_litri)}`;
+  els.bagsLiveAi.textContent = `${formatInt(state.aiCalls)} IA`;
 
   renderNetBalancePanel({
     co2Kg: impact.co2_kg,
@@ -2425,7 +2590,9 @@ async function handleSaveCleanup(event) {
       saveCachedCleanups(state.cleanups);
 
       resetCleanupForm();
-      showToast('Raccolta salvata! Grazie per aver ripulito la natura.', 'success');
+      soundFx.playSaveCleanup();
+      triggerCelebrationFx(els.btnSaveCleanup);
+      showToast('Raccolta salvata!', 'success');
       switchView('personal', true);
       refreshCleanups({ silent: true });
     }
@@ -2583,6 +2750,7 @@ function renderReportEquipmentUI() {
         } else {
           state.reportSelectedPredefined.add(label);
         }
+        soundFx.playTick();
         renderReportEquipmentUI();
       });
       return btn;
@@ -2672,7 +2840,7 @@ async function handleAnalyzeReport() {
   }
 
   state.isAnalyzingReport = true;
-  const idleHtml = '<span aria-hidden="true">✨</span><span>Analizza segnalazione con IA</span>';
+  const idleHtml = `${SVG_SPARKLE}<span>Analizza segnalazione con IA</span>`;
   setButtonLoading(els.btnAnalyzeReport, true, 'Analisi segnalazione IA...', idleHtml);
   els.reportAiFeedback.hidden = true;
 
@@ -2807,7 +2975,9 @@ async function handleSaveReport(event) {
 
     resetReportForm();
     state.communityTab = 'reports';
-    showToast('Segnalazione inviata alla community!', 'success');
+    soundFx.playSaveReport();
+    triggerReportRadarFx();
+    showToast('Segnalazione inviata!', 'success');
     switchView('community', true);
     refreshCleanups({ silent: true });
   } catch (err) {
@@ -3026,6 +3196,58 @@ function renderActiveDataView() {
   }
 }
 
+function updateHeroTrio({
+  waterFillEl,
+  co2CardEl,
+  kgEl,
+  countEl,
+  waterEl,
+  waterSubEl,
+  co2El,
+  co2SubEl,
+  stats,
+  recordCount,
+  isCommunity = false
+}) {
+  const net = calculateNetImpact({
+    co2Kg: stats.totalCo2,
+    waterLiters: stats.totalWater,
+    aiCalls: stats.totalAiCalls
+  });
+  const netCo2 = net.netCo2Kg;
+
+  // Centro statico: peso e pezzi
+  kgEl.textContent = formatKg(stats.totalKg);
+  const runWord = recordCount === 1 ? 'uscita' : 'uscite';
+  countEl.textContent = isCommunity && stats.participantCount > 0
+    ? `${formatInt(stats.totalPieces)} pz · ${recordCount} ${runWord}`
+    : `${formatInt(stats.totalPieces)} pz · ${recordCount} ${runWord}`;
+
+  // Sinistra: Acqua protetta con onda proporzionale all'obiettivo configurabile
+  const goal = Math.max(100, state.waterGoalLiters || IMPACT_CONFIG.defaultWaterGoalLiters);
+  const waterPct = stats.totalWater > 0
+    ? Math.min(100, Math.max(12, Math.round((stats.totalWater / goal) * 100)))
+    : 5;
+  if (waterFillEl) {
+    waterFillEl.style.setProperty('--water-pct', `${waterPct}%`);
+  }
+  waterEl.textContent = `~${formatLiters(stats.totalWater)}`;
+  waterSubEl.textContent =
+    stats.eq.bathtubsEquivalent >= 2
+      ? `${formatInt(stats.eq.bathtubsEquivalent)} vasche`
+      : `${formatInt(stats.eq.showersEquivalent)} docce`;
+
+  // Destra: Bilancio CO2e dinamico (segno esplicito + / −)
+  const isNeg = netCo2 < 0;
+  if (co2CardEl) {
+    co2CardEl.dataset.co2State = isNeg ? 'negative' : 'positive';
+  }
+  co2El.textContent = formatCo2(netCo2, { signed: true, unit: 'kg' });
+  co2SubEl.textContent = isNeg
+    ? 'malus netto'
+    : `${formatInt(stats.eq.carKmAvoided)} km auto`;
+}
+
 function renderPersonalView() {
   syncTimeFilterChips('personal', state.personalTimeFilter);
   const mine = getFilteredPersonalCleanups();
@@ -3035,16 +3257,18 @@ function renderPersonalView() {
   els.personalSubtitle.textContent =
     state.personalTimeFilter === 'all' ? 'Tutti i periodi' : periodLabel;
 
-  els.personalKpiKg.textContent = formatKg(stats.totalKg);
-  els.personalKpiCountSummary.textContent =
-    `${formatInt(mine.length)} ${mine.length === 1 ? 'raccolta' : 'raccolte'} · ${formatInt(stats.totalPieces)} pezzi contati`;
-  els.personalKpiWater.textContent = formatLiters(stats.totalWater);
-  els.personalKpiWaterSub.textContent =
-    stats.eq.bathtubsEquivalent >= 2
-      ? `≈ ${formatInt(stats.eq.bathtubsEquivalent)} vasche da bagno`
-      : `≈ ${formatInt(stats.eq.showersEquivalent)} docce`;
-  els.personalKpiCo2.textContent = formatCo2(stats.totalCo2);
-  els.personalKpiCo2Sub.textContent = `≈ ${formatInt(stats.eq.carKmAvoided)} km in auto evitati`;
+  updateHeroTrio({
+    waterFillEl: els.personalWaterFill,
+    co2CardEl: els.personalCo2Card,
+    kgEl: els.personalKpiKg,
+    countEl: els.personalKpiCountSummary,
+    waterEl: els.personalKpiWater,
+    waterSubEl: els.personalKpiWaterSub,
+    co2El: els.personalKpiCo2,
+    co2SubEl: els.personalKpiCo2Sub,
+    stats,
+    recordCount: mine.length
+  });
 
   renderNetBalancePanel({
     co2Kg: stats.totalCo2,
@@ -3140,16 +3364,19 @@ function renderCommunityCleanupsSubView() {
       ? `${stats.participantCount} ${stats.participantCount === 1 ? 'partecipante' : 'partecipanti'}${periodSuffix}`
       : (state.communityTimeFilter === 'all' ? 'Tutti i periodi' : periodLabel);
 
-  els.communityKpiKg.textContent = formatKg(stats.totalKg);
-  els.communityKpiCountSummary.textContent =
-    `${formatInt(all.length)} ${all.length === 1 ? 'raccolta' : 'raccolte'} · ${formatInt(stats.participantCount)} ${stats.participantCount === 1 ? 'partecipante' : 'partecipanti'} · ${formatInt(stats.totalPieces)} pezzi`;
-  els.communityKpiWater.textContent = formatLiters(stats.totalWater);
-  els.communityKpiWaterSub.textContent =
-    stats.eq.bathtubsEquivalent >= 2
-      ? `≈ ${formatInt(stats.eq.bathtubsEquivalent)} vasche da bagno`
-      : `≈ ${formatInt(stats.eq.showersEquivalent)} docce`;
-  els.communityKpiCo2.textContent = formatCo2(stats.totalCo2);
-  els.communityKpiCo2Sub.textContent = `≈ ${formatInt(stats.eq.carKmAvoided)} km in auto evitati`;
+  updateHeroTrio({
+    waterFillEl: els.communityWaterFill,
+    co2CardEl: els.communityCo2Card,
+    kgEl: els.communityKpiKg,
+    countEl: els.communityKpiCountSummary,
+    waterEl: els.communityKpiWater,
+    waterSubEl: els.communityKpiWaterSub,
+    co2El: els.communityKpiCo2,
+    co2SubEl: els.communityKpiCo2Sub,
+    stats,
+    recordCount: all.length,
+    isCommunity: true
+  });
 
   renderNetBalancePanel({
     co2Kg: stats.totalCo2,
@@ -3257,9 +3484,9 @@ function showCleanupMapDetail(detailEl, c, { privacyMode = false } = {}) {
     sp.textContent = txt;
     chips.append(sp);
   };
-  addChip(`⚖️ ${formatKg(c.peso_kg)}`);
-  addChip(`💧 ${formatLiters(c.acqua_litri)}`, 'mini-chip--water');
-  addChip(`🌱 ${formatCo2(c.co2_kg)}`, 'mini-chip--co2');
+  addChip(formatKg(c.peso_kg));
+  addChip(`~${formatLiters(c.acqua_litri)} acqua`, 'mini-chip--water');
+  addChip(formatCo2(c.co2_kg, { signed: true }), `mini-chip--co2 ${c.co2_kg < 0 ? 'is-negative' : ''}`.trim());
   if (c.plastica) addChip(`Plastica ${c.plastica}`);
   if (c.metallo) addChip(`Metallo ${c.metallo}`);
   if (c.vetro) addChip(`Vetro ${c.vetro}`);
@@ -3490,7 +3717,8 @@ async function handleResolveReport(report, btnEl) {
       // Mostra subito il pin aggiornato (ora verde!) nel pannello dettagli
       showReportMapDetail(els.reportsMapDetail, updatedReport);
     }
-    showToast('Segnalazione segnata come risolta (ora verde sulla mappa)!', 'success');
+    soundFx.playSaveCleanup();
+    showToast('Segnalazione risolta!', 'success');
     refreshCleanups({ silent: true });
 
     // Offri a chi ha raccolto di registrare subito la raccolta a proprio nome (attribuzione merito corretta)
@@ -3508,25 +3736,44 @@ function renderReportListItem(r, { privacyMode = true, allowMapFocus = false } =
   const li = document.createElement('li');
   li.className = 'history-item';
 
+  const summaryBtn = document.createElement('button');
+  summaryBtn.type = 'button';
+  summaryBtn.className = 'history-item__summary-btn';
+  summaryBtn.setAttribute('aria-expanded', 'false');
+
   const top = document.createElement('div');
   top.className = 'history-item__top';
 
-  const info = document.createElement('div');
   const place = document.createElement('h3');
   place.className = 'history-item__place';
   place.textContent = privacyMode ? extractComuneForCommunity(r.luogo) : r.luogo;
 
-  const meta = document.createElement('p');
-  meta.className = 'history-item__meta';
-  meta.textContent = `Segnalata da ${r.nome} · ${formatDateTime(r.timestamp)}`;
-  info.append(place, meta);
-
   const statusPill = document.createElement('span');
   statusPill.className = `report-status-pill ${isResolved ? 'report-status-pill--resolved' : 'report-status-pill--open'}`;
-  statusPill.textContent = isResolved ? '✓ Risolta' : 'Aperta';
+  statusPill.textContent = isResolved ? 'Risolta' : 'Aperta';
 
-  top.append(info, statusPill);
-  li.append(top);
+  top.append(place, statusPill);
+
+  const metaRow = document.createElement('div');
+  metaRow.className = 'history-item__meta-row';
+
+  const meta = document.createElement('p');
+  meta.className = 'history-item__meta';
+  const hazardTag = r.materialiPericolosi.length > 0 ? ' · Attenzione' : '';
+  meta.textContent = `${r.nome} · ${formatDateTime(r.timestamp)}${hazardTag}`;
+
+  const chev = document.createElement('span');
+  chev.className = 'history-item__chevron';
+  chev.innerHTML = `<span>Dettagli</span>${SVG_CHEVRON}`;
+
+  metaRow.append(meta, chev);
+  summaryBtn.append(top, metaRow);
+  li.append(summaryBtn);
+
+  // Dettagli completi a comparsa (Progressive Disclosure)
+  const details = document.createElement('div');
+  details.className = 'history-item__details';
+  details.hidden = true;
 
   if (r.descrizione) {
     const descP = document.createElement('p');
@@ -3534,7 +3781,7 @@ function renderReportListItem(r, { privacyMode = true, allowMapFocus = false } =
     descP.style.fontStyle = 'normal';
     descP.style.color = 'var(--ink-primary)';
     descP.textContent = r.descrizione;
-    li.append(descP);
+    details.append(descP);
   }
 
   if (r.materialiPericolosi.length > 0 || r.attrezzaturaConsigliata.length > 0) {
@@ -3543,23 +3790,23 @@ function renderReportListItem(r, { privacyMode = true, allowMapFocus = false } =
     for (const h of r.materialiPericolosi) {
       const sp = document.createElement('span');
       sp.className = 'mini-chip mini-chip--hazard';
-      sp.textContent = `⚠️ ${h}`;
+      sp.textContent = h;
       chips.append(sp);
     }
     for (const eq of r.attrezzaturaConsigliata) {
       const sp = document.createElement('span');
       sp.className = 'mini-chip mini-chip--equip';
-      sp.textContent = `🧰 ${eq}`;
+      sp.textContent = eq;
       chips.append(sp);
     }
-    li.append(chips);
+    details.append(chips);
   }
 
   if (r.note) {
     const noteP = document.createElement('p');
     noteP.className = 'history-item__note';
     noteP.textContent = r.note;
-    li.append(noteP);
+    details.append(noteP);
   }
 
   const footer = document.createElement('div');
@@ -3569,7 +3816,7 @@ function renderReportListItem(r, { privacyMode = true, allowMapFocus = false } =
     const mapBtn = document.createElement('button');
     mapBtn.type = 'button';
     mapBtn.className = 'btn btn--secondary btn--sm';
-    mapBtn.textContent = 'Mostra su mappa';
+    mapBtn.textContent = 'Su mappa';
     mapBtn.addEventListener('click', () => {
       els.reportsMapStage.scrollIntoView({ behavior: 'smooth', block: 'center' });
       if (reportsMapState.map) {
@@ -3584,15 +3831,23 @@ function renderReportListItem(r, { privacyMode = true, allowMapFocus = false } =
     const resolveBtn = document.createElement('button');
     resolveBtn.type = 'button';
     resolveBtn.className = 'btn btn--primary btn--sm';
-    resolveBtn.textContent = '✓ Segna come risolta';
+    resolveBtn.textContent = 'Segna risolta';
     resolveBtn.addEventListener('click', () => handleResolveReport(r, resolveBtn));
     footer.append(resolveBtn);
   }
 
   if (footer.childNodes.length > 0) {
-    li.append(footer);
+    details.append(footer);
   }
 
+  summaryBtn.addEventListener('click', () => {
+    const willOpen = details.hidden;
+    details.hidden = !willOpen;
+    summaryBtn.setAttribute('aria-expanded', String(willOpen));
+    soundFx.playTick();
+  });
+
+  li.append(details);
   return li;
 }
 
@@ -3672,29 +3927,40 @@ function renderCommunityReportsView() {
 }
 
 function renderEquivalencesInto(listEl, { eq, totalWater, totalCo2, totalMozziconi }) {
+  const iconBottle = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4"/><path d="M10 2v4l-2 3v11a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V9l-2-3V2"/></svg>';
+  const iconDrop = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg>';
+  const iconWind = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/><path d="M9.6 4.6A2 2 0 1 1 11 8H2"/><path d="M12.6 19.4A2 2 0 1 0 14 16H2"/></svg>';
+  const iconCig = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 12H2v4h16"/><path d="M22 12v4"/><path d="M7 12v4"/></svg>';
+
   const items = [
     {
-      icon: '🧴',
-      strong: `${formatInt(eq.bottlesEquivalent)} bottiglie di plastica`,
-      rest: ' equivalenti (da 500 ml) rimosse dall’ambiente'
+      icon: iconBottle,
+      strong: `${formatInt(eq.bottlesEquivalent)} bottiglie PET`,
+      rest: ' equivalenti (0,5 L) rimosse'
     },
     {
-      icon: '💧',
-      strong: formatLitersFull(totalWater),
-      rest: ` protetti dalla contaminazione (≈ ${formatInt(eq.showersEquivalent)} docce da 50 L)`
+      icon: iconDrop,
+      strong: `~${formatLitersFull(totalWater)}`,
+      rest: ` d'acqua protetti (≈ ${formatInt(eq.showersEquivalent)} docce)`
     },
-    {
-      icon: '🚗',
-      strong: `${formatInt(eq.carKmAvoided)} km in auto`,
-      rest: ` di emissioni evitate (${formatCo2(totalCo2)}, pari a ~${eq.treesYear} alberi/anno)`
-    }
+    totalCo2 < 0
+      ? {
+          icon: iconWind,
+          strong: formatCo2(totalCo2, { signed: true }),
+          rest: ' bilancio CO₂e (prevale indifferenziata non riciclabile)'
+        }
+      : {
+          icon: iconWind,
+          strong: `${formatInt(eq.carKmAvoided)} km in auto`,
+          rest: ` evitati (${formatCo2(totalCo2, { signed: true })} · ~${eq.treesYear} alberi/anno)`
+        }
   ];
 
   if (totalMozziconi > 0) {
     items.push({
-      icon: '🚬',
+      icon: iconCig,
       strong: `${formatInt(totalMozziconi)} mozziconi`,
-      rest: ` raccolti prima che contaminassero ${formatLitersFull(totalMozziconi * 500)}`
+      rest: ` (~${formatLitersFull(totalMozziconi * 500)} protetti)`
     });
   }
 
@@ -3706,7 +3972,7 @@ function renderEquivalencesInto(listEl, { eq, totalWater, totalCo2, totalMozzico
       const icon = document.createElement('span');
       icon.className = 'equiv-item__icon';
       icon.setAttribute('aria-hidden', 'true');
-      icon.textContent = item.icon;
+      icon.innerHTML = item.icon;
 
       const text = document.createElement('span');
       text.className = 'equiv-item__text';
@@ -3949,27 +4215,53 @@ function renderHistoryInto({
       const li = document.createElement('li');
       li.className = 'history-item';
 
+      const summaryBtn = document.createElement('button');
+      summaryBtn.type = 'button';
+      summaryBtn.className = 'history-item__summary-btn';
+      summaryBtn.setAttribute('aria-expanded', 'false');
+
       const top = document.createElement('div');
       top.className = 'history-item__top';
 
-      const info = document.createElement('div');
       const place = document.createElement('h3');
       place.className = 'history-item__place';
       place.textContent = privacyMode ? extractComuneForCommunity(c.luogo) : c.luogo;
 
-      const meta = document.createElement('p');
-      meta.className = 'history-item__meta';
-      const modeSuffix = c.modalita === 'Sacchi' ? ' · 🛍️ Sacchi' : '';
-      meta.textContent = `${c.nome} · ${c.ambiente}${modeSuffix} · ${formatDateTime(c.timestamp)}`;
-
-      info.append(place, meta);
+      const right = document.createElement('div');
+      right.className = 'history-item__right';
 
       const weight = document.createElement('span');
       weight.className = 'history-item__weight tnum';
       weight.textContent = formatKg(c.peso_kg);
 
-      top.append(info, weight);
-      li.append(top);
+      const co2Span = document.createElement('span');
+      co2Span.className = `history-item__co2 tnum ${c.co2_kg < 0 ? 'is-negative' : ''}`.trim();
+      co2Span.textContent = formatCo2(c.co2_kg, { signed: true });
+
+      right.append(weight, co2Span);
+      top.append(place, right);
+
+      const metaRow = document.createElement('div');
+      metaRow.className = 'history-item__meta-row';
+
+      const meta = document.createElement('p');
+      meta.className = 'history-item__meta';
+      meta.textContent = privacyMode
+        ? `${c.nome} · ${formatDateTime(c.timestamp)}`
+        : `${c.ambiente} · ${formatDateTime(c.timestamp)}`;
+
+      const chev = document.createElement('span');
+      chev.className = 'history-item__chevron';
+      chev.innerHTML = `<span>Dettagli</span>${SVG_CHEVRON}`;
+
+      metaRow.append(meta, chev);
+      summaryBtn.append(top, metaRow);
+      li.append(summaryBtn);
+
+      // Dettagli completi a comparsa (Progressive Disclosure)
+      const details = document.createElement('div');
+      details.className = 'history-item__details';
+      details.hidden = true;
 
       const chips = document.createElement('div');
       chips.className = 'history-item__chips';
@@ -3981,21 +4273,22 @@ function renderHistoryInto({
         chips.append(span);
       };
 
-      addChip(`💧 ${formatLiters(c.acqua_litri)}`, 'mini-chip--water');
-      addChip(`🌱 ${formatCo2(c.co2_kg)}`, 'mini-chip--co2');
+      addChip(c.ambiente);
+      if (c.modalita === 'Sacchi') addChip('Sacchi');
+      addChip(`~${formatLiters(c.acqua_litri)} acqua`, 'mini-chip--water');
       if (c.plastica) addChip(`Plastica ${c.plastica}`);
       if (c.metallo) addChip(`Metallo ${c.metallo}`);
       if (c.vetro) addChip(`Vetro ${c.vetro}`);
       if (c.mozziconi) addChip(`Mozziconi ${c.mozziconi}`);
       if (c.indifferenziato) addChip(`Indiff. ${c.indifferenziato}`);
 
-      li.append(chips);
+      details.append(chips);
 
       if (c.note) {
         const noteP = document.createElement('p');
         noteP.className = 'history-item__note';
         noteP.textContent = c.note;
-        li.append(noteP);
+        details.append(noteP);
       }
 
       const hasMapBtn = c.lat !== null && c.lng !== null && window.L;
@@ -4007,7 +4300,7 @@ function renderHistoryInto({
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'btn btn--secondary btn--sm';
-          btn.textContent = 'Mostra su mappa';
+          btn.textContent = 'Su mappa';
           btn.addEventListener('click', () => {
             const detailEl = privacyMode ? els.communityMapDetail : els.personalMapDetail;
             const stageEl = privacyMode ? els.communityMapStage : els.personalMapStage;
@@ -4024,21 +4317,29 @@ function renderHistoryInto({
           const editBtn = document.createElement('button');
           editBtn.type = 'button';
           editBtn.className = 'btn btn--secondary btn--sm';
-          editBtn.textContent = '✏️ Modifica';
+          editBtn.textContent = 'Modifica';
           editBtn.addEventListener('click', () => startEditCleanup(c));
 
           const deleteBtn = document.createElement('button');
           deleteBtn.type = 'button';
           deleteBtn.className = 'btn btn--danger btn--sm';
-          deleteBtn.textContent = '🗑️ Elimina';
+          deleteBtn.textContent = 'Elimina';
           deleteBtn.addEventListener('click', () => openDeleteCleanupDialog(c));
 
           footer.append(editBtn, deleteBtn);
         }
 
-        li.append(footer);
+        details.append(footer);
       }
 
+      summaryBtn.addEventListener('click', () => {
+        const willOpen = details.hidden;
+        details.hidden = !willOpen;
+        summaryBtn.setAttribute('aria-expanded', String(willOpen));
+        soundFx.playTick();
+      });
+
+      li.append(details);
       return li;
     })
   );
@@ -4372,7 +4673,7 @@ async function submitFootprintNote({ forceEstimate = false } = {}) {
   }
 
   state.isSavingFootprint = true;
-  const idleHtml = '<span aria-hidden="true">✨</span><span>Aggiorna impronta con IA</span>';
+  const idleHtml = `${SVG_SPARKLE}<span>Aggiorna impronta con IA</span>`;
   const loadingText = forceEstimate ? 'Aggiornamento con stima media...' : 'Aggiornamento impronta con IA...';
   setButtonLoading(els.btnSubmitFootprintNote, true, loadingText, idleHtml);
   els.btnFootprintNoteRetry.disabled = true;
@@ -4489,6 +4790,12 @@ function openAccountDialog({ focusGps = false } = {}) {
 
   els.changePinForm.reset();
   els.changePinFeedback.hidden = true;
+  if (els.toggleUiSounds) {
+    els.toggleUiSounds.setAttribute('aria-checked', String(state.uiSoundsEnabled));
+  }
+  if (els.inputWaterGoal) {
+    els.inputWaterGoal.value = String(state.waterGoalLiters);
+  }
   refreshGpsPermissionStatus();
 
   if (!els.accountDialog.open) {
@@ -4721,8 +5028,26 @@ function bindEvents() {
 
   els.changePinForm.addEventListener('submit', handleChangePinSubmit);
 
+  els.toggleUiSounds.addEventListener('click', () => {
+    const next = !state.uiSoundsEnabled;
+    saveUiSoundsPref(next);
+    if (next) soundFx.playTick();
+  });
+
+  els.btnSaveWaterGoal.addEventListener('click', () => {
+    const val = parseIntInput(els.inputWaterGoal.value);
+    if (val < 100) {
+      showToast('Inserisci un obiettivo di almeno 100 litri.', 'error');
+      els.inputWaterGoal.focus();
+      return;
+    }
+    saveWaterGoalPref(val);
+    soundFx.playTick();
+    showToast(`Obiettivo acqua aggiornato a ${formatInt(val)} L/anno.`, 'success');
+  });
+
   els.btnAccountCheckGps.addEventListener('click', async () => {
-    const idleHtml = '<span aria-hidden="true">🧭</span><span>Richiedi / Verifica GPS</span>';
+    const idleHtml = `${SVG_COMPASS}<span>Verifica GPS</span>`;
     setButtonLoading(els.btnAccountCheckGps, true, 'Verifica GPS...', idleHtml);
     try {
       const pos = await getBrowserLocation();
@@ -4808,10 +5133,10 @@ function bindEvents() {
   });
 
   // Entry mode toggle (Raccolta vs Segnalazione) & Cleanup sub-mode (Foto vs Sacchi)
-  els.tabEntryCleanup.addEventListener('click', () => setNewEntryMode('cleanup'));
-  els.tabEntryReport.addEventListener('click', () => setNewEntryMode('report'));
-  els.tabCleanupPhoto.addEventListener('click', () => setCleanupInputMode('photo'));
-  els.tabCleanupBags.addEventListener('click', () => setCleanupInputMode('bags'));
+  els.tabEntryCleanup.addEventListener('click', () => { soundFx.playTick(); setNewEntryMode('cleanup'); });
+  els.tabEntryReport.addEventListener('click', () => { soundFx.playTick(); setNewEntryMode('report'); });
+  els.tabCleanupPhoto.addEventListener('click', () => { soundFx.playTick(); setCleanupInputMode('photo'); });
+  els.tabCleanupBags.addEventListener('click', () => { soundFx.playTick(); setCleanupInputMode('bags'); });
   els.btnCancelEdit.addEventListener('click', cancelEditCleanup);
 
   // Multi-bag controls (Sacchi — accordion: apre il nuovo sacco e chiude gli altri)
@@ -5005,6 +5330,7 @@ function bindEvents() {
 
   els.reportsStatusFilter.querySelectorAll('[data-report-filter]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      soundFx.playTick();
       state.reportStatusFilter = btn.dataset.reportFilter === 'all' ? 'all' : 'open';
       renderCommunityReportsView();
     });
@@ -5014,6 +5340,7 @@ function bindEvents() {
     const scope = bar.dataset.timeScope;
     bar.querySelectorAll('.time-chip').forEach((chip) => {
       chip.addEventListener('click', () => {
+        soundFx.playTick();
         const period = chip.dataset.period || 'all';
         if (scope === 'personal') {
           state.personalTimeFilter = period;
@@ -5046,6 +5373,7 @@ function registerServiceWorker() {
 }
 
 function init() {
+  loadAppPreferences();
   initValidationAriaSync();
   renderBagsList();
   renderReportEquipmentUI();

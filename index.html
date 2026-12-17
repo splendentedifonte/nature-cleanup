@@ -34,15 +34,15 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=10">
+  <link rel="stylesheet" href="./styles.css?v=11">
 </head>
 <body>
   <a href="#main-content" class="skip-link visually-hidden">Vai al contenuto principale</a>
 
   <!-- Banner stato offline -->
   <div id="offline-banner" class="status-banner" role="status" hidden>
-    <span aria-hidden="true">📡</span>
-    <span>Modalità offline: alcuni dati potrebbero non essere sincronizzati finché non torna la rete.</span>
+    <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M2 8.82a15 15 0 0 1 4.17-2.65"/><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"/></svg>
+    <span>Offline: i dati verranno sincronizzati al ritorno della rete.</span>
   </div>
 
   <!-- Banner installazione PWA -->
@@ -183,7 +183,7 @@
         </button>
 
         <p class="auth-remember-note">
-          <span aria-hidden="true">📱</span>
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
           <span>Resta salvato su questo browser per l'accesso automatico.</span>
         </p>
       </form>
@@ -325,7 +325,7 @@
 
               <div id="ai-block" class="ai-block" hidden>
                 <button type="button" id="btn-analyze-ai" class="btn btn--ai btn--full">
-                  <span aria-hidden="true">✨</span>
+                  <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
                   <span>Analizza foto con IA</span>
                 </button>
                 <div id="ai-feedback" class="ai-feedback" role="status" hidden></div>
@@ -348,15 +348,15 @@
               </button>
 
               <div id="bags-live-totals" class="bags-live-totals tnum" aria-live="polite">
-                <span id="bags-live-weight" class="bags-live-totals__item">⚖️ 0 kg</span>
-                <span id="bags-live-pieces" class="bags-live-totals__item">♻️ 0 pezzi</span>
-                <span id="bags-live-impact" class="bags-live-totals__item">🌱 0 kg CO₂ · 💧 0 L</span>
-                <span id="bags-live-ai" class="bags-live-totals__item">✨ 0 IA</span>
+                <span id="bags-live-weight" class="bags-live-totals__item">0 kg</span>
+                <span id="bags-live-pieces" class="bags-live-totals__item">0 pz</span>
+                <span id="bags-live-impact" class="bags-live-totals__item">0 kg CO₂e · ~0 L</span>
+                <span id="bags-live-ai" class="bags-live-totals__item">0 IA</span>
               </div>
 
               <div class="ai-block">
                 <button type="button" id="btn-estimate-bag" class="btn btn--ai btn--full">
-                  <span aria-hidden="true">✨</span>
+                  <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
                   <span>Stima sacco con IA</span>
                 </button>
                 <div id="bag-ai-feedback" class="ai-feedback" role="status" hidden></div>
@@ -388,12 +388,12 @@
 
               <div class="location-actions">
                 <button type="button" id="btn-gps-now" class="btn btn--secondary btn--sm">
-                  <span aria-hidden="true">🧭</span>
-                  <span>Usa GPS attuale</span>
+                  <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+                  <span>GPS attuale</span>
                 </button>
                 <button type="button" id="btn-pick-map" class="btn btn--secondary btn--sm">
-                  <span aria-hidden="true">🗺️</span>
-                  <span>Scegli su mappa</span>
+                  <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                  <span>Su mappa</span>
                 </button>
               </div>
 
@@ -475,7 +475,7 @@
               <!-- Plastica -->
               <div class="counter-row">
                 <div class="counter-info">
-                  <span class="counter-icon" aria-hidden="true">🧴</span>
+                  <span class="counter-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4"/><path d="M10 2v4l-2 3v11a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V9l-2-3V2"/></svg></span>
                   <div>
                     <label for="count-plastica" class="counter-label">Plastica</label>
                     <span class="counter-hint">Bottiglie, sacchetti, imballaggi</span>
@@ -491,7 +491,7 @@
               <!-- Metallo -->
               <div class="counter-row">
                 <div class="counter-info">
-                  <span class="counter-icon" aria-hidden="true">🥫</span>
+                  <span class="counter-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="16" rx="2"/><line x1="6" y1="9" x2="18" y2="9"/><line x1="6" y1="15" x2="18" y2="15"/></svg></span>
                   <div>
                     <label for="count-metallo" class="counter-label">Metallo</label>
                     <span class="counter-hint">Lattine, tappi, rottami</span>
@@ -507,7 +507,7 @@
               <!-- Vetro -->
               <div class="counter-row">
                 <div class="counter-info">
-                  <span class="counter-icon" aria-hidden="true">🍾</span>
+                  <span class="counter-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 22h8"/><path d="M7 10h10"/><path d="M12 15v7"/><path d="M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5Z"/></svg></span>
                   <div>
                     <label for="count-vetro" class="counter-label">Vetro</label>
                     <span class="counter-hint">Bottiglie, vasetti, cocci</span>
@@ -523,10 +523,10 @@
               <!-- Mozziconi -->
               <div class="counter-row">
                 <div class="counter-info">
-                  <span class="counter-icon" aria-hidden="true">🚬</span>
+                  <span class="counter-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 12H2v4h16"/><path d="M22 12v4"/><path d="M7 12v4"/><path d="M18 8c0-2.5-2-2.5-2-5"/><path d="M22 8c0-2.5-2-2.5-2-5"/></svg></span>
                   <div>
                     <label for="count-mozziconi" class="counter-label">Mozziconi</label>
-                    <span class="counter-hint">500 L d'acqua salvati / pezzo</span>
+                    <span class="counter-hint">~500 L acqua / pezzo</span>
                   </div>
                 </div>
                 <div class="stepper">
@@ -539,10 +539,10 @@
               <!-- Indifferenziato -->
               <div class="counter-row">
                 <div class="counter-info">
-                  <span class="counter-icon" aria-hidden="true">🗑️</span>
+                  <span class="counter-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></span>
                   <div>
                     <label for="count-indifferenziato" class="counter-label">Indifferenziato</label>
-                    <span class="counter-hint">Tessuti, carta sporca, misto</span>
+                    <span class="counter-hint">Tessuti, carta sporca (−0,4 kg CO₂e/kg)</span>
                   </div>
                 </div>
                 <div class="stepper">
@@ -613,14 +613,14 @@
 
             <div class="impact-preview">
               <div class="impact-stat impact-stat--co2">
-                <span class="impact-stat__label">CO₂ risparmiata</span>
-                <strong id="preview-co2" class="impact-stat__value tnum">0 kg CO₂</strong>
-                <span id="preview-co2-eq" class="impact-stat__eq">0 km in auto evitati</span>
+                <span class="impact-stat__label">Bilancio CO₂e</span>
+                <strong id="preview-co2" class="impact-stat__value tnum">0 kg CO₂e</strong>
+                <span id="preview-co2-eq" class="impact-stat__eq">0 km auto evitati</span>
               </div>
 
               <div class="impact-stat impact-stat--water">
                 <span class="impact-stat__label">Acqua protetta</span>
-                <strong id="preview-water" class="impact-stat__value tnum">0 L</strong>
+                <strong id="preview-water" class="impact-stat__value tnum">~0 L</strong>
                 <span id="preview-water-eq" class="impact-stat__eq">0 docce protette</span>
               </div>
             </div>
@@ -643,9 +643,9 @@
             <details class="impact-details">
               <summary>Come calcoliamo questo impatto e il costo IA?</summary>
               <ul class="impact-details__body">
-                <li><strong>Acqua protetta:</strong> 500 L per mozzicone, 25 L per plastica, 15 L per metallo, 5 L per vetro, 20 L per indifferenziato (minimo 120 L/kg).</li>
-                <li><strong>CO₂ risparmiata:</strong> fattori di recupero per materiale (0,085 kg plastica, 0,16 kg metallo, 0,07 kg vetro) con soglia minima di 1,8 kg CO₂ per kg raccolto.</li>
-                <li><strong>Impronta stimata IA:</strong> stima prudenziale indicativa per singola foto analizzata con Gemini Flash Lite (~0,25 g CO₂ e ~1,5 mL acqua).</li>
+                <li><strong>Acqua protetta:</strong> 500 L per mozzicone, 25 L plastica, 15 L metallo, 5 L vetro, 20 L indifferenziato (minimo 120 L/kg).</li>
+                <li><strong>Bilancio CO₂e:</strong> riciclabili positivi (0,085 kg plastica, 0,16 kg metallo, 0,07 kg vetro; minimo 1,8 kg/kg); <strong>indifferenziata con malus (−0,4 kg CO₂e/kg)</strong> per smaltimento/combustione al netto del parziale recupero energetico.</li>
+                <li><strong>Impronta stimata IA:</strong> ~0,25 g CO₂e e ~1,5 mL acqua per singola chiamata Gemini Flash Lite.</li>
               </ul>
             </details>
           </div>
@@ -711,7 +711,7 @@
 
             <div class="ai-block">
               <button type="button" id="btn-analyze-report" class="btn btn--ai btn--full">
-                <span aria-hidden="true">✨</span>
+                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
                 <span>Analizza segnalazione con IA</span>
               </button>
               <div id="report-ai-feedback" class="ai-feedback" role="status" hidden></div>
@@ -741,12 +741,12 @@
 
               <div class="location-actions">
                 <button type="button" id="btn-report-gps-now" class="btn btn--secondary btn--sm">
-                  <span aria-hidden="true">🧭</span>
-                  <span>Usa GPS attuale</span>
+                  <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+                  <span>GPS attuale</span>
                 </button>
                 <button type="button" id="btn-report-pick-map" class="btn btn--secondary btn--sm">
-                  <span aria-hidden="true">🗺️</span>
-                  <span>Scegli su mappa</span>
+                  <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                  <span>Su mappa</span>
                 </button>
               </div>
 
@@ -868,26 +868,54 @@
           <button type="button" class="time-chip" data-period="all" aria-pressed="true">Sempre</button>
         </div>
 
-        <!-- KPI Personali (Apple Health / Strava Unified Summary Panel) -->
-        <div class="kpi-grid">
-          <div class="kpi-card kpi-card--featured">
-            <div>
-              <span class="kpi-card__label">Rifiuti rimossi</span>
-              <strong id="personal-kpi-kg" class="kpi-card__value tnum">0 kg</strong>
-              <span id="personal-kpi-count-summary" class="kpi-card__eq tnum">0 raccolte · 0 pezzi</span>
+        <!-- Hero Card a 3 parametri (Personale): Acqua animata | Rimossi statico | CO2e dinamico -->
+        <div class="hero-trio" aria-label="Riepilogo impatto personale">
+          <div class="hero-tile hero-tile--water">
+            <div id="personal-water-fill" class="hero-water-fill" style="--water-pct: 10%;" aria-hidden="true">
+              <svg class="hero-water-wave" viewBox="0 0 240 24" preserveAspectRatio="none">
+                <path d="M0 12 Q 30 2, 60 12 T 120 12 T 180 12 T 240 12 V 24 H 0 Z" fill="currentColor"/>
+              </svg>
+            </div>
+            <div class="hero-tile__content">
+              <span class="hero-tile__label">
+                <svg class="ui-icon ui-icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg>
+                <span>Acqua</span>
+              </span>
+              <strong id="personal-kpi-water" class="hero-tile__value tnum">~0 L</strong>
+              <span id="personal-kpi-water-sub" class="hero-tile__sub tnum">0 docce</span>
             </div>
           </div>
 
-          <div class="kpi-card kpi-card--water">
-            <span class="kpi-card__label">Acqua protetta</span>
-            <strong id="personal-kpi-water" class="kpi-card__value tnum">0 L</strong>
-            <span id="personal-kpi-water-sub" class="kpi-card__eq tnum">0 docce</span>
+          <div class="hero-tile hero-tile--center">
+            <div class="hero-tile__content">
+              <span class="hero-tile__label">Rimossi</span>
+              <strong id="personal-kpi-kg" class="hero-tile__value hero-tile__value--main tnum">0 kg</strong>
+              <span id="personal-kpi-count-summary" class="hero-tile__sub tnum">0 pz</span>
+            </div>
           </div>
 
-          <div class="kpi-card kpi-card--co2">
-            <span class="kpi-card__label">CO₂ risparmiata</span>
-            <strong id="personal-kpi-co2" class="kpi-card__value tnum">0 kg CO₂</strong>
-            <span id="personal-kpi-co2-sub" class="kpi-card__eq tnum">0 km auto evitati</span>
+          <div id="personal-co2-card" class="hero-tile hero-tile--co2" data-co2-state="positive">
+            <div class="hero-co2-bg hero-co2-bg--pos" aria-hidden="true">
+              <svg class="hero-co2-ring" viewBox="0 0 120 120">
+                <circle cx="60" cy="60" r="30" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.32"/>
+                <circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width="1" opacity="0.18"/>
+              </svg>
+            </div>
+            <div class="hero-co2-bg hero-co2-bg--neg" aria-hidden="true">
+              <svg class="hero-co2-vapor" viewBox="0 0 100 100">
+                <path class="vapor-line vapor-line--1" d="M26 94 Q 20 72, 28 50 T 24 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                <path class="vapor-line vapor-line--2" d="M50 96 Q 56 72, 46 50 T 52 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                <path class="vapor-line vapor-line--3" d="M74 92 Q 68 70, 76 48 T 70 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="hero-tile__content">
+              <span class="hero-tile__label">
+                <svg class="ui-icon ui-icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/><path d="M9.6 4.6A2 2 0 1 1 11 8H2"/><path d="M12.6 19.4A2 2 0 1 0 14 16H2"/></svg>
+                <span>CO₂e</span>
+              </span>
+              <strong id="personal-kpi-co2" class="hero-tile__value tnum">0 kg</strong>
+              <span id="personal-kpi-co2-sub" class="hero-tile__sub tnum">0 km auto</span>
+            </div>
           </div>
         </div>
 
@@ -1068,26 +1096,54 @@
           <button type="button" class="time-chip" data-period="all" aria-pressed="true">Sempre</button>
         </div>
 
-        <!-- KPI Totali Community (Unified Dashboard Panel) -->
-        <div class="kpi-grid">
-          <div class="kpi-card kpi-card--featured kpi-card--community">
-            <div>
-              <span class="kpi-card__label">Rifiuti rimossi insieme</span>
-              <strong id="community-kpi-kg" class="kpi-card__value tnum">0 kg</strong>
-              <span id="community-kpi-count-summary" class="kpi-card__eq tnum">0 raccolte · 0 partecipanti · 0 pezzi</span>
+        <!-- Hero Card a 3 parametri (Community): Acqua animata | Rimossi statico | CO2e dinamico -->
+        <div class="hero-trio" aria-label="Riepilogo impatto community">
+          <div class="hero-tile hero-tile--water">
+            <div id="community-water-fill" class="hero-water-fill" style="--water-pct: 10%;" aria-hidden="true">
+              <svg class="hero-water-wave" viewBox="0 0 240 24" preserveAspectRatio="none">
+                <path d="M0 12 Q 30 2, 60 12 T 120 12 T 180 12 T 240 12 V 24 H 0 Z" fill="currentColor"/>
+              </svg>
+            </div>
+            <div class="hero-tile__content">
+              <span class="hero-tile__label">
+                <svg class="ui-icon ui-icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg>
+                <span>Acqua</span>
+              </span>
+              <strong id="community-kpi-water" class="hero-tile__value tnum">~0 L</strong>
+              <span id="community-kpi-water-sub" class="hero-tile__sub tnum">0 docce</span>
             </div>
           </div>
 
-          <div class="kpi-card kpi-card--water">
-            <span class="kpi-card__label">Acqua protetta</span>
-            <strong id="community-kpi-water" class="kpi-card__value tnum">0 L</strong>
-            <span id="community-kpi-water-sub" class="kpi-card__eq tnum">0 docce</span>
+          <div class="hero-tile hero-tile--center">
+            <div class="hero-tile__content">
+              <span class="hero-tile__label">Rimossi</span>
+              <strong id="community-kpi-kg" class="hero-tile__value hero-tile__value--main tnum">0 kg</strong>
+              <span id="community-kpi-count-summary" class="hero-tile__sub tnum">0 pz</span>
+            </div>
           </div>
 
-          <div class="kpi-card kpi-card--co2">
-            <span class="kpi-card__label">CO₂ risparmiata</span>
-            <strong id="community-kpi-co2" class="kpi-card__value tnum">0 kg CO₂</strong>
-            <span id="community-kpi-co2-sub" class="kpi-card__eq tnum">0 km auto evitati</span>
+          <div id="community-co2-card" class="hero-tile hero-tile--co2" data-co2-state="positive">
+            <div class="hero-co2-bg hero-co2-bg--pos" aria-hidden="true">
+              <svg class="hero-co2-ring" viewBox="0 0 120 120">
+                <circle cx="60" cy="60" r="30" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.32"/>
+                <circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width="1" opacity="0.18"/>
+              </svg>
+            </div>
+            <div class="hero-co2-bg hero-co2-bg--neg" aria-hidden="true">
+              <svg class="hero-co2-vapor" viewBox="0 0 100 100">
+                <path class="vapor-line vapor-line--1" d="M26 94 Q 20 72, 28 50 T 24 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                <path class="vapor-line vapor-line--2" d="M50 96 Q 56 72, 46 50 T 52 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                <path class="vapor-line vapor-line--3" d="M74 92 Q 68 70, 76 48 T 70 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="hero-tile__content">
+              <span class="hero-tile__label">
+                <svg class="ui-icon ui-icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/><path d="M9.6 4.6A2 2 0 1 1 11 8H2"/><path d="M12.6 19.4A2 2 0 1 0 14 16H2"/></svg>
+                <span>CO₂e</span>
+              </span>
+              <strong id="community-kpi-co2" class="hero-tile__value tnum">0 kg</strong>
+              <span id="community-kpi-co2-sub" class="hero-tile__sub tnum">0 km auto</span>
+            </div>
           </div>
         </div>
 
@@ -1349,14 +1405,35 @@
       </form>
     </div>
 
+    <div class="account-section">
+      <h3 class="account-section__title">Preferenze app</h3>
+      <div class="pref-row">
+        <div>
+          <strong class="pref-row__label">Suoni UI</strong>
+          <span class="pref-row__hint">Feedback audio leggero su conferme e click</span>
+        </div>
+        <button type="button" id="toggle-ui-sounds" class="pref-switch" role="switch" aria-checked="true" aria-label="Attiva o disattiva suoni UI">
+          <span class="pref-switch__thumb"></span>
+        </button>
+      </div>
+      <div class="field" style="margin-top: 0.75rem;">
+        <label for="input-water-goal">Obiettivo acqua annuale (litri)</label>
+        <div class="pref-goal-row">
+          <input type="text" id="input-water-goal" class="input tnum" inputmode="numeric" value="10000" placeholder="Es. 10000">
+          <button type="button" id="btn-save-water-goal" class="btn btn--secondary btn--sm">Salva</button>
+        </div>
+        <p class="field__hint">Regola il livello dell'onda nella scheda Acqua.</p>
+      </div>
+    </div>
+
     <div id="account-gps-section" class="account-section">
       <div class="account-section__head">
         <h3 class="account-section__title">Permessi e Posizione (GPS)</h3>
         <span id="gps-permission-badge" class="card__badge">Verifica...</span>
       </div>
       <button type="button" id="btn-account-check-gps" class="btn btn--secondary btn--sm btn--full">
-        <span aria-hidden="true">🧭</span>
-        <span>Richiedi / Verifica GPS</span>
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+        <span>Verifica GPS</span>
       </button>
       <div class="gps-guide-box">
         <p><strong>Come sbloccare il GPS se risulta negato:</strong></p>
@@ -1438,7 +1515,7 @@
         <div id="footprint-note-feedback" class="ai-feedback" role="status" hidden style="margin-bottom: 0.75rem;"></div>
 
         <button type="submit" id="btn-submit-footprint-note" class="btn btn--ai btn--full">
-          <span aria-hidden="true">✨</span>
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
           <span>Aggiorna impronta con IA</span>
         </button>
       </form>
@@ -1545,6 +1622,9 @@
     </div>
   </dialog>
 
+  <!-- Overlay micro-animazioni celebrative / radar SVG -->
+  <div id="fx-overlay" class="fx-overlay" aria-hidden="true"></div>
+
   <!-- Regione toast & annunci accessibili -->
   <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
   <div id="sr-announcer" class="visually-hidden" aria-live="polite"></div>
@@ -1563,6 +1643,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=10"></script>
+  <script type="module" src="./app.js?v=11"></script>
 </body>
 </html>

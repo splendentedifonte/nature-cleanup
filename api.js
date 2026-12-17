@@ -3,7 +3,7 @@
  * Nota CORS GAS: tutte le POST usano Content-Type: text/plain;charset=utf-8 e redirect: 'follow'.
  */
 
-import { calculateImpact } from './impact.js?v=8';
+import { calculateImpact } from './impact.js?v=11';
 
 export const BACKEND_URL =
   'https://script.google.com/macros/s/AKfycbyHITFIU4T7I-yoSZ5yT2-qfAMsiRLtLhm7-d_p9VULw4LROudu294I19ekt6PhNyKA/exec';
@@ -185,7 +185,10 @@ export function normalizeCleanupRecord(raw, idx = 0) {
     NaN
   );
 
-  const co2_kg = Number.isFinite(rawCo2) && rawCo2 > 0 ? rawCo2 : computed.co2_kg;
+  const hasMaterialsOrWeight = peso_kg > 0 || computed.totalPieces > 0;
+  const co2_kg = hasMaterialsOrWeight
+    ? computed.co2_kg
+    : (Number.isFinite(rawCo2) ? rawCo2 : computed.co2_kg);
   const acqua_litri = Number.isFinite(rawWater) && rawWater > 0 ? Math.round(rawWater) : computed.acqua_litri;
 
   const note = String(firstDefined(raw, ['Note', 'note', 'descrizione', 'commento', 'notes'], '')).trim();

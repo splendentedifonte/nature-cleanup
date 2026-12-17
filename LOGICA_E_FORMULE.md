@@ -83,19 +83,19 @@ Soglia minima a peso (`waterLitersPerKgFloor`): **`120 L / kg`**.
 
 $$\text{Acqua}_{\text{evitata}} = \max\!\left(\sum_m \text{pezzi}_m \cdot w_m,\; \text{round}(\text{peso\_kg} \times 120)\right)$$
 
-#### CO₂ risparmiata (kg CO₂e)
+#### Bilancio CO₂e (kg CO₂e — con malus indifferenziata)
 Coefficienti per singolo pezzo (`IMPACT_CONFIG.co2KgPerPiece`):
-| Materiale | CO₂ evitata per pezzo |
-|---|---|
-| Metallo | `0,16 kg CO₂e` |
-| Plastica | `0,085 kg CO₂e` |
-| Vetro | `0,07 kg CO₂e` |
-| Indifferenziato | `0,04 kg CO₂e` |
-| Mozziconi | `0,005 kg CO₂e` |
+| Materiale | CO₂e per pezzo | Segno |
+|---|---|---|
+| Metallo | `+0,16 kg CO₂e` | Risparmio da riciclo |
+| Plastica | `+0,085 kg CO₂e` | Risparmio da riciclo |
+| Vetro | `+0,07 kg CO₂e` | Risparmio da riciclo |
+| Mozziconi | `+0,005 kg CO₂e` | Rimozione / recupero |
+| **Indifferenziato** | **`−0,02 kg CO₂e`** | **Malus smaltimento** (`~50 g × −0,4 kg/kg`) |
 
-Soglia minima a peso (`co2KgPerKgFloor`): **`1,8 kg CO₂e / kg`**.
-
-$$\text{CO}_{2,\text{evitata}} = \text{round}_2\!\left(\max\!\left(\sum_m \text{pezzi}_m \cdot c_m,\; \text{peso\_kg} \times 1.8\right)\right)$$
+- **Soglia minima a peso (solo frazioni riciclabili):** **`+1,8 kg CO₂e / kg`** (`co2KgPerKgFloor`).
+- **Malus a peso (indifferenziata / non riciclabile):** **`−0,4 kg CO₂e / kg`** (`co2KgPerKgIndifferenziato`), saldo netto prudenziale tra combustione/smaltimento e parziale recupero energetico.
+- Nelle raccolte miste il peso viene ripartito proporzionalmente tra pezzi riciclabili e indifferenziati; nelle raccolte di sola indifferenziata il bilancio CO₂e risulta negativo (mentre l'acqua protetta resta sempre positiva, perché rimuovere il rifiuto dalla natura evita contaminazione). Il segno (`+` / `−`) è sempre mostrato in chiaro ovunque.
 
 ### 2.2 Equivalenze concrete (`IMPACT_CONFIG.equivalences`)
 - **Bottiglie PET equivalenti (0,5 L)**: `max(plasticaPz, round(peso_kg / 0,03))`

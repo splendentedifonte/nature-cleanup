@@ -11,10 +11,14 @@
  *       acqua_peso  = round(peso_kg × waterLitersPerKgFloor)
  *       acqua_evitata_L = max(acqua_pezzi, acqua_peso)
  *
- *  2. CO₂ risparmiata (kg CO₂e):
- *       co2_pezzi = Σ (pezzi_materiale × co2KgPerPiece[materiale])
- *       co2_peso  = peso_kg × co2KgPerKgFloor
- *       co2_evitata_kg = round2(max(co2_pezzi, co2_peso))
+ *  2. Bilancio CO₂e (kg CO₂e — può essere positivo o negativo):
+ *       - Frazioni riciclabili (plastica, metallo, vetro, mozziconi):
+ *           co2_riciclabili = max(Σ pezzi_ric × co2KgPerPiece, peso_ric × co2KgPerKgFloor)
+ *       - Indifferenziata / non riciclabile (MALUS realistico: -0,4 kg CO₂e/kg):
+ *           co2_indiff = min(pezzi_indiff × co2KgPerPiece.indifferenziato,
+ *                            peso_indiff × co2KgPerKgIndifferenziato)
+ *       - Bilancio CO₂e = round2(co2_riciclabili + co2_indiff)
+ *         (sempre mostrato con segno esplicito + / −)
  *
  *  3. Impronta stimata chiamate IA (Gemini Flash Lite, stima prudenziale):
  *       energia_IA_Wh  = chiamateIA × aiCallFootprint.energyWhPerCall
@@ -41,17 +45,30 @@ export const IMPACT_CONFIG = Object.freeze({
   /** Soglia minima conservativa di acqua protetta per kg raccolto [L/kg] (usata se non si contano i pezzi) */
   waterLitersPerKgFloor: 120,
 
-  /** Chilogrammi di CO₂e evitati per singolo pezzo recuperato/smaltito correttamente [kg CO₂e/pezzo] */
+  /**
+   * Chilogrammi di CO₂e per singolo pezzo [kg CO₂e/pezzo]:
+   *  - positivo = emissioni evitate grazie al recupero/riciclo
+   *  - negativo (indifferenziato) = malus netto da smaltimento/combustione con parziale recupero energetico
+   */
   co2KgPerPiece: Object.freeze({
-    plastica: 0.085,     // ~30 g PET × ~2,8 kg CO₂e/kg
-    metallo: 0.16,       // ~15 g alluminio × ~10,5 kg CO₂e/kg
-    vetro: 0.07,         // ~200 g vetro × ~0,35 kg CO₂e/kg
-    mozziconi: 0.005,    // filtri in acetato di cellulosa
-    indifferenziato: 0.04
+    plastica: 0.085,        // ~30 g PET × ~2,8 kg CO₂e/kg
+    metallo: 0.16,          // ~15 g alluminio × ~10,5 kg CO₂e/kg
+    vetro: 0.07,            // ~200 g vetro × ~0,35 kg CO₂e/kg
+    mozziconi: 0.005,       // filtri in acetato di cellulosa
+    indifferenziato: -0.02  // malus prudenziale (~50 g/pz × -0,4 kg CO₂e/kg)
   }),
 
-  /** Soglia minima conservativa di CO₂e evitata per kg raccolto [kg CO₂e/kg] */
+  /** Soglia minima conservativa di CO₂e evitata per kg di rifiuti riciclabili [kg CO₂e/kg] */
   co2KgPerKgFloor: 1.8,
+
+  /**
+   * Malus CO₂e per kg di indifferenziata / non riciclabile [kg CO₂e/kg]:
+   * saldo netto prudenziale tra emissioni da combustione/smaltimento e parziale recupero energetico.
+   */
+  co2KgPerKgIndifferenziato: -0.4,
+
+  /** Obiettivo annuale predefinito di acqua protetta per la Hero Card [L/anno] */
+  defaultWaterGoalLiters: 10000,
 
   /** Fattori di conversione per le equivalenze concrete leggibili dall'utente */
   equivalences: Object.freeze({
@@ -119,6 +136,11 @@ export const IMPACT_CONFIG = Object.freeze({
 // Alias retrocompatibile
 export const IMPACT_FACTORS = IMPACT_CONFIG;
 
+function toFiniteNumber(val) {
+  const n = Number(val);
+  return Number.isFinite(n) ? n : 0;
+}
+
 function toNonNegativeNumber(val) {
   const n = Number(val);
   return Number.isFinite(n) && n > 0 ? n : 0;
@@ -129,7 +151,8 @@ function toNonNegativeInt(val) {
 }
 
 /**
- * Calcola CO₂ risparmiata (kg) e acqua protetta (litri) dai rifiuti raccolti.
+ * Calcola bilancio CO₂e (kg, con possibile malus negativo per indifferenziata)
+ * e acqua protetta (litri, sempre >= 0 perché rimuovere rifiuti evita contaminazione).
  */
 export function calculateImpact({
   peso_kg = 0,
@@ -158,17 +181,38 @@ export function calculateImpact({
   const acqua_litri = Math.max(pieceWater, weightWater);
 
   const c = IMPACT_CONFIG.co2KgPerPiece;
-  const pieceCo2 =
+  const recyclablePieces = p + m + v + moz;
+  const totalPieces = recyclablePieces + ind;
+  const recyclablePieceCo2 =
     p * c.plastica +
     m * c.metallo +
     v * c.vetro +
-    moz * c.mozziconi +
-    ind * c.indifferenziato;
+    moz * c.mozziconi;
 
-  const weightCo2 = kg * IMPACT_CONFIG.co2KgPerKgFloor;
-  const co2_kg = Math.round(Math.max(pieceCo2, weightCo2) * 100) / 100;
+  let co2Raw = 0;
+  if (ind === 0) {
+    // Solo frazioni riciclabili (o peso generico senza dettaglio pezzi)
+    co2Raw = Math.max(recyclablePieceCo2, kg * IMPACT_CONFIG.co2KgPerKgFloor);
+  } else if (recyclablePieces === 0) {
+    // Solo indifferenziata: malus negativo coerente con pezzi e peso
+    const pieceMalus = ind * c.indifferenziato;
+    const weightMalus = kg * IMPACT_CONFIG.co2KgPerKgIndifferenziato;
+    co2Raw = kg > 0 ? Math.min(pieceMalus, weightMalus) : pieceMalus;
+  } else {
+    // Raccolta mista: ripartizione proporzionale del peso tra riciclabili e indifferenziata
+    const recyclableShare = recyclablePieces / totalPieces;
+    const indShare = ind / totalPieces;
+    const recyclableCo2 = Math.max(
+      recyclablePieceCo2,
+      kg * recyclableShare * IMPACT_CONFIG.co2KgPerKgFloor
+    );
+    const pieceMalus = ind * c.indifferenziato;
+    const weightMalus = kg * indShare * IMPACT_CONFIG.co2KgPerKgIndifferenziato;
+    const indMalus = kg > 0 ? Math.min(pieceMalus, weightMalus) : pieceMalus;
+    co2Raw = recyclableCo2 + indMalus;
+  }
 
-  const totalPieces = p + m + v + moz + ind;
+  const co2_kg = Math.round(co2Raw * 100) / 100;
 
   return {
     co2_kg,
@@ -201,14 +245,14 @@ export function calculateAiFootprint(aiCalls = 0) {
 }
 
 /**
- * Calcola il bilancio netto in chiaro: Impatto evitato − Costo stimato IA.
+ * Calcola il bilancio netto in chiaro: Bilancio CO₂e rifiuti (anche negativo) − Costo stimato IA.
  */
 export function calculateNetImpact({
   co2Kg = 0,
   waterLiters = 0,
   aiCalls = 0
 } = {}) {
-  const avoidedCo2Kg = toNonNegativeNumber(co2Kg);
+  const avoidedCo2Kg = toFiniteNumber(co2Kg);
   const avoidedWaterLiters = toNonNegativeNumber(waterLiters);
   const ai = calculateAiFootprint(aiCalls);
 
@@ -365,25 +409,28 @@ export function formatTonnesOrKgCo2(kgValue) {
   return `${fmtInt.format(Math.round(kg))} kg CO₂e`;
 }
 
-export function formatCo2(n) {
-  return `${fmtDec2.format(toNonNegativeNumber(n))} kg CO₂`;
+export function formatCo2(n, { signed = true, unit = 'kg CO₂e' } = {}) {
+  const val = toFiniteNumber(n);
+  const abs = Math.abs(val);
+  const sign = val < 0 ? '−' : (signed && val > 0 ? '+' : '');
+  return `${sign}${fmtDec2.format(abs)} ${unit}`;
 }
 
 /**
- * Formatta un valore di CO₂ in grammi (se < 1000 g) oppure in kg (con segno opzionale).
+ * Formatta un valore di CO₂e in grammi (se < 1000 g) oppure in kg (con segno esplicito opzionale).
  */
-export function formatCo2Smart(kgValue, { signed = false } = {}) {
-  const n = Number(kgValue) || 0;
-  const sign = signed ? (n > 0 ? '+' : n < 0 ? '−' : '') : (n < 0 ? '−' : '');
+export function formatCo2Smart(kgValue, { signed = true } = {}) {
+  const n = toFiniteNumber(kgValue);
+  const sign = n < 0 ? '−' : (signed && n > 0 ? '+' : '');
   const absKg = Math.abs(n);
-  if (absKg === 0) return '0 g CO₂';
+  if (absKg === 0) return '0 kg CO₂e';
   if (absKg < 0.01) {
-    return `${sign}${fmtDec2.format(absKg * 1000)} g CO₂`;
+    return `${sign}${fmtDec2.format(absKg * 1000)} g CO₂e`;
   }
   if (absKg < 1) {
-    return `${sign}${fmtDec3.format(absKg)} kg CO₂`;
+    return `${sign}${fmtDec3.format(absKg)} kg CO₂e`;
   }
-  return `${sign}${fmtDec2.format(absKg)} kg CO₂`;
+  return `${sign}${fmtDec2.format(absKg)} kg CO₂e`;
 }
 
 /**
