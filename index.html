@@ -34,7 +34,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=5">
+  <link rel="stylesheet" href="./styles.css?v=6">
 </head>
 <body>
   <a href="#main-content" class="skip-link visually-hidden">Vai al contenuto principale</a>
@@ -215,19 +215,6 @@
               <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
             </svg>
           </button>
-          <button
-            type="button"
-            id="btn-logout"
-            class="icon-btn icon-btn--on-dark"
-            aria-label="Esci dall'account"
-            title="Cambia utente / Esci"
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-              <polyline points="16 17 21 12 16 7"/>
-              <line x1="21" y1="12" x2="9" y2="12"/>
-            </svg>
-          </button>
         </div>
       </div>
     </header>
@@ -340,69 +327,25 @@
               </div>
             </div>
 
-            <!-- Sotto-pannello B: Sacchi (senza riaprire i sacchi) -->
+            <!-- Sotto-pannello B: Sacchi (più sacchi nella stessa raccolta) -->
             <div id="panel-cleanup-bags" hidden>
-              <p class="field__hint" style="margin-bottom: 0.9rem;">
-                Hai già chiuso i sacchi? Inserisci peso o volume (o scegli "Non so"), descrivi cosa contengono e lascia stimare i dettagli all'IA.
-              </p>
-
-              <div class="field">
-                <div class="bag-field-top">
-                  <label for="bag-peso">Peso del sacco (kg)</label>
-                  <button type="button" id="btn-bag-peso-unknown" class="time-chip" aria-pressed="false">Non so</button>
-                </div>
-                <input
-                  type="text"
-                  id="bag-peso"
-                  class="input tnum"
-                  inputmode="decimal"
-                  placeholder="Es. 2,5"
-                >
+              <div class="bags-toolbar">
+                <p class="field__hint" style="margin: 0;">
+                  Hai già chiuso uno o più sacchi? Compila ogni sacco (anche con "Non so") e stima tutto in un'unica analisi IA.
+                </p>
+                <span id="bags-summary-badge" class="card__badge tnum">1 sacco</span>
               </div>
 
-              <div class="field">
-                <label for="bag-volume">Volume / litraggio del sacco</label>
-                <div class="time-filter-bar" role="group" aria-label="Preset volume sacco" id="bag-volume-presets">
-                  <button type="button" class="time-chip" data-bag-vol="10" aria-pressed="false">10 L</button>
-                  <button type="button" class="time-chip" data-bag-vol="30" aria-pressed="false">30 L</button>
-                  <button type="button" class="time-chip" data-bag-vol="60" aria-pressed="false">60 L</button>
-                  <button type="button" class="time-chip" data-bag-vol="110" aria-pressed="false">110 L</button>
-                  <button type="button" class="time-chip" data-bag-vol="unknown" aria-pressed="true">Non so</button>
-                </div>
-                <input
-                  type="text"
-                  id="bag-volume"
-                  class="input tnum"
-                  inputmode="numeric"
-                  placeholder="Oppure inserisci i litri (es. 45)"
-                >
-              </div>
+              <div id="bags-list" class="bags-list"></div>
 
-              <div class="field">
-                <span class="field-group-label">Tipo prevalente di contenuto</span>
-                <div class="time-filter-bar" role="group" aria-label="Tipo contenuto del sacco" id="bag-content-types">
-                  <button type="button" class="time-chip" data-bag-type="Misto" aria-pressed="true">Misto</button>
-                  <button type="button" class="time-chip" data-bag-type="Plastica" aria-pressed="false">Plastica</button>
-                  <button type="button" class="time-chip" data-bag-type="Indifferenziato" aria-pressed="false">Indifferenziato</button>
-                  <button type="button" class="time-chip" data-bag-type="Vetro" aria-pressed="false">Vetro</button>
-                  <button type="button" class="time-chip" data-bag-type="Metallo" aria-pressed="false">Metallo</button>
-                </div>
-              </div>
-
-              <div class="field">
-                <label for="bag-description">Descrizione contenuto</label>
-                <textarea
-                  id="bag-description"
-                  class="textarea"
-                  maxlength="400"
-                  placeholder="Es. Sacco giallo quasi pieno di bottiglie PET schiacciate, vaschette e alcune lattine..."
-                ></textarea>
-              </div>
+              <button type="button" id="btn-add-bag" class="btn btn--secondary btn--sm btn--full" style="margin-top: 0.65rem;">
+                + Aggiungi un altro sacco
+              </button>
 
               <div class="ai-block">
                 <button type="button" id="btn-estimate-bag" class="btn btn--ai btn--full">
                   <span aria-hidden="true">✨</span>
-                  <span>Stima contenuto sacco con IA</span>
+                  <span>Stima sacco con IA</span>
                 </button>
                 <div id="bag-ai-feedback" class="ai-feedback" role="status" hidden></div>
               </div>
@@ -447,7 +390,7 @@
 
               <div id="gps-denied-box" class="gps-denied-box" role="alert" hidden>
                 <p class="gps-denied-box__text">
-                  <strong>Posizione bloccata dal browser:</strong> per motivi di sicurezza, dopo un rifiuto il browser non riapre il popup in automatico. Puoi sbloccarla dalle impostazioni del sito oppure usare <em>Cerca luogo</em> o <em>Scegli su mappa</em>.
+                  <strong>Posizione bloccata dal browser:</strong> dopo un rifiuto il browser non riapre il popup in automatico. Sbloccala dalle impostazioni di Chrome, Safari o dell'app Android, oppure usa <em>Cerca luogo</em> / <em>Scegli su mappa</em>.
                 </p>
                 <button type="button" id="btn-gps-denied-guide" class="btn btn--secondary btn--sm">
                   Apri guida GPS (Impostazioni)
@@ -812,7 +755,7 @@
 
               <div id="report-gps-denied-box" class="gps-denied-box" role="alert" hidden>
                 <p class="gps-denied-box__text">
-                  <strong>Posizione bloccata dal browser:</strong> per sicurezza il popup non si riapre da solo. Sbloccala dalle impostazioni del sito oppure usa <em>Cerca luogo</em> o <em>Scegli su mappa</em>.
+                  <strong>Posizione bloccata dal browser:</strong> dopo un rifiuto il browser non riapre il popup in automatico. Sbloccala dalle impostazioni di Chrome, Safari o dell'app Android, oppure usa <em>Cerca luogo</em> / <em>Scegli su mappa</em>.
                 </p>
                 <button type="button" id="btn-report-gps-denied-guide" class="btn btn--secondary btn--sm">
                   Apri guida GPS (Impostazioni)
@@ -868,17 +811,27 @@
             </div>
 
             <div class="field">
-              <label for="field-report-equipment">Attrezzatura consigliata (facoltativa)</label>
-              <p class="field__hint">Separata da punto e virgola (es. Guanti antitaglio; Sacchi pesanti; Pinza). Compilata automaticamente dall'IA se analizzi una foto.</p>
-              <input
-                type="text"
-                id="field-report-equipment"
-                name="report_attrezzatura"
-                class="input"
-                maxlength="300"
-                placeholder="Es. Guanti antitaglio; Sacchi pesanti; Carriola"
-              >
-              <div id="report-equipment-chips" class="history-item__chips" style="margin-top: 0.4rem;" hidden></div>
+              <span class="field-group-label">Attrezzatura consigliata (facoltativa)</span>
+              <p class="field__hint">Tocca le pillole utili per attivarle o disattivarle, oppure aggiungi voci personalizzate con <strong>+</strong>.</p>
+              <div id="report-equipment-predefined" class="equip-pills-group" role="group" aria-label="Attrezzatura comune consigliata"></div>
+              <div class="equip-custom-section">
+                <div id="report-equipment-custom" class="equip-pills-group" aria-label="Attrezzatura personalizzata"></div>
+                <button type="button" id="btn-open-custom-equip" class="equip-pill equip-pill--add" aria-expanded="false">
+                  <span aria-hidden="true">+</span>
+                  <span>Aggiungi</span>
+                </button>
+              </div>
+              <div id="custom-equip-inline" class="custom-equip-inline" hidden>
+                <input
+                  type="text"
+                  id="input-custom-equip"
+                  class="input"
+                  maxlength="60"
+                  placeholder="Es. Cesoie, Sacchi per vetro..."
+                >
+                <button type="button" id="btn-confirm-custom-equip" class="btn btn--primary btn--sm">Aggiungi</button>
+                <button type="button" id="btn-cancel-custom-equip" class="btn btn--secondary btn--sm">Annulla</button>
+              </div>
             </div>
 
             <div class="field">
@@ -994,7 +947,16 @@
             </h2>
             <span id="personal-map-pins-badge" class="card__badge card__badge--water tnum">0 pin</span>
           </div>
-          <div id="personal-map" class="map-container" role="region" aria-label="Mappa delle tue raccolte geotaggate"></div>
+          <div id="personal-map-stage" class="map-stage">
+            <div class="map-stage__bar">
+              <span class="map-stage__title">Tocca un pin per i dettagli completi</span>
+              <button type="button" id="btn-expand-personal-map" class="btn btn--secondary btn--sm map-expand-btn" aria-expanded="false">
+                ⛶ Espandi
+              </button>
+            </div>
+            <div id="personal-map" class="map-container" role="region" aria-label="Mappa delle tue raccolte geotaggate"></div>
+            <div id="personal-map-detail" class="map-detail-card" hidden></div>
+          </div>
           <p id="personal-map-empty-note" class="map-empty-note" hidden>
             Non hai ancora raccolte geotaggate. Quando registri una raccolta con GPS comparirà qui.
           </p>
@@ -1125,7 +1087,16 @@
             <span class="map-legend__item"><span class="map-legend__dot map-legend__dot--mine" aria-hidden="true"></span>Le tue raccolte</span>
             <span class="map-legend__item"><span class="map-legend__dot map-legend__dot--group" aria-hidden="true"></span>Altri partecipanti</span>
           </div>
-          <div id="community-map" class="map-container" role="region" aria-label="Mappa globale di tutte le raccolte della community"></div>
+          <div id="community-map-stage" class="map-stage">
+            <div class="map-stage__bar">
+              <span class="map-stage__title">Tocca un pin per leggere tutto sotto la mappa</span>
+              <button type="button" id="btn-expand-community-map" class="btn btn--secondary btn--sm map-expand-btn" aria-expanded="false">
+                ⛶ Espandi
+              </button>
+            </div>
+            <div id="community-map" class="map-container" role="region" aria-label="Mappa globale di tutte le raccolte della community"></div>
+            <div id="community-map-detail" class="map-detail-card" hidden></div>
+          </div>
           <p id="community-map-empty-note" class="map-empty-note" hidden>
             Nessuna raccolta geotaggata ancora nella community. Le uscite con GPS compariranno qui come pin cliccabili.
           </p>
@@ -1166,8 +1137,8 @@
         <!-- Sotto-pannello Segnalazioni Community -->
         <div id="community-reports-panel" hidden>
           <div class="time-filter-bar" role="group" aria-label="Filtro stato segnalazioni" id="reports-status-filter">
-            <button type="button" class="time-chip" data-report-filter="open" aria-pressed="true">Aperte</button>
-            <button type="button" class="time-chip" data-report-filter="all" aria-pressed="false">Tutte (incluse risolte)</button>
+            <button type="button" class="time-chip" data-report-filter="all" aria-pressed="true">Tutte (aperte + risolte)</button>
+            <button type="button" class="time-chip" data-report-filter="open" aria-pressed="false">Solo aperte</button>
           </div>
 
           <div class="card">
@@ -1179,10 +1150,19 @@
               <span id="reports-map-pins-badge" class="card__badge card__badge--amber tnum">0 pin</span>
             </div>
             <div class="map-legend" aria-label="Legenda mappa segnalazioni">
-              <span class="map-legend__item"><span class="map-legend__dot map-legend__dot--report-open" aria-hidden="true"></span>Da recuperare (aperta)</span>
+              <span class="map-legend__item"><span class="map-legend__dot map-legend__dot--report-open" aria-hidden="true"></span>Da raccogliere (aperta)</span>
               <span class="map-legend__item"><span class="map-legend__dot map-legend__dot--mine" aria-hidden="true"></span>Risolta</span>
             </div>
-            <div id="reports-map" class="map-container" role="region" aria-label="Mappa delle segnalazioni di rifiuti da raccogliere"></div>
+            <div id="reports-map-stage" class="map-stage">
+              <div class="map-stage__bar">
+                <span class="map-stage__title">Tocca un pin per la descrizione completa</span>
+                <button type="button" id="btn-expand-reports-map" class="btn btn--secondary btn--sm map-expand-btn" aria-expanded="false">
+                  ⛶ Espandi
+                </button>
+              </div>
+              <div id="reports-map" class="map-container" role="region" aria-label="Mappa delle segnalazioni di rifiuti da raccogliere"></div>
+              <div id="reports-map-detail" class="map-detail-card" hidden></div>
+            </div>
             <p id="reports-map-empty-note" class="map-empty-note" hidden>
               Nessuna segnalazione geotaggata in questo filtro.
             </p>
@@ -1341,11 +1321,11 @@
       </button>
       <div class="gps-guide-box">
         <p><strong>Come sbloccare il GPS se risulta negato:</strong></p>
-        <ol class="gps-guide-list">
-          <li>Tocca l'icona del lucchetto o delle impostazioni nella barra dell'indirizzo del browser (su iPhone: <em>Impostazioni → Safari → Posizione</em>).</li>
-          <li>Imposta il permesso <strong>Posizione</strong> su <strong>Consenti</strong> per questo sito.</li>
-          <li>Torna sull'app e tocca <strong>Richiedi / Verifica GPS</strong> (o ricarica la pagina).</li>
-        </ol>
+        <ul class="gps-guide-list">
+          <li><strong>Chrome (Android / Desktop):</strong> icona impostazioni/lucchetto a sinistra dell'URL → <em>Autorizzazioni</em> → <em>Posizione</em> → <em>Consenti</em>.</li>
+          <li><strong>Safari (iPhone / iPad):</strong> icona <code>aA</code> (o menu pagina) nella barra degli indirizzi → <em>Impostazioni sito web</em> → <em>Posizione</em> → <em>Consenti</em>.</li>
+          <li><strong>PWA installata su Android:</strong> tieni premuta l'icona dell'app → <em>Info app</em> → <em>Autorizzazioni</em> → <em>Posizione</em> → <em>Consenti</em>.</li>
+        </ul>
       </div>
     </div>
 
@@ -1353,6 +1333,20 @@
       <button type="button" id="btn-account-logout" class="btn btn--danger btn--sm btn--full">
         Esci dall'account (Logout)
       </button>
+    </div>
+  </dialog>
+
+  <!-- Dialog nativo: Post-risoluzione segnalazione -> Registra raccolta a nome di chi ha raccolto -->
+  <dialog id="resolve-report-dialog" class="modal" aria-labelledby="resolve-report-title">
+    <div class="modal__header">
+      <h2 id="resolve-report-title" class="modal__title">Segnalazione risolta! 🎉</h2>
+    </div>
+    <p id="resolve-report-collector-text" style="margin: 0; color: var(--ink-secondary);">
+      Vuoi registrare subito i rifiuti che hai raccolto? Tutto l'impatto (kg, CO₂ e acqua) sarà accreditato al tuo account.
+    </p>
+    <div class="modal__actions">
+      <button type="button" id="btn-resolve-close" class="btn btn--secondary btn--sm">Solo risolta</button>
+      <button type="button" id="btn-resolve-log-cleanup" class="btn btn--primary btn--sm">♻️ Registra la mia raccolta</button>
     </div>
   </dialog>
 
@@ -1388,6 +1382,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=5"></script>
+  <script type="module" src="./app.js?v=6"></script>
 </body>
 </html>

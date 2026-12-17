@@ -36,7 +36,7 @@ Tutta la configurazione IA è isolata nell'oggetto `AI_CONFIG` in cima a [`backe
 - **`contieneRifiuti`**: booleano (`true` / `false`). Se la foto mostra oggetti che non sono rifiuti (opere d'arte, reperti museali, protesi, persone, animali, paesaggi puliti, interni domestici), il modello imposta `false`, `materialiPericolosi: []` e forza tutti i numeri a `0`.
 - **`materialiPericolosi`**: array popolato **solo per pericoli reali e concreti** (vetri rotti/taglienti, siringhe/aghi, batterie/pile, vernici/solventi, liquidi infiammabili/corrosivi, bombole sotto pressione, amianto, RAEE rotti). Sono espressamente vietati falsi allarmi su rifiuti comuni (bottiglie di plastica intatte, lattine integre, carta, mozziconi).
 - **`ambiente`**: vincolato esattamente ai 4 valori del selettore in `index.html`: `Bosco/Sentiero`, `Fiume/Lago`, `Mare/Costa`, `Urbano` (oppure `null`).
-- **Modalità Sacchi (`estimate_bag`)**: riceve peso (o `"Non so"`), volume in litri (preset `10/30/60/110 L`, libero o `"Non so"`), tipo prevalente (`Plastica`, `Indifferenziato`, `Vetro`, `Metallo`, `Misto`) e descrizione testuale; stima peso e pezzi medi coerenti senza riaprire i sacchi, salvando `Modalita = "Sacchi"` nella colonna 18 di `Raccolte`.
+- **Modalità Sacchi multi-sacco (`estimate_bag`)**: supporta da 1 fino a 10 sacchi nella stessa raccolta (`bags[]`) inviati in **un'unica chiamata IA** (1 sola chiamata in `ChiamateIA`); l'IA somma pesi dichiarati e stime dei sacchi con peso/volume `"Non so"`, restituendo il totale complessivo e salvando `Modalita = "Sacchi"` nella colonna 18 di `Raccolte` (con riepilogo sacchi nelle note).
 
 2. **Analisi Segnalazione (`analyze_report`)**:
 ```json
@@ -44,10 +44,11 @@ Tutta la configurazione IA è isolata nell'oggetto `AI_CONFIG` in cima a [`backe
   "contieneRifiuti": true,
   "descrizione": "quantitativo stimato da recuperare e tipologia dei rifiuti",
   "materialiPericolosi": [],
-  "attrezzaturaConsigliata": ["Guanti antitaglio", "Sacchi pesanti 110L", "Pinza"]
+  "attrezzaturaConsigliata": ["Guanti monouso", "Sacchi pesanti"]
 }
 ```
-- Salva le segnalazioni nel foglio dedicato `Segnalazioni` (`ID`, `DataOra`, `Utente`, `Latitudine`, `Longitudine`, `Luogo`, `Descrizione`, `Stato`, `AttrezzaturaConsigliata`, `MaterialiPericolosi`, `ChiamateIA`, `Note`).
+- L'attrezzatura viene restituita come **array JSON** usando un vocabolario sobrio e proporzionato allineato alle pillole predefinite del frontend (niente attrezzature esagerate per piccoli rifiuti comuni; guanti antitaglio/pinza/stivali/furgone solo per rischi o ingombranti reali).
+- Salva le segnalazioni nel foglio dedicato `Segnalazioni` (`ID`, `DataOra`, `Utente`, `Latitudine`, `Longitudine`, `Luogo`, `Descrizione`, `Stato`, `AttrezzaturaConsigliata`, `MaterialiPericolosi`, `ChiamateIA`, `Note`). L'impatto ambientale viene accreditato solo a chi registra la raccolta effettiva.
 
 ### 1.3 Gestione Rate Limit (`AI_RATE_LIMIT`) e Validazione deterministica lato server
 - **Troppa affluenza / Rate Limit**: `callGeminiApi()` intercetta HTTP `429`/`503`, `RESOURCE_EXHAUSTED`, `"too many requests"`, `"quota exceeded"`, `"overloaded"` e risponde con `{ ok: false, errorCode: "AI_RATE_LIMIT", error: "..." }` in italiano amichevole (mai testo tecnico inglese).

@@ -76,11 +76,26 @@ const AI_CONFIG = {
     'Urbano'
   ],
 
+  // Vocabolario standard attrezzatura consigliata (allineato alle pillole predefinite del frontend)
+  standardReportEquipment: [
+    'Guanti monouso',
+    'Guanti da lavoro spessi',
+    'Guanti antitaglio',
+    'Sacchi pesanti',
+    'Pinza raccoglitrice',
+    'Scarpe chiuse / da trekking',
+    'Stivali impermeabili',
+    'Carriola / carrello',
+    'Scopa e paletta',
+    'Auto / furgone'
+  ],
+
   validationLimits: {
     maxPesoKg: 250,
     maxPiecesPerCategory: 5000,
+    maxBags: 10,
     maxHazards: 8,
-    maxEquipment: 10
+    maxEquipment: 8
   },
 
   rateLimitMessageIt:
@@ -158,29 +173,57 @@ const AI_CONFIG = {
     ].join('\n');
   },
 
-  buildBagPrompt: function (bag) {
-    const pesoInfo = bag.pesoNonSo || !(Number(bag.pesoKg) > 0)
-      ? 'Non noto (stima in base a volume, tipo contenuto e descrizione)'
-      : String(bag.pesoKg) + ' kg (misurato/indicato dall\'utente: rispettalo come riferimento principale)';
+  buildBagPrompt: function (bags) {
+    const bagList = Array.isArray(bags) ? bags : [bags || {}];
+    const isMulti = bagList.length > 1;
+    let totalDeclaredKg = 0;
+    let allWeightsKnown = true;
 
-    const volumeInfo = bag.volumeNonSo || !(Number(bag.volumeLitri) > 0)
-      ? 'Non noto (stima come sacco medio da raccolta es. 30-60 L coerente con peso e descrizione)'
-      : String(bag.volumeLitri) + ' litri';
+    const bagLines = bagList.map(function (bag, idx) {
+      const hasWeight = !bag.pesoNonSo && Number(bag.pesoKg) > 0;
+      if (hasWeight) {
+        totalDeclaredKg += Number(bag.pesoKg);
+      } else {
+        allWeightsKnown = false;
+      }
+
+      const pesoInfo = hasWeight
+        ? String(bag.pesoKg) + ' kg (misurato/dichiarato)'
+        : 'Non noto';
+      const volumeInfo = !bag.volumeNonSo && Number(bag.volumeLitri) > 0
+        ? String(bag.volumeLitri) + ' litri'
+        : 'Non noto';
+
+      return (
+        'Sacco #' + (idx + 1) + ':\n' +
+        '  - Peso dichiarato: ' + pesoInfo + '\n' +
+        '  - Volume/litraggio: ' + volumeInfo + '\n' +
+        '  - Tipo prevalente: ' + (bag.contenutoTipo || 'Misto') + '\n' +
+        '  - Descrizione utente: ' + (bag.descrizione || 'Nessuna descrizione aggiuntiva')
+      );
+    });
+
+    const sumHint = isMulti
+      ? 'Sono stati inseriti ' + bagList.length + ' sacchi nella stessa raccolta. Devi restituire la SOMMA TOTALE complessiva di tutti i ' + bagList.length + ' sacchi.'
+      : 'L\'utente ha raccolto rifiuti in un sacco chiuso e NON vuole riaprirlo per contare i singoli pezzi.';
+
+    const weightConstraint = allWeightsKnown && totalDeclaredKg > 0
+      ? '- Tutti i pesi sono stati dichiarati dall\'utente (somma esatta: ' + (Math.round(totalDeclaredKg * 100) / 100) + ' kg): mantieni "pesoKg" uguale a questa somma.'
+      : (totalDeclaredKg > 0
+        ? '- Alcuni sacchi hanno peso dichiarato (totale parziale noto: ' + (Math.round(totalDeclaredKg * 100) / 100) + ' kg): il "pesoKg" finale deve includere almeno questo peso noto più la stima dei sacchi con peso "Non noto".'
+        : '- I pesi non sono noti: stima "pesoKg" realisticamente da volume, tipo contenuto e descrizione.');
 
     return [
-      'Sei un esperto di raccolta rifiuti ambientali. L\'utente ha raccolto rifiuti in uno o più sacchi chiusi e NON vuole riaprirli per contare i singoli pezzi.',
-      'Devi produrre una stima realistica e prudenziale del contenuto basandoti sui dati forniti:',
-      '- Peso dichiarato: ' + pesoInfo,
-      '- Volume/litraggio sacco: ' + volumeInfo,
-      '- Tipo prevalente di contenuto: ' + (bag.contenutoTipo || 'Misto'),
-      '- Descrizione utente: ' + (bag.descrizione || 'Nessuna descrizione aggiuntiva'),
+      'Sei un esperto di raccolta rifiuti ambientali. ' + sumHint,
+      'Dati dei sacchi:',
+      bagLines.join('\n\n'),
       '',
       'ISTRUZIONI DI STIMA:',
-      '- Se uno dei parametri è "Non noto", stima come rifiuti medi realistici in base agli altri dati noti (densità tipiche: plastica leggera ~0.04-0.06 kg/L, indifferenziato/misto ~0.08-0.14 kg/L, metallo/lattine ~0.06-0.10 kg/L, vetro ~0.35-0.55 kg/L).',
-      '- Se l\'utente ha fornito un peso reale in kg, mantieni "pesoKg" molto vicino o uguale a quel peso.',
-      '- Stima un numero credibile di pezzi per categoria coerente con tipo prevalente, volume e descrizione.',
-      '- Imposta "ambiente" solo se la descrizione menziona esplicitamente uno dei 4 ambienti ("Bosco/Sentiero", "Fiume/Lago", "Mare/Costa", "Urbano"), altrimenti null.',
-      '- Se la descrizione indica chiaramente che il sacco è vuoto o non contiene rifiuti, imposta "contieneRifiuti": false e tutti i numeri a 0.',
+      '- Per eventuali parametri "Non noto", stima come rifiuti medi realistici in base agli altri dati noti (densità tipiche: plastica leggera ~0.04-0.06 kg/L, indifferenziato/misto ~0.08-0.14 kg/L, metallo/lattine ~0.06-0.10 kg/L, vetro ~0.35-0.55 kg/L).',
+      weightConstraint,
+      '- Stima un numero credibile di pezzi per categoria coerente con la somma di tutti i sacchi.',
+      '- Imposta "ambiente" solo se una descrizione menziona esplicitamente uno dei 4 ambienti ("Bosco/Sentiero", "Fiume/Lago", "Mare/Costa", "Urbano"), altrimenti null.',
+      '- Se tutti i sacchi risultano vuoti o senza rifiuti, imposta "contieneRifiuti": false e tutti i numeri a 0.',
       '',
       AI_CONFIG.hazardRulePrompt,
       '',
@@ -199,14 +242,22 @@ const AI_CONFIG = {
       : 'Nessuna descrizione testuale aggiuntiva fornita dall\'utente.';
 
     return [
-      'Sei un coordinatore esperto di interventi di pulizia ambientale.',
+      'Sei un coordinatore esperto e pragmatico di interventi di pulizia ambientale.',
       mediaContext,
       descContext,
       '',
       'COMPITO:',
       '1. Verifica se ci sono davvero rifiuti da recuperare ("contieneRifiuti": true/false).',
-      '2. Scrivi una "descrizione" chiara e pratica in italiano del quantitativo stimato da recuperare (es. volume in sacchi o peso indicativo, tipologia di rifiuti, accessibilità).',
-      '3. Compila "attrezzaturaConsigliata" con un elenco breve e concreto (3-6 voci) dell\'attrezzatura utile per un futuro recupero sicuro (es. "Guanti da lavoro", "Guanti antitaglio", "Sacchi pesanti 110L", "Pinza raccogli-rifiuti", "Carriola o furgone", "Segnalazione a Comune/isola ecologica" se ingombranti o speciali). Se contieneRifiuti è false, lascia [].',
+      '2. Scrivi una "descrizione" chiara, concreta e sintetica in italiano del quantitativo stimato da recuperare (es. numero di oggetti o sacchi indicativi e tipologia rifiuti).',
+      '3. Compila "attrezzaturaConsigliata" come ARRAY JSON di stringhe brevi (mai una stringa unica con ";").',
+      '',
+      'REGOLA ATTREZZATURA SOBRIA E PROPORZIONATA (MOLTO IMPORTANTE):',
+      '- Usa il più possibile queste voci esatte quando servono: ' + AI_CONFIG.standardReportEquipment.map(function (x) { return '"' + x + '"'; }).join(', ') + '.',
+      '- NON esagerare MAI con attrezzature complesse per pochi rifiuti comuni o piccoli! Per una singola bottiglia, poche lattine o piccoli imballaggi leggeri consiglia SOLO ["Guanti monouso", "Sacchi pesanti"] (o solo ["Guanti monouso"]).',
+      '- Riserva "Guanti antitaglio" e "Pinza raccoglitrice" SOLO a vetri rotti, siringhe, lamiere taglienti o rovi/rifiuti igienicamente rischiosi.',
+      '- Riserva "Stivali impermeabili" SOLO a fango profondo, fiumi, laghi o zone allagate.',
+      '- Riserva "Carriola / carrello" o "Auto / furgone" SOLO a rifiuti pesanti, ingombranti (elettrodomestici, pneumatici, mobili, macerie) o grandi accumuli (> 3-4 sacchi pieni).',
+      '- Se contieneRifiuti è false, restituisci [].',
       '',
       AI_CONFIG.hazardRulePrompt,
       '',
@@ -750,9 +801,11 @@ function doPost(e) {
     }
 
     if (body.action === 'estimate_bag') {
-      const bagData = body.bag || body.data || body;
-      const analisi = stimaSaccoConGemini(bagData);
-      return jsonResponse({ ok: true, analisi: analisi });
+      const rawBags = Array.isArray(body.bags)
+        ? body.bags.slice(0, AI_CONFIG.validationLimits.maxBags)
+        : [body.bag || body.data || body];
+      const analisi = stimaSacchiConGemini(rawBags);
+      return jsonResponse({ ok: true, analisi: analisi, bagCount: rawBags.length });
     }
 
     if (body.action === 'analyze_report') {
@@ -1055,8 +1108,8 @@ function validateAndNormalizeReportAiResult(raw) {
   return {
     contieneRifiuti: true,
     descrizione: descrizione || 'Rifiuti rilevati nella zona segnalata.',
-    materialiPericolosi: sanitizeStringArray(src.materialiPericolosi, AI_CONFIG.validationLimits.maxHazards),
-    attrezzaturaConsigliata: sanitizeStringArray(src.attrezzaturaConsigliata, AI_CONFIG.validationLimits.maxEquipment)
+    materialiPericolosi: sanitizeStringArray(splitListField(src.materialiPericolosi), AI_CONFIG.validationLimits.maxHazards),
+    attrezzaturaConsigliata: sanitizeStringArray(splitListField(src.attrezzaturaConsigliata), AI_CONFIG.validationLimits.maxEquipment)
   };
 }
 
@@ -1073,8 +1126,9 @@ function analizzaConGemini(images) {
   return validateAndNormalizeAiResult(callGeminiApi(parts));
 }
 
-function stimaSaccoConGemini(bagData) {
-  const parts = [{ text: AI_CONFIG.buildBagPrompt(bagData || {}) }];
+function stimaSacchiConGemini(bags) {
+  const list = Array.isArray(bags) && bags.length > 0 ? bags : [{}];
+  const parts = [{ text: AI_CONFIG.buildBagPrompt(list) }];
   return validateAndNormalizeAiResult(callGeminiApi(parts));
 }
 

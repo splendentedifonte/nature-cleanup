@@ -3,7 +3,7 @@
  * Nota CORS GAS: tutte le POST usano Content-Type: text/plain;charset=utf-8 e redirect: 'follow'.
  */
 
-import { calculateImpact } from './impact.js?v=5';
+import { calculateImpact } from './impact.js?v=6';
 
 export const BACKEND_URL =
   'https://script.google.com/macros/s/AKfycbyHITFIU4T7I-yoSZ5yT2-qfAMsiRLtLhm7-d_p9VULw4LROudu294I19ekt6PhNyKA/exec';
@@ -560,19 +560,26 @@ export async function saveCleanup({ nome, password, pin, data }) {
 }
 
 /**
- * Stima il contenuto di un sacco chiuso tramite IA (modalità "Sacchi").
+ * Stima il contenuto di uno o più sacchi chiusi tramite IA (modalità "Sacchi").
  */
-export async function estimateBag({ nome, password, pin, bag }) {
+export async function estimateBags({ nome, password, pin, bags, bag }) {
   const secret = String(password ?? pin ?? '').trim();
-  const json = await postGasAction({
+  const bagList = Array.isArray(bags) && bags.length > 0 ? bags : (bag ? [bag] : []);
+  const payload = {
     action: 'estimate_bag',
     nome: nome.trim(),
     password: secret,
     pin: secret,
-    bag
-  });
+    bags: bagList
+  };
+  if (bagList.length === 1) {
+    payload.bag = bagList[0];
+  }
+  const json = await postGasAction(payload);
   return normalizeAnalyzeResponse(json);
 }
+
+export const estimateBag = estimateBags;
 
 /**
  * Aggiorna una propria raccolta esistente (verifica lato server del proprietario).
