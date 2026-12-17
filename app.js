@@ -748,8 +748,8 @@ function setAuthMode(mode) {
   els.authTabSignup.setAttribute('aria-pressed', String(isSignup));
 
   els.authIntro.textContent = isSignup
-    ? 'Crea il tuo account scegliendo un nome utente e una password personale. Resterai connesso automaticamente su questo telefono.'
-    : 'Inserisci il tuo nome utente e la tua password per accedere alle raccolte e registrare nuove uscite.';
+    ? 'Scegli nome utente e password. Resterai connesso su questo dispositivo.'
+    : 'Inserisci nome utente e password per accedere.';
 
   els.loginPinHint.textContent = isSignup
     ? 'Scegli una password di almeno 4 caratteri.'
@@ -1405,13 +1405,13 @@ function setNewEntryMode(mode) {
 
   if (isReport) {
     els.headingNew.textContent = 'Nuova Segnalazione';
-    els.headingNewSubtitle.textContent = 'Segnala rifiuti abbandonati che richiedono un intervento futuro.';
+    els.headingNewSubtitle.textContent = 'Segnala rifiuti da recuperare in un secondo momento.';
   } else if (state.editingCleanupId) {
     els.headingNew.textContent = 'Modifica Raccolta';
-    els.headingNewSubtitle.textContent = 'Aggiorna i dati della tua raccolta salvata.';
+    els.headingNewSubtitle.textContent = 'Aggiorna i dati della tua raccolta.';
   } else {
     els.headingNew.textContent = 'Nuova Raccolta';
-    els.headingNewSubtitle.textContent = 'Scatta, usa la modalità Sacchi o inserisci i dati a mano.';
+    els.headingNewSubtitle.textContent = 'Foto, sacchi chiusi o inserimento manuale.';
   }
 }
 
@@ -2151,7 +2151,7 @@ function resetCleanupForm() {
   setCleanupInputMode('photo');
   if (state.newEntryMode === 'cleanup') {
     els.headingNew.textContent = 'Nuova Raccolta';
-    els.headingNewSubtitle.textContent = 'Scatta, usa la modalità Sacchi o inserisci i dati a mano.';
+    els.headingNewSubtitle.textContent = 'Foto, sacchi chiusi o inserimento manuale.';
   }
   updateLiveImpactPreview();
 }

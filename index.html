@@ -6,7 +6,7 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Natura Pulita — Raccolta Rifiuti</title>
   <meta name="description" content="Progressive Web App per tracciare la raccolta di rifiuti nella natura con il gruppo di amici, analizzare foto con IA e visualizzare impatto ambientale e mappa.">
-  <meta name="theme-color" content="#14532D">
+  <meta name="theme-color" content="#ffffff">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Natura Pulita">
@@ -34,7 +34,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=8">
+  <link rel="stylesheet" href="./styles.css?v=9">
 </head>
 <body>
   <a href="#main-content" class="skip-link visually-hidden">Vai al contenuto principale</a>
@@ -65,7 +65,7 @@
         <img src="./icon.svg" alt="" width="56" height="56" class="auth-brand__icon">
         <div>
           <h1 id="auth-heading" class="auth-brand__title">Natura Pulita</h1>
-          <p class="auth-brand__subtitle">Diario di raccolta del gruppo</p>
+          <p class="auth-brand__subtitle">Raccolte e impatto ambientale</p>
         </div>
       </div>
 
@@ -79,13 +79,13 @@
       </div>
 
       <p id="auth-intro" class="auth-intro">
-        Inserisci il tuo nome utente e la tua password per accedere alle raccolte e registrare nuove uscite.
+        Inserisci nome utente e password per accedere.
       </p>
 
       <form id="login-form" aria-labelledby="auth-heading" novalidate>
         <div class="field">
           <label for="login-nome">Nome utente <span aria-hidden="true">*</span></label>
-          <p id="login-nome-hint" class="field__hint">Il nome con cui comparirai nella classifica del gruppo.</p>
+          <p id="login-nome-hint" class="field__hint">Visibile nella vista Community.</p>
           <input
             type="text"
             id="login-nome"
@@ -184,7 +184,7 @@
 
         <p class="auth-remember-note">
           <span aria-hidden="true">📱</span>
-          <span>L'accesso resta salvato su questo browser per entrare automaticamente alla prossima apertura.</span>
+          <span>Resta salvato su questo browser per l'accesso automatico.</span>
         </p>
       </form>
     </div>
@@ -227,7 +227,7 @@
         <div class="view-header">
           <div>
             <h1 id="heading-new" class="view-title">Nuova Raccolta</h1>
-            <p id="heading-new-subtitle" class="view-subtitle">Scatta, pesa con il dinamometro e registra il tuo impatto.</p>
+            <p id="heading-new-subtitle" class="view-subtitle">Foto, sacchi chiusi o inserimento manuale.</p>
           </div>
           <button type="button" id="btn-reset-form" class="btn btn--secondary btn--sm">Pulisci</button>
         </div>
@@ -257,7 +257,7 @@
             <div class="card__header">
               <h2 class="card__title">
                 <span aria-hidden="true">📷</span>
-                <span>Analisi IA o Sacchi chiusi</span>
+                <span>Foto o Sacchi</span>
               </h2>
               <span id="exif-badge" class="card__badge" hidden>EXIF</span>
             </div>
@@ -307,7 +307,7 @@
               </div>
 
               <p class="photo-limit-hint">
-                Puoi aggiungere più foto (fino a 8): scatta più volte o selezionale insieme dalla galleria per farle analizzare tutte insieme dall'IA.
+                Fino a 8 foto: l'IA le analizza insieme per stimare peso e materiali.
               </p>
 
               <div id="photo-preview-box" class="photo-preview-box" hidden>
@@ -331,7 +331,7 @@
             <div id="panel-cleanup-bags" hidden>
               <div class="bags-toolbar">
                 <p class="field__hint" style="margin: 0;">
-                  Hai già chiuso uno o più sacchi? Compila ogni sacco (con foto opzionale o "Non so") e stima tutto in un'unica analisi IA.
+                  Compila ogni sacco (con foto opzionale o "Non so") e stima tutto insieme.
                 </p>
                 <span id="bags-summary-badge" class="card__badge tnum">1 sacco</span>
               </div>
@@ -405,8 +405,8 @@
               </div>
 
               <div class="field">
-                <label for="field-luogo">Cerca o inserisci il luogo</label>
-                <p id="luogo-hint" class="field__hint">Digita almeno 3 lettere per cercare su OpenStreetMap, oppure usa GPS o mappa.</p>
+                <label for="field-luogo">Luogo</label>
+                <p id="luogo-hint" class="field__hint">Digita almeno 3 lettere per cercare, oppure usa GPS o mappa.</p>
                 <div class="place-autocomplete">
                   <input
                     type="text"
@@ -454,8 +454,8 @@
 
             <div class="weight-hero">
               <div class="weight-hero__top">
-                <label for="field-peso" class="weight-hero__label">Peso raccolto (dinamometro)</label>
-                <span class="weight-hero__sub">Modificabile liberamente</span>
+                <label for="field-peso" class="weight-hero__label">Peso raccolto</label>
+                <span class="weight-hero__sub">Dinamometro o stima</span>
               </div>
               <div class="weight-input-row">
                 <input
@@ -670,7 +670,7 @@
             <div class="card__header">
               <h2 class="card__title">
                 <span aria-hidden="true">🚩</span>
-                <span>Foto della zona da bonificare (opzionale)</span>
+                <span>Foto della zona (opzionale)</span>
               </h2>
               <span id="report-exif-badge" class="card__badge" hidden>EXIF</span>
             </div>
@@ -770,8 +770,8 @@
               </div>
 
               <div class="field">
-                <label for="field-report-luogo">Cerca o inserisci il luogo</label>
-                <p id="report-luogo-hint" class="field__hint">Digita almeno 3 lettere per cercare su OpenStreetMap. In Community sarà visibile solo il Comune.</p>
+                <label for="field-report-luogo">Luogo</label>
+                <p id="report-luogo-hint" class="field__hint">Digita 3 lettere per cercare. In Community appare solo il Comune.</p>
                 <div class="place-autocomplete">
                   <input
                     type="text"
@@ -819,7 +819,7 @@
 
             <div class="field">
               <span class="field-group-label">Attrezzatura consigliata (facoltativa)</span>
-              <p class="field__hint">Tocca le pillole utili per attivarle o disattivarle, oppure aggiungi voci personalizzate con <strong>+</strong>.</p>
+              <p class="field__hint">Tocca per selezionare, oppure aggiungi voci con <strong>+</strong>.</p>
               <div id="report-equipment-predefined" class="equip-pills-group" role="group" aria-label="Attrezzatura comune consigliata"></div>
               <div class="equip-custom-section">
                 <div id="report-equipment-custom" class="equip-pills-group" aria-label="Attrezzatura personalizzata"></div>
@@ -947,10 +947,10 @@
           <!-- Stato non ancora compilato -->
           <div id="footprint-empty-state" class="footprint-empty">
             <p class="footprint-empty__text">
-              Fai la prima stima in 1 minuto (fondamentali + hobby/extra) e confronta la tua quota compensabile con la CO₂ che risparmi raccogliendo rifiuti quest'anno.
+              Stima la tua impronta annuale in 1 minuto e confronta la quota hobby &amp; extra con la CO₂ risparmiata quest'anno.
             </p>
-            <p class="field__hint" style="margin: 0 0 0.75rem;">
-              Resta strettamente personale: non compare nella Community e non altera i tuoi kg raccolti.
+            <p class="field__hint" style="margin: 0 0 0.7rem;">
+              Strettamente privata: visibile solo a te, mai in Community.
             </p>
             <button type="button" id="btn-open-footprint-start" class="btn btn--primary btn--sm btn--full">
               ✨ Calcola la mia impronta
@@ -1020,7 +1020,7 @@
           </div>
           <div id="personal-map-stage" class="map-stage">
             <div class="map-stage__bar">
-              <span class="map-stage__title">Tocca un pin per i dettagli completi</span>
+              <span class="map-stage__title">Tocca un pin per i dettagli</span>
               <button type="button" id="btn-expand-personal-map" class="btn btn--secondary btn--sm map-expand-btn" aria-expanded="false">
                 ⛶ Espandi
               </button>
@@ -1186,7 +1186,7 @@
           </div>
           <div id="community-map-stage" class="map-stage">
             <div class="map-stage__bar">
-              <span class="map-stage__title">Tocca un pin per leggere tutto sotto la mappa</span>
+              <span class="map-stage__title">Tocca un pin per i dettagli</span>
               <button type="button" id="btn-expand-community-map" class="btn btn--secondary btn--sm map-expand-btn" aria-expanded="false">
                 ⛶ Espandi
               </button>
@@ -1208,8 +1208,8 @@
             </h2>
             <span id="community-members-count" class="card__badge tnum">0 partecipanti</span>
           </div>
-          <p class="field__hint" style="margin-bottom: 0.75rem;">
-            Ogni uscita conta: ecco il contributo di ciascuno al risultato comune.
+          <p class="field__hint" style="margin-bottom: 0.7rem;">
+            Contributo di ciascuno al risultato comune.
           </p>
           <ul id="community-contributors-list" class="leaderboard-list"></ul>
         </div>
@@ -1261,7 +1261,7 @@
             </div>
             <div id="reports-map-stage" class="map-stage">
               <div class="map-stage__bar">
-                <span class="map-stage__title">Tocca un pin per la descrizione completa</span>
+                <span class="map-stage__title">Tocca un pin per i dettagli</span>
                 <button type="button" id="btn-expand-reports-map" class="btn btn--secondary btn--sm map-expand-btn" aria-expanded="false">
                   ⛶ Espandi
                 </button>
@@ -1464,8 +1464,8 @@
       <button type="button" id="btn-close-footprint" class="icon-btn icon-btn--subtle" aria-label="Chiudi impronta">✕</button>
     </div>
 
-    <p class="field__hint" style="margin: 0 0 0.75rem;">
-      🔒 Strettamente privata: visibile solo a te, non appare in Community e non altera i rifiuti raccolti.
+    <p class="field__hint" style="margin: 0 0 0.7rem;">
+      🔒 Privata: visibile solo a te, mai in Community.
     </p>
 
     <!-- Selettore modalità (visibile quando il profilo esiste già) -->
@@ -1483,8 +1483,8 @@
       <div id="footprint-note-recap" class="footprint-note-recap tnum"></div>
       <form id="footprint-note-form" novalidate>
         <div class="field">
-          <label for="field-footprint-note">Cosa è cambiato rispetto al tuo profilo?</label>
-          <p class="field__hint">L'IA aggiornerà o aggiungerà solo le voci coinvolte senza azzerare il resto del profilo.</p>
+          <label for="field-footprint-note">Cosa è cambiato?</label>
+          <p class="field__hint">L'IA aggiorna solo le voci coinvolte senza azzerare il resto.</p>
           <textarea
             id="field-footprint-note"
             class="textarea"
@@ -1631,6 +1631,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=8"></script>
+  <script type="module" src="./app.js?v=9"></script>
 </body>
 </html>
