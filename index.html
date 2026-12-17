@@ -34,7 +34,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=6">
+  <link rel="stylesheet" href="./styles.css?v=7">
 </head>
 <body>
   <a href="#main-content" class="skip-link visually-hidden">Vai al contenuto principale</a>
@@ -327,11 +327,11 @@
               </div>
             </div>
 
-            <!-- Sotto-pannello B: Sacchi (più sacchi nella stessa raccolta) -->
+            <!-- Sotto-pannello B: Sacchi (accordion multi-sacco + foto opzionale per sacco) -->
             <div id="panel-cleanup-bags" hidden>
               <div class="bags-toolbar">
                 <p class="field__hint" style="margin: 0;">
-                  Hai già chiuso uno o più sacchi? Compila ogni sacco (anche con "Non so") e stima tutto in un'unica analisi IA.
+                  Hai già chiuso uno o più sacchi? Compila ogni sacco (con foto opzionale o "Non so") e stima tutto in un'unica analisi IA.
                 </p>
                 <span id="bags-summary-badge" class="card__badge tnum">1 sacco</span>
               </div>
@@ -341,6 +341,13 @@
               <button type="button" id="btn-add-bag" class="btn btn--secondary btn--sm btn--full" style="margin-top: 0.65rem;">
                 + Aggiungi un altro sacco
               </button>
+
+              <div id="bags-live-totals" class="bags-live-totals tnum" aria-live="polite">
+                <span id="bags-live-weight" class="bags-live-totals__item">⚖️ 0 kg</span>
+                <span id="bags-live-pieces" class="bags-live-totals__item">♻️ 0 pezzi</span>
+                <span id="bags-live-impact" class="bags-live-totals__item">🌱 0 kg CO₂ · 💧 0 L</span>
+                <span id="bags-live-ai" class="bags-live-totals__item">✨ 0 IA</span>
+              </div>
 
               <div class="ai-block">
                 <button type="button" id="btn-estimate-bag" class="btn btn--ai btn--full">
@@ -972,9 +979,35 @@
             <span id="personal-history-count-badge" class="card__badge tnum">0</span>
           </div>
           <ul id="personal-history-list" class="history-list"></ul>
+          <div id="personal-history-footer" class="list-expand-footer" hidden>
+            <button type="button" id="btn-toggle-personal-history" class="btn btn--secondary btn--sm btn--full">
+              Mostra tutte
+            </button>
+          </div>
           <div id="personal-history-empty" class="empty-state" hidden>
             <p class="empty-state__title">Nessuna raccolta personale</p>
             <p class="empty-state__desc">Tocca il pulsante + al centro in basso per registrare la tua prima uscita nella natura.</p>
+          </div>
+        </div>
+
+        <!-- Proprie Segnalazioni -->
+        <div class="card">
+          <div class="card__header">
+            <h2 class="card__title">
+              <span aria-hidden="true">🚩</span>
+              <span>Le tue segnalazioni</span>
+            </h2>
+            <span id="personal-reports-count-badge" class="card__badge card__badge--amber tnum">0</span>
+          </div>
+          <ul id="personal-reports-list" class="history-list"></ul>
+          <div id="personal-reports-footer" class="list-expand-footer" hidden>
+            <button type="button" id="btn-toggle-personal-reports" class="btn btn--secondary btn--sm btn--full">
+              Mostra tutte
+            </button>
+          </div>
+          <div id="personal-reports-empty" class="empty-state" hidden>
+            <p class="empty-state__title">Nessuna segnalazione personale</p>
+            <p class="empty-state__desc">Quando segnali rifiuti da recuperare nel periodo selezionato compariranno qui.</p>
           </div>
         </div>
       </section>
@@ -1127,6 +1160,7 @@
             <span id="community-history-count-badge" class="card__badge tnum">0</span>
           </div>
           <ul id="community-history-list" class="history-list"></ul>
+          <p id="community-history-limit-note" class="list-limit-note tnum" hidden></p>
           <div id="community-history-empty" class="empty-state" hidden>
             <p class="empty-state__title">Nessuna raccolta ancora registrata</p>
             <p class="empty-state__desc">Inizia tu! Tocca il pulsante + al centro in basso per registrare la prima raccolta del gruppo.</p>
@@ -1136,6 +1170,14 @@
 
         <!-- Sotto-pannello Segnalazioni Community -->
         <div id="community-reports-panel" hidden>
+          <div class="time-filter-bar" role="group" aria-label="Filtro temporale segnalazioni community" data-time-scope="community-reports">
+            <button type="button" class="time-chip" data-period="today" aria-pressed="false">Oggi</button>
+            <button type="button" class="time-chip" data-period="week" aria-pressed="false">Questa settimana</button>
+            <button type="button" class="time-chip" data-period="month" aria-pressed="false">Questo mese</button>
+            <button type="button" class="time-chip" data-period="year" aria-pressed="false">Quest'anno</button>
+            <button type="button" class="time-chip" data-period="all" aria-pressed="true">Sempre</button>
+          </div>
+
           <div class="time-filter-bar" role="group" aria-label="Filtro stato segnalazioni" id="reports-status-filter">
             <button type="button" class="time-chip" data-report-filter="all" aria-pressed="true">Tutte (aperte + risolte)</button>
             <button type="button" class="time-chip" data-report-filter="open" aria-pressed="false">Solo aperte</button>
@@ -1177,6 +1219,7 @@
               <span id="reports-count-badge" class="card__badge card__badge--amber tnum">0</span>
             </div>
             <ul id="reports-list" class="history-list"></ul>
+            <p id="community-reports-limit-note" class="list-limit-note tnum" hidden></p>
             <div id="reports-empty" class="empty-state" hidden>
               <p class="empty-state__title">Nessuna segnalazione in questo filtro</p>
               <p class="empty-state__desc">Puoi segnalare rifiuti che non riesci a raccogliere subito dal pulsante + in basso, selezionando "Segnalazione".</p>
@@ -1382,6 +1425,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=6"></script>
+  <script type="module" src="./app.js?v=7"></script>
 </body>
 </html>

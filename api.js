@@ -3,7 +3,7 @@
  * Nota CORS GAS: tutte le POST usano Content-Type: text/plain;charset=utf-8 e redirect: 'follow'.
  */
 
-import { calculateImpact } from './impact.js?v=6';
+import { calculateImpact } from './impact.js?v=7';
 
 export const BACKEND_URL =
   'https://script.google.com/macros/s/AKfycbyHITFIU4T7I-yoSZ5yT2-qfAMsiRLtLhm7-d_p9VULw4LROudu294I19ekt6PhNyKA/exec';
@@ -560,11 +560,29 @@ export async function saveCleanup({ nome, password, pin, data }) {
 }
 
 /**
- * Stima il contenuto di uno o più sacchi chiusi tramite IA (modalità "Sacchi").
+ * Stima il contenuto di uno o più sacchi chiusi tramite IA (modalità "Sacchi"),
+ * supportando opzionalmente una foto compressa per singolo sacco.
  */
 export async function estimateBags({ nome, password, pin, bags, bag }) {
   const secret = String(password ?? pin ?? '').trim();
-  const bagList = Array.isArray(bags) && bags.length > 0 ? bags : (bag ? [bag] : []);
+  const rawList = Array.isArray(bags) && bags.length > 0 ? bags : (bag ? [bag] : []);
+  const bagList = rawList.map((b) => {
+    const item = {
+      pesoKg: b.pesoKg,
+      pesoNonSo: Boolean(b.pesoNonSo),
+      volumeLitri: b.volumeLitri,
+      volumeNonSo: Boolean(b.volumeNonSo),
+      contenutoTipo: b.contenutoTipo || 'Misto',
+      descrizione: String(b.descrizione || '').trim()
+    };
+    const imgBase64 = b.imageBase64 || b.photo?.base64 || '';
+    if (imgBase64) {
+      item.imageBase64 = imgBase64;
+      item.mimeType = b.mimeType || b.photo?.mimeType || 'image/jpeg';
+    }
+    return item;
+  });
+
   const payload = {
     action: 'estimate_bag',
     nome: nome.trim(),
@@ -574,6 +592,10 @@ export async function estimateBags({ nome, password, pin, bags, bag }) {
   };
   if (bagList.length === 1) {
     payload.bag = bagList[0];
+    if (bagList[0].imageBase64) {
+      payload.imageBase64 = bagList[0].imageBase64;
+      payload.mimeType = bagList[0].mimeType;
+    }
   }
   const json = await postGasAction(payload);
   return normalizeAnalyzeResponse(json);

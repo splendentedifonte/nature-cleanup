@@ -178,6 +178,7 @@ const AI_CONFIG = {
     const isMulti = bagList.length > 1;
     let totalDeclaredKg = 0;
     let allWeightsKnown = true;
+    let photoCount = 0;
 
     const bagLines = bagList.map(function (bag, idx) {
       const hasWeight = !bag.pesoNonSo && Number(bag.pesoKg) > 0;
@@ -187,19 +188,26 @@ const AI_CONFIG = {
         allWeightsKnown = false;
       }
 
+      const hasPhoto = Boolean(bag && bag.imageBase64);
+      if (hasPhoto) photoCount += 1;
+
       const pesoInfo = hasWeight
         ? String(bag.pesoKg) + ' kg (misurato/dichiarato)'
         : 'Non noto';
       const volumeInfo = !bag.volumeNonSo && Number(bag.volumeLitri) > 0
         ? String(bag.volumeLitri) + ' litri'
         : 'Non noto';
+      const photoInfo = hasPhoto
+        ? 'Sì (vedi immagine "Foto Sacco #' + (idx + 1) + '")'
+        : 'No';
 
       return (
         'Sacco #' + (idx + 1) + ':\n' +
         '  - Peso dichiarato: ' + pesoInfo + '\n' +
         '  - Volume/litraggio: ' + volumeInfo + '\n' +
         '  - Tipo prevalente: ' + (bag.contenutoTipo || 'Misto') + '\n' +
-        '  - Descrizione utente: ' + (bag.descrizione || 'Nessuna descrizione aggiuntiva')
+        '  - Descrizione utente: ' + (bag.descrizione || 'Nessuna descrizione aggiuntiva') + '\n' +
+        '  - Foto allegata: ' + photoInfo
       );
     });
 
@@ -211,25 +219,40 @@ const AI_CONFIG = {
       ? '- Tutti i pesi sono stati dichiarati dall\'utente (somma esatta: ' + (Math.round(totalDeclaredKg * 100) / 100) + ' kg): mantieni "pesoKg" uguale a questa somma.'
       : (totalDeclaredKg > 0
         ? '- Alcuni sacchi hanno peso dichiarato (totale parziale noto: ' + (Math.round(totalDeclaredKg * 100) / 100) + ' kg): il "pesoKg" finale deve includere almeno questo peso noto più la stima dei sacchi con peso "Non noto".'
-        : '- I pesi non sono noti: stima "pesoKg" realisticamente da volume, tipo contenuto e descrizione.');
+        : '- I pesi non sono noti: stima "pesoKg" realisticamente da foto (se presente), volume, tipo contenuto e descrizione.');
 
-    return [
+    const photoInstruction = photoCount > 0
+      ? '- ANALISI VISIVA FOTO SACCHI: per i sacchi con foto allegata, osserva attentamente la foto per stimare in modo più realistico la grandezza/litraggio del sacco (confrontandolo con mani, terreno, oggetti di riferimento e sacchi standard da 10L/30L/60L/110L), il grado di riempimento e il peso credibile (soprattutto dove indicato "Non noto"), incrociando ciò che vedi con tipo prevalente e descrizione scritta dall\'utente.'
+      : '';
+
+    const envInstruction = photoCount > 0
+      ? '- Imposta "ambiente" scegliendo ESATTAMENTE uno tra ("Bosco/Sentiero", "Fiume/Lago", "Mare/Costa", "Urbano") se riconoscibile dallo sfondo della foto o menzionato nella descrizione; altrimenti null.'
+      : '- Imposta "ambiente" solo se una descrizione menziona esplicitamente uno dei 4 ambienti ("Bosco/Sentiero", "Fiume/Lago", "Mare/Costa", "Urbano"), altrimenti null.';
+
+    const instructions = [
       'Sei un esperto di raccolta rifiuti ambientali. ' + sumHint,
       'Dati dei sacchi:',
       bagLines.join('\n\n'),
       '',
       'ISTRUZIONI DI STIMA:',
-      '- Per eventuali parametri "Non noto", stima come rifiuti medi realistici in base agli altri dati noti (densità tipiche: plastica leggera ~0.04-0.06 kg/L, indifferenziato/misto ~0.08-0.14 kg/L, metallo/lattine ~0.06-0.10 kg/L, vetro ~0.35-0.55 kg/L).',
+      '- Per eventuali parametri "Non noto", stima come rifiuti medi realistici in base agli altri dati noti (densità tipiche: plastica leggera ~0.04-0.06 kg/L, indifferenziato/misto ~0.08-0.14 kg/L, metallo/lattine ~0.06-0.10 kg/L, vetro ~0.35-0.55 kg/L).'
+    ];
+    if (photoInstruction) {
+      instructions.push(photoInstruction);
+    }
+    instructions.push(
       weightConstraint,
       '- Stima un numero credibile di pezzi per categoria coerente con la somma di tutti i sacchi.',
-      '- Imposta "ambiente" solo se una descrizione menziona esplicitamente uno dei 4 ambienti ("Bosco/Sentiero", "Fiume/Lago", "Mare/Costa", "Urbano"), altrimenti null.',
+      envInstruction,
       '- Se tutti i sacchi risultano vuoti o senza rifiuti, imposta "contieneRifiuti": false e tutti i numeri a 0.',
       '',
       AI_CONFIG.hazardRulePrompt,
       '',
       'Restituisci SOLO un JSON valido con questo schema esatto:',
       AI_CONFIG.jsonSchemaDoc
-    ].join('\n');
+    );
+
+    return instructions.join('\n');
   },
 
   buildReportPrompt: function (photoCount, userDescription) {
@@ -801,11 +824,19 @@ function doPost(e) {
     }
 
     if (body.action === 'estimate_bag') {
-      const rawBags = Array.isArray(body.bags)
+      const rawBags = Array.isArray(body.bags) && body.bags.length > 0
         ? body.bags.slice(0, AI_CONFIG.validationLimits.maxBags)
         : [body.bag || body.data || body];
-      const analisi = stimaSacchiConGemini(rawBags);
-      return jsonResponse({ ok: true, analisi: analisi, bagCount: rawBags.length });
+      const topImage = body.imageBase64
+        ? { imageBase64: String(body.imageBase64), mimeType: String(body.mimeType || 'image/jpeg') }
+        : null;
+      const result = stimaSacchiConGemini(rawBags, topImage);
+      return jsonResponse({
+        ok: true,
+        analisi: result.analisi,
+        bagCount: rawBags.length,
+        photoCount: result.photoCount
+      });
     }
 
     if (body.action === 'analyze_report') {
@@ -1126,10 +1157,48 @@ function analizzaConGemini(images) {
   return validateAndNormalizeAiResult(callGeminiApi(parts));
 }
 
-function stimaSacchiConGemini(bags) {
-  const list = Array.isArray(bags) && bags.length > 0 ? bags : [{}];
-  const parts = [{ text: AI_CONFIG.buildBagPrompt(list) }];
-  return validateAndNormalizeAiResult(callGeminiApi(parts));
+function stimaSacchiConGemini(bags, topLevelImage) {
+  const rawList = Array.isArray(bags) && bags.length > 0 ? bags : [{}];
+  const normalized = rawList.slice(0, AI_CONFIG.validationLimits.maxBags).map(function (b, idx) {
+    const src = b && typeof b === 'object' ? b : {};
+    let imgBase64 = src.imageBase64 ? String(src.imageBase64) : '';
+    let imgMime = src.mimeType ? String(src.mimeType) : 'image/jpeg';
+    if (!imgBase64 && idx === 0 && topLevelImage && topLevelImage.imageBase64) {
+      imgBase64 = String(topLevelImage.imageBase64);
+      imgMime = String(topLevelImage.mimeType || 'image/jpeg');
+    }
+    return {
+      pesoKg: src.pesoKg,
+      pesoNonSo: src.pesoNonSo,
+      volumeLitri: src.volumeLitri,
+      volumeNonSo: src.volumeNonSo,
+      contenutoTipo: src.contenutoTipo,
+      descrizione: src.descrizione,
+      imageBase64: imgBase64,
+      mimeType: imgMime
+    };
+  });
+
+  const parts = [{ text: AI_CONFIG.buildBagPrompt(normalized) }];
+  let photoCount = 0;
+
+  for (let i = 0; i < normalized.length; i++) {
+    if (normalized[i].imageBase64) {
+      photoCount += 1;
+      parts.push({ text: 'Foto Sacco #' + (i + 1) + ':' });
+      parts.push({
+        inline_data: {
+          mime_type: normalized[i].mimeType || 'image/jpeg',
+          data: normalized[i].imageBase64
+        }
+      });
+    }
+  }
+
+  return {
+    analisi: validateAndNormalizeAiResult(callGeminiApi(parts)),
+    photoCount: photoCount
+  };
 }
 
 function analizzaSegnalazioneConGemini(images, userDescription) {
