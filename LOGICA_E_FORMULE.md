@@ -16,7 +16,9 @@ Tutta la configurazione IA è isolata nell'oggetto `AI_CONFIG` in cima a [`backe
 - **Parametri generazione**: `temperature: 0`, `responseMimeType: "application/json"`.
 - **Multi-foto**: supporta da 1 fino a `8` immagini compresse (`MAX_PHOTOS = 8`, lato lungo max `1000px`, JPEG qualità `0.78`) inviate insieme nello stesso turno multimodale, così il modello somma i rifiuti di tutte le foto evitando doppi conteggi dello stesso mucchio.
 
-### 1.2 Schema JSON richiesto
+### 1.2 Azioni IA supportate e Schema JSON
+
+1. **Analisi Foto (`analyze_photo`)** e **Stima Sacchi chiusi (`estimate_bag`)**:
 ```json
 {
   "contieneRifiuti": true,
@@ -27,23 +29,30 @@ Tutta la configurazione IA è isolata nell'oggetto `AI_CONFIG` in cima a [`backe
   "vetroPz": 0,
   "mozziconiPz": 5,
   "indifferenziatoPz": 1,
+  "materialiPericolosi": [],
   "descrizione": "breve elenco sintetico in italiano"
 }
 ```
-- **`contieneRifiuti`**: booleano (`true` / `false`). Se la foto mostra oggetti che non sono rifiuti (opere d'arte, reperti museali, protesi, persone, animali, paesaggi puliti, interni domestici), il modello deve impostare `false` e forzare tutti i numeri a `0`.
-- **`ambiente`**: vincolato esattamente ai 4 valori del selettore in `index.html`:
-  - `Bosco/Sentiero`
-  - `Fiume/Lago`
-  - `Mare/Costa`
-  - `Urbano`
-  - oppure `null` se non deducibile dallo sfondo.
+- **`contieneRifiuti`**: booleano (`true` / `false`). Se la foto mostra oggetti che non sono rifiuti (opere d'arte, reperti museali, protesi, persone, animali, paesaggi puliti, interni domestici), il modello imposta `false`, `materialiPericolosi: []` e forza tutti i numeri a `0`.
+- **`materialiPericolosi`**: array popolato **solo per pericoli reali e concreti** (vetri rotti/taglienti, siringhe/aghi, batterie/pile, vernici/solventi, liquidi infiammabili/corrosivi, bombole sotto pressione, amianto, RAEE rotti). Sono espressamente vietati falsi allarmi su rifiuti comuni (bottiglie di plastica intatte, lattine integre, carta, mozziconi).
+- **`ambiente`**: vincolato esattamente ai 4 valori del selettore in `index.html`: `Bosco/Sentiero`, `Fiume/Lago`, `Mare/Costa`, `Urbano` (oppure `null`).
+- **Modalità Sacchi (`estimate_bag`)**: riceve peso (o `"Non so"`), volume in litri (preset `10/30/60/110 L`, libero o `"Non so"`), tipo prevalente (`Plastica`, `Indifferenziato`, `Vetro`, `Metallo`, `Misto`) e descrizione testuale; stima peso e pezzi medi coerenti senza riaprire i sacchi, salvando `Modalita = "Sacchi"` nella colonna 18 di `Raccolte`.
 
-### 1.3 Validazione deterministica lato server (`validateAndNormalizeAiResult`)
-Anche se il modello restituisse numeri incoerenti, `backend/Codice.js` applica controlli deterministici prima di rispondere al client:
-1. **Guardia anti-falsi-positivi**: se `contieneRifiuti === false` **oppure** se `descrizione` contiene frasi che indicano assenza di rifiuti (`AI_CONFIG.noWastePatterns`, es. *"nessun rifiuto"*, *"non sono presenti rifiuti"*, *"assenza di rifiuti"*), il server forza `contieneRifiuti = false` e azzera `pesoKg` e tutti i 5 contatori a `0`.
-2. **Coerenza zeri**: se tutti i contatori e `pesoKg` risultano `0`, `contieneRifiuti` viene impostato a `false`.
-3. **Limiti di sicurezza**: ogni contatore è limitato in `[0, 5000]` e `pesoKg` in `[0, 250]` (configurabili in `AI_CONFIG.validationLimits`).
-4. **Ambiente valido**: `normalizeAllowedEnvironment` accetta solo i 4 valori ammessi dell'app (o `null`).
+2. **Analisi Segnalazione (`analyze_report`)**:
+```json
+{
+  "contieneRifiuti": true,
+  "descrizione": "quantitativo stimato da recuperare e tipologia dei rifiuti",
+  "materialiPericolosi": [],
+  "attrezzaturaConsigliata": ["Guanti antitaglio", "Sacchi pesanti 110L", "Pinza"]
+}
+```
+- Salva le segnalazioni nel foglio dedicato `Segnalazioni` (`ID`, `DataOra`, `Utente`, `Latitudine`, `Longitudine`, `Luogo`, `Descrizione`, `Stato`, `AttrezzaturaConsigliata`, `MaterialiPericolosi`, `ChiamateIA`, `Note`).
+
+### 1.3 Gestione Rate Limit (`AI_RATE_LIMIT`) e Validazione deterministica lato server
+- **Troppa affluenza / Rate Limit**: `callGeminiApi()` intercetta HTTP `429`/`503`, `RESOURCE_EXHAUSTED`, `"too many requests"`, `"quota exceeded"`, `"overloaded"` e risponde con `{ ok: false, errorCode: "AI_RATE_LIMIT", error: "..." }` in italiano amichevole (mai testo tecnico inglese).
+- **Guardia anti-falsi-positivi**: se `contieneRifiuti === false` **oppure** se `descrizione` contiene frasi che indicano assenza di rifiuti (`AI_CONFIG.noWastePatterns`), il server forza `contieneRifiuti = false`, `materialiPericolosi = []` e azzera `pesoKg` e tutti i 5 contatori a `0`.
+- **Coerenza zeri e limiti**: ogni contatore è limitato in `[0, 5000]` e `pesoKg` in `[0, 250]`; `normalizeAllowedEnvironment` accetta solo i 4 valori ammessi dell'app (o `null`).
 
 ### 1.4 Comportamento lato frontend (`app.js`)
 - Se `contieneRifiuti === false`:

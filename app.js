@@ -2,18 +2,26 @@ import {
   registerUser,
   verifyAndLoadData,
   analyzePhotos,
+  estimateBag,
   saveCleanup,
+  updateCleanup,
+  deleteCleanup,
+  analyzeReport,
+  saveReport,
+  resolveReport,
+  changePin,
   reverseGeocode,
   searchPlaces,
   extractComuneForCommunity,
-  normalizeCleanupRecord
-} from './api.js?v=4';
+  normalizeCleanupRecord,
+  normalizeReportRecord
+} from './api.js?v=5';
 import {
   processPhotoFile,
   getBrowserLocation,
   toDatetimeLocalValue,
   MAX_PHOTOS
-} from './media.js?v=4';
+} from './media.js?v=5';
 import {
   calculateImpact,
   calculateNetImpact,
@@ -28,42 +36,63 @@ import {
   formatWaterMl,
   formatLitersFull,
   formatDateTime
-} from './impact.js?v=4';
+} from './impact.js?v=5';
 
 const STORAGE_AUTH_KEY = 'natura_pulita_auth_v1';
 const STORAGE_CACHE_KEY = 'natura_pulita_cleanups_cache_v1';
+const STORAGE_REPORTS_CACHE_KEY = 'natura_pulita_reports_cache_v1';
 
 const state = {
   auth: null, // { nome, password }
   authMode: 'login', // 'login' | 'signup'
   cleanups: [],
+  reports: [],
   activeView: 'new', // 'personal' | 'new' | 'community'
+  newEntryMode: 'cleanup', // 'cleanup' | 'report'
+  cleanupInputMode: 'photo', // 'photo' | 'bags'
+  editingCleanupId: null,
+  pendingDeleteCleanupId: null,
   personalTimeFilter: 'all', // 'today' | 'week' | 'month' | 'year' | 'all'
-  communityTimeFilter: 'all', // 'today' | 'week' | 'month' | 'year' | 'all'
+  communityTimeFilter: 'all',
+  communityTab: 'cleanups', // 'cleanups' | 'reports'
+  reportStatusFilter: 'open', // 'open' | 'all'
   photos: [], // Array<{ id, dataUrl, base64, mimeType, width, height, sizeKB, exif }>
-  aiCalls: 0, // Numero foto/analisi IA effettuate per la raccolta corrente
+  aiCalls: 0,
   hasExifDateApplied: false,
   location: {
     lat: null,
     lng: null,
     source: null // 'exif' | 'gps' | 'search' | 'manual'
   },
+  // Modalità Sacchi
+  bagPesoUnknown: false,
+  bagVolumeUnknown: true,
+  bagContentType: 'Misto',
+  // Modalità Segnalazione
+  reportPhotos: [],
+  reportAiCalls: 0,
+  reportHazards: [],
+  reportLocation: {
+    lat: null,
+    lng: null,
+    source: null
+  },
+  mapPickerTarget: 'cleanup', // 'cleanup' | 'report'
   isAnalyzing: false,
+  isEstimatingBag: false,
+  isAnalyzingReport: false,
   isSaving: false,
+  isSavingReport: false,
   isLoadingData: false,
   deferredInstallPrompt: null
 };
 
 let nextPhotoId = 1;
 
-// Autocompletamento luoghi Nominatim (debounce + abort + cache leggera)
-let placeSearchTimer = null;
-let placeSearchAbort = null;
-let placeSuggestionsItems = [];
-let placeActiveIndex = -1;
+// Autocompletamento luoghi Nominatim (condiviso tra Raccolta e Segnalazione)
 const placeSearchCache = new Map();
 
-// Leaflet map instances (separate maps for Personal and Community views)
+// Leaflet map instances (Personal, Community Cleanups, Community Reports)
 const personalMapState = {
   map: null,
   layer: null,
@@ -71,6 +100,12 @@ const personalMapState = {
 };
 
 const communityMapState = {
+  map: null,
+  layer: null,
+  markersById: new Map()
+};
+
+const reportsMapState = {
   map: null,
   layer: null,
   markersById: new Map()
@@ -105,6 +140,7 @@ const els = {
   btnLoginSubmit: $('btn-login-submit'),
 
   appShell: $('app-shell'),
+  btnAccountSettings: $('btn-account-settings'),
   headerUserName: $('header-user-name'),
   btnLogout: $('btn-logout'),
   mainContent: $('main-content'),
@@ -116,9 +152,22 @@ const els = {
   navBtnNew: $('nav-btn-new'),
   navBtnCommunity: $('nav-btn-community'),
 
-  // Nuova Raccolta
+  // Nuova Raccolta / Segnalazione (+)
+  headingNew: $('heading-new'),
+  headingNewSubtitle: $('heading-new-subtitle'),
+  tabEntryCleanup: $('tab-entry-cleanup'),
+  tabEntryReport: $('tab-entry-report'),
+  editCleanupBanner: $('edit-cleanup-banner'),
+  editCleanupBannerText: $('edit-cleanup-banner-text'),
+  btnCancelEdit: $('btn-cancel-edit'),
+
   cleanupForm: $('cleanup-form'),
   btnResetForm: $('btn-reset-form'),
+  tabCleanupPhoto: $('tab-cleanup-photo'),
+  tabCleanupBags: $('tab-cleanup-bags'),
+  panelCleanupPhoto: $('panel-cleanup-photo'),
+  panelCleanupBags: $('panel-cleanup-bags'),
+
   inputPhotoCamera: $('input-photo-camera'),
   inputPhotoGallery: $('input-photo-gallery'),
   exifBadge: $('exif-badge'),
@@ -130,10 +179,24 @@ const els = {
   btnAnalyzeAi: $('btn-analyze-ai'),
   aiFeedback: $('ai-feedback'),
 
+  // Sacchi
+  bagPeso: $('bag-peso'),
+  btnBagPesoUnknown: $('btn-bag-peso-unknown'),
+  bagVolumePresets: $('bag-volume-presets'),
+  bagVolume: $('bag-volume'),
+  bagContentTypes: $('bag-content-types'),
+  bagDescription: $('bag-description'),
+  btnEstimateBag: $('btn-estimate-bag'),
+  bagAiFeedback: $('bag-ai-feedback'),
+  cleanupHazardBanner: $('cleanup-hazard-banner'),
+  cleanupHazardList: $('cleanup-hazard-list'),
+
   gpsSourceBadge: $('gps-source-badge'),
   coordsDisplay: $('coords-display'),
   btnGpsNow: $('btn-gps-now'),
   btnPickMap: $('btn-pick-map'),
+  gpsDeniedBox: $('gps-denied-box'),
+  btnGpsDeniedGuide: $('btn-gps-denied-guide'),
   fieldLuogo: $('field-luogo'),
   placeSearchStatus: $('place-search-status'),
   placeSuggestions: $('place-suggestions'),
@@ -158,6 +221,35 @@ const els = {
   previewBalNet: $('preview-bal-net'),
   saveErrorBox: $('save-error-box'),
   btnSaveCleanup: $('btn-save-cleanup'),
+
+  // Modulo Segnalazione
+  reportForm: $('report-form'),
+  inputReportCamera: $('input-report-camera'),
+  inputReportGallery: $('input-report-gallery'),
+  reportExifBadge: $('report-exif-badge'),
+  reportPhotoPreviewBox: $('report-photo-preview-box'),
+  reportPhotoGrid: $('report-photo-grid'),
+  reportPhotoMeta: $('report-photo-meta'),
+  btnRemoveReportPhotos: $('btn-remove-report-photos'),
+  btnAnalyzeReport: $('btn-analyze-report'),
+  reportAiFeedback: $('report-ai-feedback'),
+  reportHazardBanner: $('report-hazard-banner'),
+  reportHazardList: $('report-hazard-list'),
+  reportGpsSourceBadge: $('report-gps-source-badge'),
+  reportCoordsDisplay: $('report-coords-display'),
+  btnReportGpsNow: $('btn-report-gps-now'),
+  btnReportPickMap: $('btn-report-pick-map'),
+  reportGpsDeniedBox: $('report-gps-denied-box'),
+  btnReportGpsDeniedGuide: $('btn-report-gps-denied-guide'),
+  fieldReportLuogo: $('field-report-luogo'),
+  reportPlaceSearchStatus: $('report-place-search-status'),
+  reportPlaceSuggestions: $('report-place-suggestions'),
+  fieldReportDesc: $('field-report-desc'),
+  fieldReportEquipment: $('field-report-equipment'),
+  reportEquipmentChips: $('report-equipment-chips'),
+  fieldReportNote: $('field-report-note'),
+  reportSaveError: $('report-save-error'),
+  btnSaveReport: $('btn-save-report'),
 
   // Scheda Personale (Sinistra)
   personalSubtitle: $('personal-subtitle'),
@@ -184,6 +276,19 @@ const els = {
   // Scheda Community (Destra)
   communitySubtitle: $('community-subtitle'),
   btnRefreshCommunity: $('btn-refresh-community'),
+  tabCommunityCleanups: $('tab-community-cleanups'),
+  tabCommunityReports: $('tab-community-reports'),
+  communityOpenReportsBadge: $('community-open-reports-badge'),
+  communityCleanupsPanel: $('community-cleanups-panel'),
+  communityReportsPanel: $('community-reports-panel'),
+  reportsStatusFilter: $('reports-status-filter'),
+  reportsMapPinsBadge: $('reports-map-pins-badge'),
+  reportsMapEl: $('reports-map'),
+  reportsMapEmptyNote: $('reports-map-empty-note'),
+  reportsCountBadge: $('reports-count-badge'),
+  reportsList: $('reports-list'),
+  reportsEmpty: $('reports-empty'),
+
   communityKpiKg: $('community-kpi-kg'),
   communityKpiCountSummary: $('community-kpi-count-summary'),
   communityKpiWater: $('community-kpi-water'),
@@ -212,6 +317,27 @@ const els = {
   btnClosePicker: $('btn-close-picker'),
   btnCancelPicker: $('btn-cancel-picker'),
   btnConfirmPicker: $('btn-confirm-picker'),
+
+  deleteCleanupDialog: $('delete-cleanup-dialog'),
+  deleteCleanupSummary: $('delete-cleanup-summary'),
+  btnCancelDeleteCleanup: $('btn-cancel-delete-cleanup'),
+  btnConfirmDeleteCleanup: $('btn-confirm-delete-cleanup'),
+
+  accountDialog: $('account-dialog'),
+  btnCloseAccount: $('btn-close-account'),
+  accountUsername: $('account-username'),
+  accountCurrentPinDisplay: $('account-current-pin-display'),
+  btnToggleAccountPin: $('btn-toggle-account-pin'),
+  changePinForm: $('change-pin-form'),
+  inputOldPin: $('input-old-pin'),
+  inputNewPin: $('input-new-pin'),
+  inputConfirmNewPin: $('input-confirm-new-pin'),
+  changePinFeedback: $('change-pin-feedback'),
+  btnSubmitChangePin: $('btn-submit-change-pin'),
+  accountGpsSection: $('account-gps-section'),
+  gpsPermissionBadge: $('gps-permission-badge'),
+  btnAccountCheckGps: $('btn-account-check-gps'),
+  btnAccountLogout: $('btn-account-logout'),
 
   logoutDialog: $('logout-dialog'),
   btnCancelLogout: $('btn-cancel-logout'),
@@ -393,8 +519,11 @@ function saveAuth(auth) {
 function clearAuth() {
   state.auth = null;
   state.cleanups = [];
+  state.reports = [];
+  state.editingCleanupId = null;
   localStorage.removeItem(STORAGE_AUTH_KEY);
   localStorage.removeItem(STORAGE_CACHE_KEY);
+  localStorage.removeItem(STORAGE_REPORTS_CACHE_KEY);
 }
 
 function loadCachedCleanups() {
@@ -416,6 +545,31 @@ function saveCachedCleanups(cleanups) {
   }
 }
 
+function loadCachedReports() {
+  try {
+    const raw = localStorage.getItem(STORAGE_REPORTS_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveCachedReports(reports) {
+  try {
+    localStorage.setItem(STORAGE_REPORTS_CACHE_KEY, JSON.stringify(reports));
+  } catch {
+    // ignore quota error
+  }
+}
+
+function updateOpenReportsBadge() {
+  const openCount = state.reports.filter((r) => r.stato !== 'Risolta').length;
+  els.communityOpenReportsBadge.textContent = String(openCount);
+  els.communityOpenReportsBadge.hidden = openCount === 0;
+}
+
 function enterAppShell() {
   els.authScreen.hidden = true;
   els.appShell.hidden = false;
@@ -423,6 +577,7 @@ function enterAppShell() {
   if (!els.fieldDatetime.value) {
     els.fieldDatetime.value = toDatetimeLocalValue(new Date());
   }
+  updateOpenReportsBadge();
   updateLiveImpactPreview();
   switchView(state.activeView, false);
 }
@@ -481,10 +636,13 @@ async function refreshCleanups({ silent = false } = {}) {
   try {
     const result = await verifyAndLoadData(state.auth.nome, state.auth.password);
     state.cleanups = result.cleanups;
+    state.reports = result.reports || [];
     saveCachedCleanups(state.cleanups);
+    saveCachedReports(state.reports);
+    updateOpenReportsBadge();
     renderActiveDataView();
     if (!silent) {
-      showToast(`Dati aggiornati (${state.cleanups.length} raccolte).`, 'success');
+      showToast(`Dati aggiornati (${state.cleanups.length} raccolte · ${state.reports.length} segnalazioni).`, 'success');
     }
   } catch (err) {
     if (err.isAuthError) {
@@ -534,7 +692,12 @@ function switchView(view, moveFocus = true) {
   } else if (isCommunity) {
     renderCommunityView();
     window.setTimeout(() => {
-      if (communityMapState.map) {
+      if (state.communityTab === 'reports') {
+        if (reportsMapState.map) {
+          reportsMapState.map.invalidateSize();
+          renderReportsMap(getFilteredReports());
+        }
+      } else if (communityMapState.map) {
         communityMapState.map.invalidateSize();
         renderCommunityMap(getFilteredCommunityCleanups());
       }
@@ -548,14 +711,182 @@ function switchView(view, moveFocus = true) {
 }
 
 /* ==========================================================================
-   Location, Place Autocomplete (Nominatim) & Reverse Geocoding
+   Location, Reusable Place Autocomplete (Nominatim) & Reverse Geocoding
    ========================================================================== */
+
+function createPlaceAutocompleteController({ inputEl, statusEl, listEl, onSelect }) {
+  let timer = null;
+  let abortCtrl = null;
+  let items = [];
+  let activeIndex = -1;
+
+  function close() {
+    items = [];
+    activeIndex = -1;
+    listEl.hidden = true;
+    listEl.replaceChildren();
+    inputEl.setAttribute('aria-expanded', 'false');
+  }
+
+  function cancelPending() {
+    if (timer) {
+      window.clearTimeout(timer);
+      timer = null;
+    }
+    if (abortCtrl) {
+      abortCtrl.abort();
+      abortCtrl = null;
+    }
+    statusEl.hidden = true;
+    close();
+  }
+
+  function select(item) {
+    if (!item) return;
+    inputEl.value = item.label;
+    close();
+    onSelect(item);
+  }
+
+  function render(nextItems) {
+    items = nextItems || [];
+    activeIndex = -1;
+    if (items.length === 0) {
+      close();
+      return;
+    }
+
+    listEl.replaceChildren(
+      ...items.map((item, idx) => {
+        const li = document.createElement('li');
+        li.setAttribute('role', 'option');
+        li.setAttribute('aria-selected', 'false');
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'place-suggestion-btn';
+        btn.dataset.index = String(idx);
+
+        const main = document.createElement('span');
+        main.className = 'place-suggestion__main';
+        main.textContent = item.label;
+        btn.append(main);
+
+        if (item.sublabel) {
+          const sub = document.createElement('span');
+          sub.className = 'place-suggestion__sub';
+          sub.textContent = item.sublabel;
+          btn.append(sub);
+        }
+
+        btn.addEventListener('click', () => select(item));
+        li.append(btn);
+        return li;
+      })
+    );
+
+    listEl.hidden = false;
+    inputEl.setAttribute('aria-expanded', 'true');
+  }
+
+  function updateActive(nextIdx) {
+    const buttons = listEl.querySelectorAll('.place-suggestion-btn');
+    if (buttons.length === 0) return;
+    activeIndex = (nextIdx + buttons.length) % buttons.length;
+    buttons.forEach((btn, idx) => {
+      const active = idx === activeIndex;
+      btn.classList.toggle('is-active', active);
+      btn.parentElement?.setAttribute('aria-selected', String(active));
+      if (active) btn.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  function schedule(rawQuery) {
+    const query = String(rawQuery || '').trim();
+    if (timer) {
+      window.clearTimeout(timer);
+      timer = null;
+    }
+    if (abortCtrl) {
+      abortCtrl.abort();
+      abortCtrl = null;
+    }
+
+    if (query.length < 3) {
+      statusEl.hidden = true;
+      close();
+      return;
+    }
+
+    const cacheKey = query.toLowerCase();
+    if (placeSearchCache.has(cacheKey)) {
+      statusEl.hidden = true;
+      render(placeSearchCache.get(cacheKey));
+      return;
+    }
+
+    timer = window.setTimeout(async () => {
+      timer = null;
+      if (!navigator.onLine) {
+        statusEl.hidden = true;
+        close();
+        return;
+      }
+
+      abortCtrl = new AbortController();
+      statusEl.hidden = false;
+
+      try {
+        const results = await searchPlaces(query, { signal: abortCtrl.signal });
+        if (placeSearchCache.size >= 30) {
+          const firstKey = placeSearchCache.keys().next().value;
+          placeSearchCache.delete(firstKey);
+        }
+        placeSearchCache.set(cacheKey, results);
+
+        if (inputEl.value.trim().toLowerCase() === cacheKey) {
+          render(results);
+        }
+      } catch (err) {
+        if (err?.name !== 'AbortError') {
+          close();
+        }
+      } finally {
+        statusEl.hidden = true;
+      }
+    }, 420);
+  }
+
+  inputEl.addEventListener('input', (e) => schedule(e.target.value));
+  inputEl.addEventListener('keydown', (e) => {
+    if (listEl.hidden || items.length === 0) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      updateActive(activeIndex + 1);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      updateActive(activeIndex <= 0 ? items.length - 1 : activeIndex - 1);
+    } else if (e.key === 'Enter' && activeIndex >= 0) {
+      e.preventDefault();
+      select(items[activeIndex]);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+    }
+  });
+
+  return { close, cancelPending };
+}
+
+let cleanupPlaceAutocomplete = null;
+let reportPlaceAutocomplete = null;
 
 function updateLocationUI() {
   const { lat, lng, source } = state.location;
 
   if (lat !== null && lng !== null) {
     els.coordsDisplay.textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+    els.gpsDeniedBox.hidden = true;
 
     const labels = {
       exif: 'GPS da foto (EXIF)',
@@ -572,146 +903,8 @@ function updateLocationUI() {
   }
 }
 
-function closePlaceSuggestions() {
-  placeSuggestionsItems = [];
-  placeActiveIndex = -1;
-  els.placeSuggestions.hidden = true;
-  els.placeSuggestions.replaceChildren();
-  els.fieldLuogo.setAttribute('aria-expanded', 'false');
-}
-
-function selectPlaceSuggestion(item) {
-  if (!item) return;
-  els.fieldLuogo.value = item.label;
-  closePlaceSuggestions();
-  applyCoordinates(item.lat, item.lng, 'search', { autoGeocode: false });
-  showToast('Luogo e coordinate impostati dalla ricerca.', 'success');
-}
-
-function renderPlaceSuggestions(items) {
-  placeSuggestionsItems = items;
-  placeActiveIndex = -1;
-
-  if (!items || items.length === 0) {
-    closePlaceSuggestions();
-    return;
-  }
-
-  els.placeSuggestions.replaceChildren(
-    ...items.map((item, idx) => {
-      const li = document.createElement('li');
-      li.setAttribute('role', 'option');
-      li.setAttribute('aria-selected', 'false');
-
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'place-suggestion-btn';
-      btn.dataset.index = String(idx);
-
-      const main = document.createElement('span');
-      main.className = 'place-suggestion__main';
-      main.textContent = item.label;
-
-      btn.append(main);
-      if (item.sublabel) {
-        const sub = document.createElement('span');
-        sub.className = 'place-suggestion__sub';
-        sub.textContent = item.sublabel;
-        btn.append(sub);
-      }
-
-      btn.addEventListener('click', () => selectPlaceSuggestion(item));
-      li.append(btn);
-      return li;
-    })
-  );
-
-  els.placeSuggestions.hidden = false;
-  els.fieldLuogo.setAttribute('aria-expanded', 'true');
-}
-
-function updateActivePlaceSuggestion(nextIdx) {
-  const buttons = els.placeSuggestions.querySelectorAll('.place-suggestion-btn');
-  if (buttons.length === 0) return;
-
-  placeActiveIndex = (nextIdx + buttons.length) % buttons.length;
-  buttons.forEach((btn, idx) => {
-    const active = idx === placeActiveIndex;
-    btn.classList.toggle('is-active', active);
-    btn.parentElement?.setAttribute('aria-selected', String(active));
-    if (active) {
-      btn.scrollIntoView({ block: 'nearest' });
-    }
-  });
-}
-
-function schedulePlaceSearch(rawQuery) {
-  const query = String(rawQuery || '').trim();
-  if (placeSearchTimer) {
-    window.clearTimeout(placeSearchTimer);
-    placeSearchTimer = null;
-  }
-  if (placeSearchAbort) {
-    placeSearchAbort.abort();
-    placeSearchAbort = null;
-  }
-
-  if (query.length < 3) {
-    els.placeSearchStatus.hidden = true;
-    closePlaceSuggestions();
-    return;
-  }
-
-  const cacheKey = query.toLowerCase();
-  if (placeSearchCache.has(cacheKey)) {
-    els.placeSearchStatus.hidden = true;
-    renderPlaceSuggestions(placeSearchCache.get(cacheKey));
-    return;
-  }
-
-  placeSearchTimer = window.setTimeout(async () => {
-    placeSearchTimer = null;
-    if (!navigator.onLine) {
-      els.placeSearchStatus.hidden = true;
-      closePlaceSuggestions();
-      return;
-    }
-
-    placeSearchAbort = new AbortController();
-    els.placeSearchStatus.hidden = false;
-
-    try {
-      const results = await searchPlaces(query, { signal: placeSearchAbort.signal });
-      if (placeSearchCache.size >= 30) {
-        const firstKey = placeSearchCache.keys().next().value;
-        placeSearchCache.delete(firstKey);
-      }
-      placeSearchCache.set(cacheKey, results);
-
-      if (els.fieldLuogo.value.trim().toLowerCase() === cacheKey) {
-        renderPlaceSuggestions(results);
-      }
-    } catch (err) {
-      if (err?.name !== 'AbortError') {
-        closePlaceSuggestions();
-      }
-    } finally {
-      els.placeSearchStatus.hidden = true;
-    }
-  }, 420);
-}
-
 async function applyCoordinates(lat, lng, source, { autoGeocode = true } = {}) {
-  if (placeSearchTimer) {
-    window.clearTimeout(placeSearchTimer);
-    placeSearchTimer = null;
-  }
-  if (placeSearchAbort) {
-    placeSearchAbort.abort();
-    placeSearchAbort = null;
-  }
-  els.placeSearchStatus.hidden = true;
-  closePlaceSuggestions();
+  cleanupPlaceAutocomplete?.cancelPending();
 
   state.location = {
     lat: Number(Number(lat).toFixed(6)),
@@ -741,16 +934,88 @@ async function triggerBrowserGps({ silent = false } = {}) {
   setButtonLoading(els.btnGpsNow, true, 'Ricerca GPS...', idleHtml);
   try {
     const pos = await getBrowserLocation();
+    els.gpsDeniedBox.hidden = true;
     await applyCoordinates(pos.lat, pos.lng, 'gps', { autoGeocode: true });
     if (!silent) {
       showToast('Posizione GPS acquisita.', 'success');
     }
   } catch (err) {
+    if (err?.isPermissionDenied) {
+      els.gpsDeniedBox.hidden = false;
+    }
     if (!silent) {
       showToast(err.message, 'error');
     }
   } finally {
     setButtonLoading(els.btnGpsNow, false, '', idleHtml);
+  }
+}
+
+function updateReportLocationUI() {
+  const { lat, lng, source } = state.reportLocation;
+  if (lat !== null && lng !== null) {
+    els.reportCoordsDisplay.textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+    els.reportGpsDeniedBox.hidden = true;
+    const labels = {
+      exif: 'GPS da foto (EXIF)',
+      gps: 'GPS dispositivo',
+      search: 'Ricerca luogo',
+      manual: 'Punto su mappa'
+    };
+    els.reportGpsSourceBadge.textContent = labels[source] || 'Impostata';
+    els.reportGpsSourceBadge.className = 'card__badge card__badge--water';
+  } else {
+    els.reportCoordsDisplay.textContent = 'Coordinate non impostate';
+    els.reportGpsSourceBadge.textContent = 'Da impostare';
+    els.reportGpsSourceBadge.className = 'card__badge';
+  }
+}
+
+async function applyReportCoordinates(lat, lng, source, { autoGeocode = true } = {}) {
+  reportPlaceAutocomplete?.cancelPending();
+
+  state.reportLocation = {
+    lat: Number(Number(lat).toFixed(6)),
+    lng: Number(Number(lng).toFixed(6)),
+    source
+  };
+  updateReportLocationUI();
+
+  if (autoGeocode) {
+    const prevPlaceholder = els.fieldReportLuogo.placeholder;
+    els.fieldReportLuogo.placeholder = 'Ricerca nome del luogo su OpenStreetMap...';
+    try {
+      const placeName = await reverseGeocode(state.reportLocation.lat, state.reportLocation.lng);
+      els.fieldReportLuogo.value = placeName;
+    } catch {
+      if (!els.fieldReportLuogo.value.trim()) {
+        els.fieldReportLuogo.value = `${state.reportLocation.lat.toFixed(4)}, ${state.reportLocation.lng.toFixed(4)}`;
+      }
+    } finally {
+      els.fieldReportLuogo.placeholder = prevPlaceholder;
+    }
+  }
+}
+
+async function triggerReportBrowserGps({ silent = false } = {}) {
+  const idleHtml = '<span aria-hidden="true">🧭</span><span>Usa GPS attuale</span>';
+  setButtonLoading(els.btnReportGpsNow, true, 'Ricerca GPS...', idleHtml);
+  try {
+    const pos = await getBrowserLocation();
+    els.reportGpsDeniedBox.hidden = true;
+    await applyReportCoordinates(pos.lat, pos.lng, 'gps', { autoGeocode: true });
+    if (!silent) {
+      showToast('Posizione GPS della segnalazione acquisita.', 'success');
+    }
+  } catch (err) {
+    if (err?.isPermissionDenied) {
+      els.reportGpsDeniedBox.hidden = false;
+    }
+    if (!silent) {
+      showToast(err.message, 'error');
+    }
+  } finally {
+    setButtonLoading(els.btnReportGpsNow, false, '', idleHtml);
   }
 }
 
@@ -936,6 +1201,135 @@ function clearPhotoState() {
   renderPhotosUI();
 }
 
+function renderHazardBanner(bannerEl, listEl, hazards) {
+  const list = Array.isArray(hazards) ? hazards.filter(Boolean) : [];
+  if (list.length === 0) {
+    bannerEl.hidden = true;
+    listEl.replaceChildren();
+    return;
+  }
+  listEl.replaceChildren(
+    ...list.map((h) => {
+      const li = document.createElement('li');
+      li.textContent = h;
+      return li;
+    })
+  );
+  bannerEl.hidden = false;
+}
+
+function showAiFeedback(el, message, kind = 'success') {
+  const clsMap = {
+    success: 'ai-feedback ai-feedback--success',
+    warning: 'ai-feedback ai-feedback--warning',
+    ratelimit: 'ai-feedback ai-feedback--ratelimit',
+    error: 'ai-feedback ai-feedback--error'
+  };
+  el.className = clsMap[kind] || 'ai-feedback';
+  el.textContent = message;
+  el.hidden = false;
+}
+
+function setNewEntryMode(mode) {
+  const isReport = mode === 'report';
+  if (isReport && state.editingCleanupId) {
+    cancelEditCleanup();
+  }
+  state.newEntryMode = isReport ? 'report' : 'cleanup';
+
+  els.tabEntryCleanup.setAttribute('aria-pressed', String(!isReport));
+  els.tabEntryReport.setAttribute('aria-pressed', String(isReport));
+  els.cleanupForm.hidden = isReport;
+  els.reportForm.hidden = !isReport;
+  els.editCleanupBanner.hidden = isReport || !state.editingCleanupId;
+
+  if (isReport) {
+    els.headingNew.textContent = 'Nuova Segnalazione';
+    els.headingNewSubtitle.textContent = 'Segnala rifiuti abbandonati che richiedono un intervento futuro.';
+  } else if (state.editingCleanupId) {
+    els.headingNew.textContent = 'Modifica Raccolta';
+    els.headingNewSubtitle.textContent = 'Aggiorna i dati della tua raccolta salvata.';
+  } else {
+    els.headingNew.textContent = 'Nuova Raccolta';
+    els.headingNewSubtitle.textContent = 'Scatta, usa la modalità Sacchi o inserisci i dati a mano.';
+  }
+}
+
+function setCleanupInputMode(mode) {
+  const isBags = mode === 'bags';
+  state.cleanupInputMode = isBags ? 'bags' : 'photo';
+  els.tabCleanupPhoto.setAttribute('aria-pressed', String(!isBags));
+  els.tabCleanupBags.setAttribute('aria-pressed', String(isBags));
+  els.panelCleanupPhoto.hidden = isBags;
+  els.panelCleanupBags.hidden = !isBags;
+}
+
+function applyCleanupAiResult(result, { feedbackEl, sourceLabel, hadManualValues }) {
+  // Aggiorna automaticamente il selettore Ambiente se riconosciuto dall'IA
+  let detectedEnvApplied = null;
+  if (result.ambiente) {
+    const radio = els.cleanupForm.querySelector(`input[name="ambiente"][value="${CSS.escape(result.ambiente)}"]`);
+    if (radio) {
+      radio.checked = true;
+      detectedEnvApplied = result.ambiente;
+    }
+  }
+
+  renderHazardBanner(els.cleanupHazardBanner, els.cleanupHazardList, result.materialiPericolosi);
+
+  if (result.contieneRifiuti === false) {
+    if (!hadManualValues) {
+      els.countPlastica.value = '0';
+      els.countMetallo.value = '0';
+      els.countVetro.value = '0';
+      els.countMozziconi.value = '0';
+      els.countIndifferenziato.value = '0';
+      els.fieldPeso.value = '0';
+    }
+
+    updateLiveImpactPreview();
+
+    const descNote = result.descrizione ? ` (${result.descrizione})` : '';
+    const preserveNote = hadManualValues
+      ? ' I valori già inseriti manualmente non sono stati sovrascritti.'
+      : ' Tutti i contatori e il peso sono stati impostati a 0.';
+
+    showAiFeedback(
+      feedbackEl,
+      `L'IA non ha rilevato rifiuti${descNote}.${preserveNote}`,
+      'warning'
+    );
+    showToast("L'IA non ha rilevato rifiuti.", 'info');
+    return;
+  }
+
+  els.countPlastica.value = String(result.plastica);
+  els.countMetallo.value = String(result.metallo);
+  els.countVetro.value = String(result.vetro);
+  els.countMozziconi.value = String(result.mozziconi);
+  els.countIndifferenziato.value = String(result.indifferenziato);
+
+  if (result.peso_kg > 0) {
+    els.fieldPeso.value = formatWeightForInput(result.peso_kg);
+  }
+
+  if (result.descrizione && !els.fieldNote.value.trim()) {
+    els.fieldNote.value = result.descrizione;
+  }
+
+  updateLiveImpactPreview();
+
+  const envSummary = detectedEnvApplied ? ` · Ambiente: ${detectedEnvApplied}` : '';
+  showAiFeedback(
+    feedbackEl,
+    result.descrizione
+      ? `Stima IA${sourceLabel}${envSummary}: ${result.descrizione} — Controlla il peso e modifica i campi se necessario.`
+      : `Stima IA completata${sourceLabel}${envSummary}! Controlla peso e contatori prima di salvare.`,
+    'success'
+  );
+  showToast(`Contatori pre-compilati dall’IA${sourceLabel}.`, 'success');
+}
+
 async function handleAnalyzeWithAi() {
   if (state.photos.length === 0 || !state.auth || state.isAnalyzing) return;
 
@@ -958,80 +1352,83 @@ async function handleAnalyzeWithAi() {
       images: state.photos
     });
 
-    // Registra il numero di foto analizzate dall'IA per il calcolo del bilancio netto
     state.aiCalls += photoCount;
-
-    // Aggiorna automaticamente il selettore Ambiente se riconosciuto dall'IA
-    let detectedEnvApplied = null;
-    if (result.ambiente) {
-      const radio = els.cleanupForm.querySelector(`input[name="ambiente"][value="${CSS.escape(result.ambiente)}"]`);
-      if (radio) {
-        radio.checked = true;
-        detectedEnvApplied = result.ambiente;
-      }
-    }
-
-    if (result.contieneRifiuti === false) {
-      if (!hadManualValues) {
-        els.countPlastica.value = '0';
-        els.countMetallo.value = '0';
-        els.countVetro.value = '0';
-        els.countMozziconi.value = '0';
-        els.countIndifferenziato.value = '0';
-        els.fieldPeso.value = '0';
-      }
-
-      updateLiveImpactPreview();
-
-      const descNote = result.descrizione ? ` (${result.descrizione})` : '';
-      const preserveNote = hadManualValues
-        ? ' I valori già inseriti manualmente non sono stati sovrascritti.'
-        : ' Tutti i contatori e il peso sono stati impostati a 0.';
-
-      els.aiFeedback.className = 'ai-feedback ai-feedback--warning';
-      els.aiFeedback.textContent = `L'IA non ha rilevato rifiuti in questa foto${descNote}.${preserveNote}`;
-      els.aiFeedback.hidden = false;
-      showToast("L'IA non ha rilevato rifiuti in questa foto.", 'info');
-      return;
-    }
-
-    els.countPlastica.value = String(result.plastica);
-    els.countMetallo.value = String(result.metallo);
-    els.countVetro.value = String(result.vetro);
-    els.countMozziconi.value = String(result.mozziconi);
-    els.countIndifferenziato.value = String(result.indifferenziato);
-
-    if (result.peso_kg > 0) {
-      els.fieldPeso.value = formatWeightForInput(result.peso_kg);
-    }
-
-    if (result.descrizione && !els.fieldNote.value.trim()) {
-      els.fieldNote.value = result.descrizione;
-    }
-
-    updateLiveImpactPreview();
-
-    const photoSummary = photoCount > 1 ? ` (${photoCount} foto analizzate)` : '';
-    const envSummary = detectedEnvApplied ? ` · Ambiente: ${detectedEnvApplied}` : '';
-    els.aiFeedback.className = 'ai-feedback ai-feedback--success';
-    els.aiFeedback.textContent = result.descrizione
-      ? `Stima IA${photoSummary}${envSummary}: ${result.descrizione} — Controlla il peso con il dinamometro e modifica i campi se necessario.`
-      : `Stima IA completata${photoSummary}${envSummary}! Controlla il peso con il dinamometro e ritocca i contatori se necessario prima di salvare.`;
-    els.aiFeedback.hidden = false;
-    showToast(
-      photoCount > 1
-        ? `Contatori pre-compilati dall’IA su ${photoCount} foto.`
-        : 'Contatori pre-compilati dall’IA.',
-      'success'
-    );
+    const sourceLabel = photoCount > 1 ? ` (${photoCount} foto)` : '';
+    applyCleanupAiResult(result, {
+      feedbackEl: els.aiFeedback,
+      sourceLabel,
+      hadManualValues
+    });
   } catch (err) {
-    els.aiFeedback.className = 'ai-feedback ai-feedback--error';
-    els.aiFeedback.textContent = err.message || 'Analisi IA non riuscita. Puoi inserire i dati manualmente.';
-    els.aiFeedback.hidden = false;
-    showToast('Analisi IA non riuscita.', 'error');
+    const isRate = Boolean(err?.isRateLimit || err?.errorCode === 'AI_RATE_LIMIT');
+    showAiFeedback(
+      els.aiFeedback,
+      err.message || 'Analisi IA non riuscita. Puoi inserire i dati manualmente.',
+      isRate ? 'ratelimit' : 'error'
+    );
+    showToast(isRate ? 'Servizio IA momentaneamente affollato.' : 'Analisi IA non riuscita.', 'error');
   } finally {
     state.isAnalyzing = false;
     setButtonLoading(els.btnAnalyzeAi, false, '', getAnalyzeIdleHtml());
+  }
+}
+
+async function handleEstimateBag() {
+  if (!state.auth || state.isEstimatingBag) return;
+
+  const pesoVal = state.bagPesoUnknown ? 0 : parseDecimalInput(els.bagPeso.value);
+  const volVal = state.bagVolumeUnknown ? 0 : parseIntInput(els.bagVolume.value);
+  const desc = els.bagDescription.value.trim();
+
+  if (pesoVal <= 0 && volVal <= 0 && desc.length < 3) {
+    showAiFeedback(
+      els.bagAiFeedback,
+      'Indica almeno il peso, il volume del sacco oppure scrivi una breve descrizione del contenuto per permettere una stima sensata.',
+      'warning'
+    );
+    return;
+  }
+
+  const existingVals = readFormMaterials();
+  const existingImpact = calculateImpact(existingVals);
+  const hadManualValues = existingVals.peso_kg > 0 || existingImpact.totalPieces > 0;
+
+  state.isEstimatingBag = true;
+  const idleHtml = '<span aria-hidden="true">✨</span><span>Stima contenuto sacco con IA</span>';
+  setButtonLoading(els.btnEstimateBag, true, 'Stima sacco in corso...', idleHtml);
+  els.bagAiFeedback.hidden = true;
+
+  try {
+    const result = await estimateBag({
+      nome: state.auth.nome,
+      password: state.auth.password,
+      bag: {
+        pesoKg: pesoVal,
+        pesoNonSo: state.bagPesoUnknown || pesoVal <= 0,
+        volumeLitri: volVal,
+        volumeNonSo: state.bagVolumeUnknown || volVal <= 0,
+        contenutoTipo: state.bagContentType,
+        descrizione: desc
+      }
+    });
+
+    state.aiCalls += 1;
+    applyCleanupAiResult(result, {
+      feedbackEl: els.bagAiFeedback,
+      sourceLabel: ' (Sacco)',
+      hadManualValues
+    });
+  } catch (err) {
+    const isRate = Boolean(err?.isRateLimit || err?.errorCode === 'AI_RATE_LIMIT');
+    showAiFeedback(
+      els.bagAiFeedback,
+      err.message || 'Stima IA non riuscita. Puoi compilare i contatori a mano.',
+      isRate ? 'ratelimit' : 'error'
+    );
+    showToast(isRate ? 'Servizio IA momentaneamente affollato.' : 'Stima sacco non riuscita.', 'error');
+  } finally {
+    state.isEstimatingBag = false;
+    setButtonLoading(els.btnEstimateBag, false, '', idleHtml);
   }
 }
 
@@ -1110,13 +1507,36 @@ function updateLiveImpactPreview() {
   });
 }
 
+function resetBagInputs() {
+  state.bagPesoUnknown = false;
+  state.bagVolumeUnknown = true;
+  state.bagContentType = 'Misto';
+  els.bagPeso.value = '';
+  els.btnBagPesoUnknown.setAttribute('aria-pressed', 'false');
+  els.bagVolume.value = '';
+  els.bagVolumePresets.querySelectorAll('[data-bag-vol]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.bagVol === 'unknown'));
+  });
+  els.bagContentTypes.querySelectorAll('[data-bag-type]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.bagType === 'Misto'));
+  });
+  els.bagDescription.value = '';
+  els.bagAiFeedback.hidden = true;
+}
+
 function resetCleanupForm() {
   els.cleanupForm.reset();
   clearPhotoState();
-  closePlaceSuggestions();
+  resetBagInputs();
+  renderHazardBanner(els.cleanupHazardBanner, els.cleanupHazardList, []);
+  cleanupPlaceAutocomplete?.cancelPending();
+  state.editingCleanupId = null;
   state.aiCalls = 0;
   state.location = { lat: null, lng: null, source: null };
   updateLocationUI();
+  els.gpsDeniedBox.hidden = true;
+  els.editCleanupBanner.hidden = true;
+  els.btnSaveCleanup.innerHTML = '<span>Salva Raccolta</span>';
   els.fieldLuogo.value = '';
   els.fieldPeso.value = '0';
   els.countPlastica.value = '0';
@@ -1127,7 +1547,93 @@ function resetCleanupForm() {
   els.fieldNote.value = '';
   els.fieldDatetime.value = toDatetimeLocalValue(new Date());
   els.saveErrorBox.hidden = true;
+  setCleanupInputMode('photo');
+  if (state.newEntryMode === 'cleanup') {
+    els.headingNew.textContent = 'Nuova Raccolta';
+    els.headingNewSubtitle.textContent = 'Scatta, usa la modalità Sacchi o inserisci i dati a mano.';
+  }
   updateLiveImpactPreview();
+}
+
+function startEditCleanup(cleanup) {
+  if (!cleanup || !cleanup.id) return;
+  resetCleanupForm();
+  state.editingCleanupId = cleanup.id;
+  state.aiCalls = Number(cleanup.aiCalls) || 0;
+  setNewEntryMode('cleanup');
+  setCleanupInputMode(cleanup.modalita === 'Sacchi' ? 'bags' : 'photo');
+
+  els.editCleanupBannerText.textContent = `${cleanup.luogo} · ${formatDateTime(cleanup.timestamp)}`;
+  els.editCleanupBanner.hidden = false;
+  els.headingNew.textContent = 'Modifica Raccolta';
+  els.headingNewSubtitle.textContent = 'Aggiorna i campi desiderati e salva le modifiche.';
+  els.btnSaveCleanup.innerHTML = '<span>Salva modifiche</span>';
+
+  els.fieldLuogo.value = cleanup.luogo || '';
+  if (cleanup.lat !== null && cleanup.lng !== null) {
+    state.location = { lat: cleanup.lat, lng: cleanup.lng, source: 'manual' };
+  } else {
+    state.location = { lat: null, lng: null, source: null };
+  }
+  updateLocationUI();
+
+  els.fieldDatetime.value = toDatetimeLocalValue(cleanup.timestamp || new Date());
+  els.fieldPeso.value = formatWeightForInput(cleanup.peso_kg);
+  els.countPlastica.value = String(cleanup.plastica || 0);
+  els.countMetallo.value = String(cleanup.metallo || 0);
+  els.countVetro.value = String(cleanup.vetro || 0);
+  els.countMozziconi.value = String(cleanup.mozziconi || 0);
+  els.countIndifferenziato.value = String(cleanup.indifferenziato || 0);
+  els.fieldNote.value = cleanup.note || '';
+
+  const radio = els.cleanupForm.querySelector(`input[name="ambiente"][value="${CSS.escape(cleanup.ambiente)}"]`);
+  if (radio) radio.checked = true;
+
+  updateLiveImpactPreview();
+  switchView('new', true);
+  showToast('Raccolta caricata in modalità modifica.', 'info');
+}
+
+function cancelEditCleanup() {
+  resetCleanupForm();
+  showToast('Modifica annullata.', 'info');
+}
+
+function openDeleteCleanupDialog(cleanup) {
+  if (!cleanup || !cleanup.id) return;
+  state.pendingDeleteCleanupId = cleanup.id;
+  els.deleteCleanupSummary.textContent = `Vuoi eliminare definitivamente la raccolta a "${cleanup.luogo}" (${formatKg(cleanup.peso_kg)}) del ${formatDateTime(cleanup.timestamp)}?`;
+  els.deleteCleanupDialog.showModal();
+}
+
+async function confirmDeleteCleanup() {
+  const targetId = state.pendingDeleteCleanupId;
+  if (!targetId || !state.auth) return;
+
+  const idleHtml = 'Elimina';
+  setButtonLoading(els.btnConfirmDeleteCleanup, true, 'Elimino...', idleHtml);
+
+  try {
+    await deleteCleanup({
+      nome: state.auth.nome,
+      password: state.auth.password,
+      id: targetId
+    });
+
+    state.cleanups = state.cleanups.filter((c) => c.id !== targetId);
+    saveCachedCleanups(state.cleanups);
+    if (state.editingCleanupId === targetId) {
+      resetCleanupForm();
+    }
+    state.pendingDeleteCleanupId = null;
+    els.deleteCleanupDialog.close();
+    renderActiveDataView();
+    showToast('Raccolta eliminata definitivamente.', 'success');
+  } catch (err) {
+    showToast(err.message || 'Impossibile eliminare la raccolta.', 'error');
+  } finally {
+    setButtonLoading(els.btnConfirmDeleteCleanup, false, '', idleHtml);
+  }
 }
 
 async function handleSaveCleanup(event) {
@@ -1161,6 +1667,9 @@ async function handleSaveCleanup(event) {
       ? `${state.location.lat.toFixed(4)}, ${state.location.lng.toFixed(4)}`
       : ambiente);
 
+  const isEditing = Boolean(state.editingCleanupId);
+  const editId = state.editingCleanupId;
+
   const data = {
     dataOra,
     latitudine: state.location.lat,
@@ -1176,56 +1685,370 @@ async function handleSaveCleanup(event) {
     co2RisparmiataKg: impact.co2_kg,
     acquaSalvataLitri: impact.acqua_litri,
     chiamateIA: state.aiCalls,
+    modalita: state.cleanupInputMode === 'bags' ? 'Sacchi' : 'Foto/Manuale',
     note: els.fieldNote.value.trim()
   };
 
   state.isSaving = true;
-  const idleHtml = '<span>Salva Raccolta</span>';
-  setButtonLoading(els.btnSaveCleanup, true, 'Salvataggio in corso...', idleHtml);
+  const idleHtml = isEditing ? '<span>Salva modifiche</span>' : '<span>Salva Raccolta</span>';
+  setButtonLoading(els.btnSaveCleanup, true, isEditing ? 'Aggiornamento...' : 'Salvataggio in corso...', idleHtml);
 
   try {
-    await saveCleanup({
-      nome: state.auth.nome,
-      password: state.auth.password,
-      data
-    });
+    if (isEditing) {
+      await updateCleanup({
+        nome: state.auth.nome,
+        password: state.auth.password,
+        id: editId,
+        data
+      });
 
-    // Inserimento ottimistico immediato seguito da sincronizzazione completa
-    const optimisticRecord = normalizeCleanupRecord({
-      ...data,
-      Utente: state.auth.nome
-    });
-    state.cleanups = [optimisticRecord, ...state.cleanups];
-    saveCachedCleanups(state.cleanups);
+      const updatedRecord = normalizeCleanupRecord({
+        ...data,
+        ID: editId,
+        Utente: state.auth.nome
+      });
+      state.cleanups = state.cleanups.map((c) => (c.id === editId ? updatedRecord : c));
+      saveCachedCleanups(state.cleanups);
+      resetCleanupForm();
+      showToast('Raccolta aggiornata con successo!', 'success');
+      switchView('personal', true);
+      refreshCleanups({ silent: true });
+    } else {
+      const savedRes = await saveCleanup({
+        nome: state.auth.nome,
+        password: state.auth.password,
+        data
+      });
 
-    resetCleanupForm();
-    showToast('Raccolta salvata! Grazie per aver ripulito la natura.', 'success');
-    switchView('personal', true);
-    refreshCleanups({ silent: true });
+      const optimisticRecord = normalizeCleanupRecord({
+        ...data,
+        ID: savedRes?.id || `RC-${Date.now()}`,
+        Utente: state.auth.nome
+      });
+      state.cleanups = [optimisticRecord, ...state.cleanups];
+      saveCachedCleanups(state.cleanups);
+
+      resetCleanupForm();
+      showToast('Raccolta salvata! Grazie per aver ripulito la natura.', 'success');
+      switchView('personal', true);
+      refreshCleanups({ silent: true });
+    }
   } catch (err) {
     els.saveErrorBox.textContent = err.message || 'Impossibile salvare la raccolta. Controlla la connessione e riprova.';
     els.saveErrorBox.hidden = false;
     showToast('Errore nel salvataggio.', 'error');
   } finally {
     state.isSaving = false;
-    setButtonLoading(els.btnSaveCleanup, false, '', idleHtml);
+    setButtonLoading(els.btnSaveCleanup, false, '', state.editingCleanupId ? '<span>Salva modifiche</span>' : '<span>Salva Raccolta</span>');
   }
 }
 
 /* ==========================================================================
-   Manual Map Picker Dialog (Leaflet)
+   Segnalazioni (Rifiuti non raccolti) — Form, IA & Invio
    ========================================================================== */
 
-function openMapPicker() {
+function renderReportPhotosUI() {
+  const photos = state.reportPhotos;
+  const count = photos.length;
+
+  if (count === 0) {
+    els.reportPhotoGrid.replaceChildren();
+    els.reportPhotoPreviewBox.hidden = true;
+    els.reportExifBadge.hidden = true;
+    return;
+  }
+
+  els.reportPhotoGrid.classList.toggle('photo-grid--single', count === 1);
+  els.reportPhotoGrid.replaceChildren(
+    ...photos.map((photo, idx) => {
+      const card = document.createElement('div');
+      card.className = 'photo-thumb';
+
+      const img = document.createElement('img');
+      img.className = 'photo-preview-img';
+      img.src = photo.dataUrl;
+      img.alt = `Foto segnalazione ${idx + 1} di ${count}`;
+
+      const badge = document.createElement('span');
+      badge.className = 'photo-thumb__badge tnum';
+      badge.textContent = photo.exif?.hasGps ? `#${idx + 1} · 📍` : `#${idx + 1}`;
+
+      const sizeBadge = document.createElement('span');
+      sizeBadge.className = 'photo-thumb__size tnum';
+      sizeBadge.textContent = `${photo.sizeKB} KB`;
+
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'photo-thumb__remove';
+      removeBtn.setAttribute('aria-label', `Rimuovi foto segnalazione ${idx + 1}`);
+      removeBtn.textContent = '✕';
+      removeBtn.addEventListener('click', () => {
+        state.reportPhotos = state.reportPhotos.filter((p) => p.id !== photo.id);
+        renderReportPhotosUI();
+      });
+
+      card.append(img, badge, sizeBadge, removeBtn);
+      return card;
+    })
+  );
+
+  const totalKB = photos.reduce((sum, p) => sum + (p.sizeKB || 0), 0);
+  els.reportPhotoMeta.textContent =
+    count === 1
+      ? `1/${MAX_PHOTOS} foto · ${totalKB} KB`
+      : `${count}/${MAX_PHOTOS} foto · ${totalKB} KB totali`;
+  els.btnRemoveReportPhotos.textContent = count === 1 ? 'Rimuovi' : 'Rimuovi tutte';
+  els.reportPhotoPreviewBox.hidden = false;
+
+  const anyGps = photos.some((p) => p.exif?.hasGps);
+  els.reportExifBadge.textContent = anyGps ? `${count}/${MAX_PHOTOS} · EXIF GPS` : `${count}/${MAX_PHOTOS} foto`;
+  els.reportExifBadge.className = anyGps ? 'card__badge card__badge--water' : 'card__badge card__badge--amber';
+  els.reportExifBadge.hidden = false;
+}
+
+async function handleReportPhotosSelected(event) {
+  const inputEl = event.target;
+  const files = Array.from(inputEl.files || []);
+  if (files.length === 0) return;
+
+  try {
+    const remaining = MAX_PHOTOS - state.reportPhotos.length;
+    if (remaining <= 0) {
+      showToast(`Massimo ${MAX_PHOTOS} foto per segnalazione.`, 'error');
+      return;
+    }
+
+    const filesToProcess = files.slice(0, remaining);
+    const hadBefore = state.reportPhotos.length > 0;
+    const newlyAdded = [];
+
+    for (const file of filesToProcess) {
+      try {
+        const processed = await processPhotoFile(file);
+        const item = { id: nextPhotoId++, ...processed };
+        state.reportPhotos.push(item);
+        newlyAdded.push(item);
+        renderReportPhotosUI();
+      } catch (err) {
+        console.warn('Errore foto segnalazione:', err);
+      }
+    }
+
+    if (newlyAdded.length === 0) {
+      showToast('Impossibile leggere le immagini selezionate.', 'error');
+      return;
+    }
+
+    const withGps = newlyAdded.find((p) => p.exif?.hasGps);
+    if (state.reportLocation.lat === null && withGps) {
+      await applyReportCoordinates(withGps.exif.lat, withGps.exif.lng, 'exif', { autoGeocode: true });
+      showToast('Coordinate segnalazione estratte dalla foto!', 'success');
+    } else if (!hadBefore && state.reportLocation.lat === null) {
+      await triggerReportBrowserGps({ silent: false });
+    }
+  } finally {
+    inputEl.value = '';
+  }
+}
+
+function renderReportEquipmentChips(list) {
+  const items = Array.isArray(list) ? list.filter(Boolean) : [];
+  if (items.length === 0) {
+    els.reportEquipmentChips.hidden = true;
+    els.reportEquipmentChips.replaceChildren();
+    return;
+  }
+  els.reportEquipmentChips.replaceChildren(
+    ...items.map((eq) => {
+      const span = document.createElement('span');
+      span.className = 'mini-chip mini-chip--equip';
+      span.textContent = `🧰 ${eq}`;
+      return span;
+    })
+  );
+  els.reportEquipmentChips.hidden = false;
+}
+
+async function handleAnalyzeReport() {
+  if (!state.auth || state.isAnalyzingReport) return;
+  const userDesc = els.fieldReportDesc.value.trim();
+  if (state.reportPhotos.length === 0 && userDesc.length < 3) {
+    showAiFeedback(
+      els.reportAiFeedback,
+      'Aggiungi almeno una foto oppure scrivi una breve descrizione del rifiuto per avviare l’analisi IA.',
+      'warning'
+    );
+    return;
+  }
+
+  state.isAnalyzingReport = true;
+  const idleHtml = '<span aria-hidden="true">✨</span><span>Analizza segnalazione con IA</span>';
+  setButtonLoading(els.btnAnalyzeReport, true, 'Analisi segnalazione IA...', idleHtml);
+  els.reportAiFeedback.hidden = true;
+
+  try {
+    const result = await analyzeReport({
+      nome: state.auth.nome,
+      password: state.auth.password,
+      images: state.reportPhotos,
+      descrizione: userDesc
+    });
+
+    state.reportAiCalls += Math.max(1, state.reportPhotos.length);
+    state.reportHazards = result.materialiPericolosi || [];
+    renderHazardBanner(els.reportHazardBanner, els.reportHazardList, state.reportHazards);
+
+    if (result.contieneRifiuti === false) {
+      showAiFeedback(
+        els.reportAiFeedback,
+        `L'IA non ha rilevato rifiuti da recuperare${result.descrizione ? ` (${result.descrizione})` : ''}.`,
+        'warning'
+      );
+      return;
+    }
+
+    if (result.descrizione) {
+      els.fieldReportDesc.value = result.descrizione;
+    }
+    if (result.attrezzaturaConsigliata.length > 0) {
+      els.fieldReportEquipment.value = result.attrezzaturaConsigliata.join('; ');
+      renderReportEquipmentChips(result.attrezzaturaConsigliata);
+    }
+
+    showAiFeedback(
+      els.reportAiFeedback,
+      'Analisi completata! Descrizione e attrezzatura consigliata sono state pre-compilate (sempre modificabili).',
+      'success'
+    );
+    showToast('Segnalazione analizzata dall’IA.', 'success');
+  } catch (err) {
+    const isRate = Boolean(err?.isRateLimit || err?.errorCode === 'AI_RATE_LIMIT');
+    showAiFeedback(
+      els.reportAiFeedback,
+      err.message || 'Analisi IA non riuscita. Compila la descrizione manualmente.',
+      isRate ? 'ratelimit' : 'error'
+    );
+    showToast(isRate ? 'Servizio IA momentaneamente affollato.' : 'Analisi segnalazione non riuscita.', 'error');
+  } finally {
+    state.isAnalyzingReport = false;
+    setButtonLoading(els.btnAnalyzeReport, false, '', idleHtml);
+  }
+}
+
+function resetReportForm() {
+  els.reportForm.reset();
+  state.reportPhotos = [];
+  state.reportAiCalls = 0;
+  state.reportHazards = [];
+  state.reportLocation = { lat: null, lng: null, source: null };
+  reportPlaceAutocomplete?.cancelPending();
+  renderReportPhotosUI();
+  updateReportLocationUI();
+  renderHazardBanner(els.reportHazardBanner, els.reportHazardList, []);
+  renderReportEquipmentChips([]);
+  els.reportAiFeedback.hidden = true;
+  els.reportGpsDeniedBox.hidden = true;
+  els.reportSaveError.hidden = true;
+}
+
+async function handleSaveReport(event) {
+  event.preventDefault();
+  if (!state.auth || state.isSavingReport) return;
+
+  els.reportSaveError.hidden = true;
+  const descrizione = els.fieldReportDesc.value.trim();
+  if (descrizione.length < 3) {
+    els.reportSaveError.textContent = 'Inserisci una breve descrizione dei rifiuti da segnalare (almeno 3 caratteri).';
+    els.reportSaveError.hidden = false;
+    els.fieldReportDesc.focus();
+    return;
+  }
+
+  const luogo =
+    els.fieldReportLuogo.value.trim() ||
+    (state.reportLocation.lat !== null && state.reportLocation.lng !== null
+      ? `${state.reportLocation.lat.toFixed(4)}, ${state.reportLocation.lng.toFixed(4)}`
+      : 'Località non indicata');
+
+  const equipmentArr = els.fieldReportEquipment.value
+    .split(/\s*[;,\n]\s*/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const data = {
+    dataOra: new Date().toISOString(),
+    latitudine: state.reportLocation.lat,
+    longitudine: state.reportLocation.lng,
+    luogo,
+    descrizione,
+    attrezzaturaConsigliata: equipmentArr,
+    materialiPericolosi: state.reportHazards,
+    chiamateIA: state.reportAiCalls,
+    note: els.fieldReportNote.value.trim()
+  };
+
+  state.isSavingReport = true;
+  const idleHtml = '<span>Invia Segnalazione</span>';
+  setButtonLoading(els.btnSaveReport, true, 'Invio segnalazione...', idleHtml);
+
+  try {
+    const res = await saveReport({
+      nome: state.auth.nome,
+      password: state.auth.password,
+      data
+    });
+
+    const optimisticReport = normalizeReportRecord({
+      ID: res?.id || `SG-${Date.now()}`,
+      DataOra: data.dataOra,
+      Utente: state.auth.nome,
+      Latitudine: data.latitudine,
+      Longitudine: data.longitudine,
+      Luogo: data.luogo,
+      Descrizione: data.descrizione,
+      Stato: 'Aperta',
+      AttrezzaturaConsigliata: data.attrezzaturaConsigliata,
+      MaterialiPericolosi: data.materialiPericolosi,
+      ChiamateIA: data.chiamateIA,
+      Note: data.note
+    });
+    state.reports = [optimisticReport, ...state.reports];
+    saveCachedReports(state.reports);
+    updateOpenReportsBadge();
+
+    resetReportForm();
+    state.communityTab = 'reports';
+    showToast('Segnalazione inviata alla community!', 'success');
+    switchView('community', true);
+    refreshCleanups({ silent: true });
+  } catch (err) {
+    els.reportSaveError.textContent = err.message || 'Impossibile inviare la segnalazione.';
+    els.reportSaveError.hidden = false;
+    showToast('Errore invio segnalazione.', 'error');
+  } finally {
+    state.isSavingReport = false;
+    setButtonLoading(els.btnSaveReport, false, '', idleHtml);
+  }
+}
+
+/* ==========================================================================
+   Manual Map Picker Dialog (Leaflet — condiviso tra Raccolta e Segnalazione)
+   ========================================================================== */
+
+function openMapPicker(target = 'cleanup') {
+  state.mapPickerTarget = target === 'report' ? 'report' : 'cleanup';
+  const focusInput = state.mapPickerTarget === 'report' ? els.fieldReportLuogo : els.fieldLuogo;
+  const loc = state.mapPickerTarget === 'report' ? state.reportLocation : state.location;
+
   if (!window.L) {
     showToast('Libreria mappa non disponibile offline. Digita il nome del luogo qui sotto.', 'error');
-    els.fieldLuogo.focus();
+    focusInput.focus();
     return;
   }
 
   pickerTempCoords =
-    state.location.lat !== null && state.location.lng !== null
-      ? { lat: state.location.lat, lng: state.location.lng }
+    loc.lat !== null && loc.lng !== null
+      ? { lat: loc.lat, lng: loc.lng }
       : null;
 
   els.btnConfirmPicker.disabled = !pickerTempCoords;
@@ -1435,11 +2258,59 @@ function renderPersonalView() {
     cleanups: mine,
     mapState: personalMapState,
     mapEl: els.personalMapEl,
-    privacyMode: false
+    privacyMode: false,
+    allowActions: true
   });
 }
 
+function getFilteredReports() {
+  if (state.reportStatusFilter === 'all') return state.reports;
+  return state.reports.filter((r) => r.stato !== 'Risolta');
+}
+
+function setCommunityTab(tab) {
+  const isReports = tab === 'reports';
+  state.communityTab = isReports ? 'reports' : 'cleanups';
+  els.tabCommunityCleanups.setAttribute('aria-pressed', String(!isReports));
+  els.tabCommunityReports.setAttribute('aria-pressed', String(isReports));
+  els.communityCleanupsPanel.hidden = isReports;
+  els.communityReportsPanel.hidden = !isReports;
+
+  if (isReports) {
+    renderCommunityReportsView();
+    window.setTimeout(() => {
+      if (reportsMapState.map) {
+        reportsMapState.map.invalidateSize();
+        renderReportsMap(getFilteredReports());
+      }
+    }, 80);
+  } else {
+    renderCommunityCleanupsSubView();
+    window.setTimeout(() => {
+      if (communityMapState.map) {
+        communityMapState.map.invalidateSize();
+        renderCommunityMap(getFilteredCommunityCleanups());
+      }
+    }, 80);
+  }
+}
+
 function renderCommunityView() {
+  updateOpenReportsBadge();
+  const isReports = state.communityTab === 'reports';
+  els.tabCommunityCleanups.setAttribute('aria-pressed', String(!isReports));
+  els.tabCommunityReports.setAttribute('aria-pressed', String(isReports));
+  els.communityCleanupsPanel.hidden = isReports;
+  els.communityReportsPanel.hidden = !isReports;
+
+  if (isReports) {
+    renderCommunityReportsView();
+  } else {
+    renderCommunityCleanupsSubView();
+  }
+}
+
+function renderCommunityCleanupsSubView() {
   syncTimeFilterChips('community', state.communityTimeFilter);
   const all = getFilteredCommunityCleanups();
   const stats = computeSummaryStats(all);
@@ -1483,8 +2354,232 @@ function renderCommunityView() {
     cleanups: all,
     mapState: communityMapState,
     mapEl: els.communityMapEl,
-    privacyMode: true
+    privacyMode: true,
+    allowActions: false
   });
+}
+
+function buildReportPinIcon(isResolved) {
+  return window.L.divIcon({
+    className: '',
+    html: `<div class="cleanup-pin ${isResolved ? 'cleanup-pin--report-resolved' : 'cleanup-pin--report-open'}"><span class="cleanup-pin__dot"></span></div>`,
+    iconSize: [30, 30],
+    iconAnchor: [15, 30],
+    popupAnchor: [0, -28]
+  });
+}
+
+function buildReportPopupHtml(r) {
+  const displayPlace = extractComuneForCommunity(r.luogo);
+  const isResolved = r.stato === 'Risolta';
+  return `
+    <div>
+      <p class="popup-title">${escapeHtml(displayPlace)}</p>
+      <p class="popup-meta">
+        <strong>${escapeHtml(isResolved ? 'Risolta' : 'Aperta')}</strong> · Segnalata da ${escapeHtml(r.nome)}<br>
+        ${escapeHtml(formatDateTime(r.timestamp))}
+      </p>
+      <p class="popup-meta" style="margin-bottom:6px;color:#122117;">${escapeHtml(r.descrizione)}</p>
+      ${r.materialiPericolosi.length ? `<p class="popup-meta" style="color:#8a1c14;font-weight:700;margin-bottom:4px;">⚠️ ${escapeHtml(r.materialiPericolosi.join(', '))}</p>` : ''}
+      ${r.attrezzaturaConsigliata.length ? `<p class="popup-meta" style="margin-bottom:0;">🧰 ${escapeHtml(r.attrezzaturaConsigliata.join(' · '))}</p>` : ''}
+    </div>
+  `;
+}
+
+function renderReportsMap(reports) {
+  const geotagged = reports.filter((r) => r.lat !== null && r.lng !== null);
+  els.reportsMapPinsBadge.textContent = `${geotagged.length} pin`;
+  els.reportsMapEmptyNote.hidden = geotagged.length > 0;
+  els.reportsMapEmptyNote.textContent = 'Nessuna segnalazione geotaggata in questo filtro.';
+
+  if (!window.L) {
+    els.reportsMapEmptyNote.hidden = false;
+    els.reportsMapEmptyNote.textContent = 'Mappa non disponibile senza connessione internet.';
+    return;
+  }
+
+  if (!reportsMapState.map) {
+    reportsMapState.map = window.L.map(els.reportsMapEl, { zoomControl: true }).setView([42.5, 12.5], 5);
+    window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 19
+    }).addTo(reportsMapState.map);
+    reportsMapState.layer = window.L.layerGroup().addTo(reportsMapState.map);
+  }
+
+  reportsMapState.layer.clearLayers();
+  reportsMapState.markersById.clear();
+
+  const bounds = [];
+  for (const r of geotagged) {
+    const isResolved = r.stato === 'Risolta';
+    const displayPlace = extractComuneForCommunity(r.luogo);
+    const marker = window.L.marker([r.lat, r.lng], {
+      icon: buildReportPinIcon(isResolved),
+      title: `${displayPlace} (${r.stato})`
+    });
+    marker.bindPopup(buildReportPopupHtml(r), {
+      maxWidth: 245,
+      autoPanPaddingTopLeft: [48, 16],
+      autoPanPaddingBottomRight: [16, 16]
+    });
+    marker.addTo(reportsMapState.layer);
+    reportsMapState.markersById.set(r.id, marker);
+    bounds.push([r.lat, r.lng]);
+  }
+
+  if (bounds.length === 1) {
+    reportsMapState.map.setView(bounds[0], 13);
+  } else if (bounds.length > 1) {
+    reportsMapState.map.fitBounds(bounds, { padding: [32, 32], maxZoom: 14 });
+  } else {
+    reportsMapState.map.setView([42.5, 12.5], 5);
+  }
+}
+
+async function handleResolveReport(report, btnEl) {
+  if (!state.auth || !report?.id) return;
+  const idleHtml = '✓ Segna come risolta';
+  setButtonLoading(btnEl, true, 'Aggiorno...', idleHtml);
+
+  try {
+    await resolveReport({
+      nome: state.auth.nome,
+      password: state.auth.password,
+      id: report.id
+    });
+
+    state.reports = state.reports.map((r) =>
+      r.id === report.id ? { ...r, stato: 'Risolta' } : r
+    );
+    saveCachedReports(state.reports);
+    updateOpenReportsBadge();
+    renderCommunityReportsView();
+    showToast('Segnalazione segnata come risolta! Grazie!', 'success');
+    refreshCleanups({ silent: true });
+  } catch (err) {
+    showToast(err.message || 'Impossibile aggiornare la segnalazione.', 'error');
+    setButtonLoading(btnEl, false, '', idleHtml);
+  }
+}
+
+function renderCommunityReportsView() {
+  els.reportsStatusFilter.querySelectorAll('[data-report-filter]').forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.reportFilter === state.reportStatusFilter));
+  });
+
+  const filtered = getFilteredReports();
+  const openCount = state.reports.filter((r) => r.stato !== 'Risolta').length;
+  els.communitySubtitle.textContent =
+    openCount > 0
+      ? `${openCount} ${openCount === 1 ? 'zona segnalata' : 'zone segnalate'} in attesa di recupero.`
+      : 'Tutte le segnalazioni della community risultano risolte!';
+
+  renderReportsMap(filtered);
+
+  els.reportsCountBadge.textContent = String(filtered.length);
+  els.reportsEmpty.hidden = filtered.length > 0;
+
+  if (filtered.length === 0) {
+    els.reportsList.replaceChildren();
+    return;
+  }
+
+  els.reportsList.replaceChildren(
+    ...filtered.map((r) => {
+      const isResolved = r.stato === 'Risolta';
+      const li = document.createElement('li');
+      li.className = 'history-item';
+
+      const top = document.createElement('div');
+      top.className = 'history-item__top';
+
+      const info = document.createElement('div');
+      const place = document.createElement('h3');
+      place.className = 'history-item__place';
+      place.textContent = extractComuneForCommunity(r.luogo);
+
+      const meta = document.createElement('p');
+      meta.className = 'history-item__meta';
+      meta.textContent = `Segnalata da ${r.nome} · ${formatDateTime(r.timestamp)}`;
+      info.append(place, meta);
+
+      const statusPill = document.createElement('span');
+      statusPill.className = `report-status-pill ${isResolved ? 'report-status-pill--resolved' : 'report-status-pill--open'}`;
+      statusPill.textContent = isResolved ? '✓ Risolta' : 'Aperta';
+
+      top.append(info, statusPill);
+      li.append(top);
+
+      if (r.descrizione) {
+        const descP = document.createElement('p');
+        descP.className = 'history-item__note';
+        descP.style.fontStyle = 'normal';
+        descP.style.color = 'var(--ink-primary)';
+        descP.textContent = r.descrizione;
+        li.append(descP);
+      }
+
+      if (r.materialiPericolosi.length > 0 || r.attrezzaturaConsigliata.length > 0) {
+        const chips = document.createElement('div');
+        chips.className = 'history-item__chips';
+        for (const h of r.materialiPericolosi) {
+          const sp = document.createElement('span');
+          sp.className = 'mini-chip mini-chip--hazard';
+          sp.textContent = `⚠️ ${h}`;
+          chips.append(sp);
+        }
+        for (const eq of r.attrezzaturaConsigliata) {
+          const sp = document.createElement('span');
+          sp.className = 'mini-chip mini-chip--equip';
+          sp.textContent = `🧰 ${eq}`;
+          chips.append(sp);
+        }
+        li.append(chips);
+      }
+
+      if (r.note) {
+        const noteP = document.createElement('p');
+        noteP.className = 'history-item__note';
+        noteP.textContent = r.note;
+        li.append(noteP);
+      }
+
+      const footer = document.createElement('div');
+      footer.className = 'history-item__footer';
+
+      if (r.lat !== null && r.lng !== null && window.L) {
+        const mapBtn = document.createElement('button');
+        mapBtn.type = 'button';
+        mapBtn.className = 'btn btn--secondary btn--sm';
+        mapBtn.textContent = 'Mostra su mappa';
+        mapBtn.addEventListener('click', () => {
+          const marker = reportsMapState.markersById.get(r.id);
+          els.reportsMapEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (reportsMapState.map && marker) {
+            reportsMapState.map.setView([r.lat, r.lng], 14, { animate: true });
+            marker.openPopup();
+          }
+        });
+        footer.append(mapBtn);
+      }
+
+      if (!isResolved) {
+        const resolveBtn = document.createElement('button');
+        resolveBtn.type = 'button';
+        resolveBtn.className = 'btn btn--primary btn--sm';
+        resolveBtn.textContent = '✓ Segna come risolta';
+        resolveBtn.addEventListener('click', () => handleResolveReport(r, resolveBtn));
+        footer.append(resolveBtn);
+      }
+
+      if (footer.childNodes.length > 0) {
+        li.append(footer);
+      }
+
+      return li;
+    })
+  );
 }
 
 function renderEquivalencesInto(listEl, { eq, totalWater, totalCo2, totalMozziconi }) {
@@ -1736,7 +2831,16 @@ function renderCommunityMap(allCleanups) {
   });
 }
 
-function renderHistoryInto({ listEl, countBadgeEl, emptyEl, cleanups, mapState, mapEl, privacyMode = false }) {
+function renderHistoryInto({
+  listEl,
+  countBadgeEl,
+  emptyEl,
+  cleanups,
+  mapState,
+  mapEl,
+  privacyMode = false,
+  allowActions = false
+}) {
   const recent = cleanups.slice(0, 25);
   countBadgeEl.textContent = String(cleanups.length);
   emptyEl.hidden = recent.length > 0;
@@ -1761,7 +2865,8 @@ function renderHistoryInto({ listEl, countBadgeEl, emptyEl, cleanups, mapState, 
 
       const meta = document.createElement('p');
       meta.className = 'history-item__meta';
-      meta.textContent = `${c.nome} · ${c.ambiente} · ${formatDateTime(c.timestamp)}`;
+      const modeSuffix = c.modalita === 'Sacchi' ? ' · 🛍️ Sacchi' : '';
+      meta.textContent = `${c.nome} · ${c.ambiente}${modeSuffix} · ${formatDateTime(c.timestamp)}`;
 
       info.append(place, meta);
 
@@ -1799,28 +2904,163 @@ function renderHistoryInto({ listEl, countBadgeEl, emptyEl, cleanups, mapState, 
         li.append(noteP);
       }
 
-      if (c.lat !== null && c.lng !== null && window.L) {
+      const hasMapBtn = c.lat !== null && c.lng !== null && window.L;
+      if (hasMapBtn || allowActions) {
         const footer = document.createElement('div');
         footer.className = 'history-item__footer';
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'btn btn--secondary btn--sm';
-        btn.textContent = 'Mostra su mappa';
-        btn.addEventListener('click', () => {
-          const marker = mapState.markersById.get(c.id);
-          mapEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          if (mapState.map && marker) {
-            mapState.map.setView([c.lat, c.lng], 14, { animate: true });
-            marker.openPopup();
-          }
-        });
-        footer.append(btn);
+
+        if (hasMapBtn) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn btn--secondary btn--sm';
+          btn.textContent = 'Mostra su mappa';
+          btn.addEventListener('click', () => {
+            const marker = mapState.markersById.get(c.id);
+            mapEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            if (mapState.map && marker) {
+              mapState.map.setView([c.lat, c.lng], 14, { animate: true });
+              marker.openPopup();
+            }
+          });
+          footer.append(btn);
+        }
+
+        if (allowActions) {
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'btn btn--secondary btn--sm';
+          editBtn.textContent = '✏️ Modifica';
+          editBtn.addEventListener('click', () => startEditCleanup(c));
+
+          const deleteBtn = document.createElement('button');
+          deleteBtn.type = 'button';
+          deleteBtn.className = 'btn btn--danger btn--sm';
+          deleteBtn.textContent = '🗑️ Elimina';
+          deleteBtn.addEventListener('click', () => openDeleteCleanupDialog(c));
+
+          footer.append(editBtn, deleteBtn);
+        }
+
         li.append(footer);
       }
 
       return li;
     })
   );
+}
+
+/* ==========================================================================
+   Impostazioni Account (Profilo, Cambio PIN, Permesso GPS, Logout)
+   ========================================================================== */
+
+async function refreshGpsPermissionStatus() {
+  if (!('geolocation' in navigator)) {
+    els.gpsPermissionBadge.textContent = 'Non supportato';
+    els.gpsPermissionBadge.className = 'card__badge card__badge--amber';
+    return;
+  }
+
+  if (navigator.permissions && typeof navigator.permissions.query === 'function') {
+    try {
+      const status = await navigator.permissions.query({ name: 'geolocation' });
+      const applyBadge = (st) => {
+        if (st === 'granted') {
+          els.gpsPermissionBadge.textContent = 'Consentito';
+          els.gpsPermissionBadge.className = 'card__badge card__badge--water';
+        } else if (st === 'denied') {
+          els.gpsPermissionBadge.textContent = 'Negato';
+          els.gpsPermissionBadge.className = 'card__badge card__badge--amber';
+        } else {
+          els.gpsPermissionBadge.textContent = 'Da richiedere';
+          els.gpsPermissionBadge.className = 'card__badge';
+        }
+      };
+      applyBadge(status.state);
+      status.onchange = () => applyBadge(status.state);
+      return;
+    } catch {
+      // Safari iOS o browser senza Permissions API per geolocation
+    }
+  }
+
+  els.gpsPermissionBadge.textContent = 'Verifica manuale';
+  els.gpsPermissionBadge.className = 'card__badge';
+}
+
+function openAccountDialog({ focusGps = false } = {}) {
+  if (!state.auth) return;
+  els.accountUsername.value = state.auth.nome;
+  els.accountCurrentPinDisplay.value = state.auth.password;
+  els.accountCurrentPinDisplay.type = 'password';
+  els.btnToggleAccountPin.setAttribute('aria-pressed', 'false');
+  els.btnToggleAccountPin.setAttribute('aria-label', 'Mostra PIN attuale');
+  const iconShow = $('icon-acc-pin-show');
+  const iconHide = $('icon-acc-pin-hide');
+  if (iconShow && iconHide) {
+    iconShow.hidden = false;
+    iconHide.hidden = true;
+  }
+
+  els.changePinForm.reset();
+  els.changePinFeedback.hidden = true;
+  refreshGpsPermissionStatus();
+
+  if (!els.accountDialog.open) {
+    els.accountDialog.showModal();
+  }
+
+  if (focusGps) {
+    window.setTimeout(() => {
+      els.accountGpsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  }
+}
+
+async function handleChangePinSubmit(event) {
+  event.preventDefault();
+  if (!state.auth) return;
+
+  els.changePinFeedback.hidden = true;
+  const oldPin = els.inputOldPin.value.trim();
+  const newPin = els.inputNewPin.value.trim();
+  const confirmPin = els.inputConfirmNewPin.value.trim();
+
+  if (!oldPin) {
+    showAiFeedback(els.changePinFeedback, 'Inserisci il PIN / password attuale.', 'error');
+    els.inputOldPin.focus();
+    return;
+  }
+  if (newPin.length < 4 || newPin.length > 64) {
+    showAiFeedback(els.changePinFeedback, 'Il nuovo PIN / password deve avere almeno 4 caratteri.', 'error');
+    els.inputNewPin.focus();
+    return;
+  }
+  if (newPin !== confirmPin) {
+    showAiFeedback(els.changePinFeedback, 'I due nuovi PIN / password non coincidono.', 'error');
+    els.inputConfirmNewPin.focus();
+    return;
+  }
+
+  const idleHtml = 'Aggiorna PIN / Password';
+  setButtonLoading(els.btnSubmitChangePin, true, 'Aggiornamento...', idleHtml);
+
+  try {
+    await changePin({
+      nome: state.auth.nome,
+      currentPassword: oldPin,
+      newPassword: newPin
+    });
+
+    saveAuth({ nome: state.auth.nome, password: newPin });
+    els.accountCurrentPinDisplay.value = newPin;
+    els.changePinForm.reset();
+    showAiFeedback(els.changePinFeedback, 'PIN / password aggiornato e salvato su questo dispositivo!', 'success');
+    showToast('PIN / password aggiornato con successo.', 'success');
+  } catch (err) {
+    showAiFeedback(els.changePinFeedback, err.message || 'Impossibile aggiornare il PIN.', 'error');
+  } finally {
+    setButtonLoading(els.btnSubmitChangePin, false, '', idleHtml);
+  }
 }
 
 /* ==========================================================================
@@ -1941,7 +3181,9 @@ function bindEvents() {
 
       saveAuth({ nome: res.user.nome || nome, password });
       state.cleanups = res.cleanups;
+      state.reports = res.reports || [];
       saveCachedCleanups(state.cleanups);
+      saveCachedReports(state.reports);
       els.loginForm.reset();
       els.loginPin.type = 'password';
       els.signupPasswordConfirm.type = 'password';
@@ -1972,6 +3214,54 @@ function bindEvents() {
     }
   });
 
+  // Header Account Settings button & dialog
+  els.btnAccountSettings.addEventListener('click', () => openAccountDialog({ focusGps: false }));
+  els.btnCloseAccount.addEventListener('click', () => els.accountDialog.close());
+
+  els.btnToggleAccountPin.addEventListener('click', () => {
+    const isPassword = els.accountCurrentPinDisplay.type === 'password';
+    els.accountCurrentPinDisplay.type = isPassword ? 'text' : 'password';
+    els.btnToggleAccountPin.setAttribute('aria-pressed', String(isPassword));
+    els.btnToggleAccountPin.setAttribute('aria-label', isPassword ? 'Nascondi PIN attuale' : 'Mostra PIN attuale');
+    const iconShow = $('icon-acc-pin-show');
+    const iconHide = $('icon-acc-pin-hide');
+    if (iconShow && iconHide) {
+      iconShow.hidden = isPassword;
+      iconHide.hidden = !isPassword;
+    }
+  });
+
+  els.changePinForm.addEventListener('submit', handleChangePinSubmit);
+
+  els.btnAccountCheckGps.addEventListener('click', async () => {
+    const idleHtml = '<span aria-hidden="true">🧭</span><span>Richiedi / Verifica GPS</span>';
+    setButtonLoading(els.btnAccountCheckGps, true, 'Verifica GPS...', idleHtml);
+    try {
+      const pos = await getBrowserLocation();
+      await refreshGpsPermissionStatus();
+      els.gpsDeniedBox.hidden = true;
+      els.reportGpsDeniedBox.hidden = true;
+      showToast(`GPS attivo (${pos.lat.toFixed(4)}, ${pos.lng.toFixed(4)}).`, 'success');
+    } catch (err) {
+      await refreshGpsPermissionStatus();
+      showToast(err.message || 'Impossibile accedere al GPS.', 'error');
+    } finally {
+      setButtonLoading(els.btnAccountCheckGps, false, '', idleHtml);
+    }
+  });
+
+  els.btnAccountLogout.addEventListener('click', () => {
+    els.accountDialog.close();
+    els.logoutDialog.showModal();
+  });
+
+  // Delete cleanup confirmation dialog
+  els.btnCancelDeleteCleanup.addEventListener('click', () => {
+    state.pendingDeleteCleanupId = null;
+    els.deleteCleanupDialog.close();
+  });
+  els.btnConfirmDeleteCleanup.addEventListener('click', confirmDeleteCleanup);
+
   // Logout dialog
   els.btnLogout.addEventListener('click', () => {
     els.logoutDialog.showModal();
@@ -1985,6 +3275,7 @@ function bindEvents() {
     els.logoutDialog.close();
     clearAuth();
     resetCleanupForm();
+    resetReportForm();
     showAuthScreen();
     els.loginNome.focus();
   });
@@ -1996,40 +3287,122 @@ function bindEvents() {
     });
   });
 
-  // Photo inputs
+  // Entry mode toggle (Raccolta vs Segnalazione) & Cleanup sub-mode (Foto vs Sacchi)
+  els.tabEntryCleanup.addEventListener('click', () => setNewEntryMode('cleanup'));
+  els.tabEntryReport.addEventListener('click', () => setNewEntryMode('report'));
+  els.tabCleanupPhoto.addEventListener('click', () => setCleanupInputMode('photo'));
+  els.tabCleanupBags.addEventListener('click', () => setCleanupInputMode('bags'));
+  els.btnCancelEdit.addEventListener('click', cancelEditCleanup);
+
+  // Sacchi mode controls
+  els.btnBagPesoUnknown.addEventListener('click', () => {
+    state.bagPesoUnknown = !state.bagPesoUnknown;
+    els.btnBagPesoUnknown.setAttribute('aria-pressed', String(state.bagPesoUnknown));
+    if (state.bagPesoUnknown) {
+      els.bagPeso.value = '';
+    } else {
+      els.bagPeso.focus();
+    }
+  });
+
+  els.bagPeso.addEventListener('input', () => {
+    if (els.bagPeso.value.trim() && state.bagPesoUnknown) {
+      state.bagPesoUnknown = false;
+      els.btnBagPesoUnknown.setAttribute('aria-pressed', 'false');
+    }
+  });
+
+  els.bagVolumePresets.querySelectorAll('[data-bag-vol]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const val = btn.dataset.bagVol;
+      const isUnknown = val === 'unknown';
+      state.bagVolumeUnknown = isUnknown;
+      els.bagVolumePresets.querySelectorAll('[data-bag-vol]').forEach((b) => {
+        b.setAttribute('aria-pressed', String(b === btn));
+      });
+      els.bagVolume.value = isUnknown ? '' : val;
+    });
+  });
+
+  els.bagVolume.addEventListener('input', () => {
+    const trimmed = els.bagVolume.value.trim();
+    if (trimmed) {
+      state.bagVolumeUnknown = false;
+      els.bagVolumePresets.querySelectorAll('[data-bag-vol]').forEach((b) => {
+        b.setAttribute('aria-pressed', String(b.dataset.bagVol === trimmed));
+      });
+    } else {
+      state.bagVolumeUnknown = true;
+      els.bagVolumePresets.querySelectorAll('[data-bag-vol]').forEach((b) => {
+        b.setAttribute('aria-pressed', String(b.dataset.bagVol === 'unknown'));
+      });
+    }
+  });
+
+  els.bagContentTypes.querySelectorAll('[data-bag-type]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.bagContentType = btn.dataset.bagType || 'Misto';
+      els.bagContentTypes.querySelectorAll('[data-bag-type]').forEach((b) => {
+        b.setAttribute('aria-pressed', String(b === btn));
+      });
+    });
+  });
+
+  els.btnEstimateBag.addEventListener('click', handleEstimateBag);
+
+  // Photo inputs (Raccolta)
   els.inputPhotoCamera.addEventListener('change', handlePhotoSelected);
   els.inputPhotoGallery.addEventListener('change', handlePhotoSelected);
   els.btnRemovePhoto.addEventListener('click', clearPhotoState);
   els.btnAnalyzeAi.addEventListener('click', handleAnalyzeWithAi);
 
-  // Location actions & Place autocomplete
-  els.btnGpsNow.addEventListener('click', () => triggerBrowserGps({ silent: false }));
-  els.btnPickMap.addEventListener('click', openMapPicker);
+  // Photo inputs & IA (Segnalazione)
+  els.inputReportCamera.addEventListener('change', handleReportPhotosSelected);
+  els.inputReportGallery.addEventListener('change', handleReportPhotosSelected);
+  els.btnRemoveReportPhotos.addEventListener('click', () => {
+    state.reportPhotos = [];
+    renderReportPhotosUI();
+  });
+  els.btnAnalyzeReport.addEventListener('click', handleAnalyzeReport);
+  els.fieldReportEquipment.addEventListener('input', () => {
+    const items = els.fieldReportEquipment.value.split(/\s*[;,\n]\s*/).map((s) => s.trim()).filter(Boolean);
+    renderReportEquipmentChips(items);
+  });
+  els.reportForm.addEventListener('submit', handleSaveReport);
 
-  els.fieldLuogo.addEventListener('input', (e) => {
-    schedulePlaceSearch(e.target.value);
+  // Location actions & Reusable Place Autocomplete (Raccolta + Segnalazione)
+  els.btnGpsNow.addEventListener('click', () => triggerBrowserGps({ silent: false }));
+  els.btnPickMap.addEventListener('click', () => openMapPicker('cleanup'));
+  els.btnGpsDeniedGuide.addEventListener('click', () => openAccountDialog({ focusGps: true }));
+
+  els.btnReportGpsNow.addEventListener('click', () => triggerReportBrowserGps({ silent: false }));
+  els.btnReportPickMap.addEventListener('click', () => openMapPicker('report'));
+  els.btnReportGpsDeniedGuide.addEventListener('click', () => openAccountDialog({ focusGps: true }));
+
+  cleanupPlaceAutocomplete = createPlaceAutocompleteController({
+    inputEl: els.fieldLuogo,
+    statusEl: els.placeSearchStatus,
+    listEl: els.placeSuggestions,
+    onSelect: (item) => {
+      applyCoordinates(item.lat, item.lng, 'search', { autoGeocode: false });
+      showToast('Luogo e coordinate impostati dalla ricerca.', 'success');
+    }
   });
 
-  els.fieldLuogo.addEventListener('keydown', (e) => {
-    if (els.placeSuggestions.hidden || placeSuggestionsItems.length === 0) return;
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      updateActivePlaceSuggestion(placeActiveIndex + 1);
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      updateActivePlaceSuggestion(placeActiveIndex <= 0 ? placeSuggestionsItems.length - 1 : placeActiveIndex - 1);
-    } else if (e.key === 'Enter' && placeActiveIndex >= 0) {
-      e.preventDefault();
-      selectPlaceSuggestion(placeSuggestionsItems[placeActiveIndex]);
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      closePlaceSuggestions();
+  reportPlaceAutocomplete = createPlaceAutocompleteController({
+    inputEl: els.fieldReportLuogo,
+    statusEl: els.reportPlaceSearchStatus,
+    listEl: els.reportPlaceSuggestions,
+    onSelect: (item) => {
+      applyReportCoordinates(item.lat, item.lng, 'search', { autoGeocode: false });
+      showToast('Luogo segnalazione impostato dalla ricerca.', 'success');
     }
   });
 
   document.addEventListener('click', (e) => {
     if (!e.target.closest('.place-autocomplete')) {
-      closePlaceSuggestions();
+      cleanupPlaceAutocomplete?.close();
+      reportPlaceAutocomplete?.close();
     }
   });
 
@@ -2040,7 +3413,11 @@ function bindEvents() {
   els.btnConfirmPicker.addEventListener('click', async () => {
     if (!pickerTempCoords) return;
     els.mapPickerDialog.close();
-    await applyCoordinates(pickerTempCoords.lat, pickerTempCoords.lng, 'manual', { autoGeocode: true });
+    if (state.mapPickerTarget === 'report') {
+      await applyReportCoordinates(pickerTempCoords.lat, pickerTempCoords.lng, 'manual', { autoGeocode: true });
+    } else {
+      await applyCoordinates(pickerTempCoords.lat, pickerTempCoords.lng, 'manual', { autoGeocode: true });
+    }
     showToast('Punto sulla mappa confermato.', 'success');
   });
 
@@ -2069,15 +3446,28 @@ function bindEvents() {
   });
 
   els.btnResetForm.addEventListener('click', () => {
-    resetCleanupForm();
+    if (state.newEntryMode === 'report') {
+      resetReportForm();
+    } else {
+      resetCleanupForm();
+    }
     showToast('Modulo azzerato.', 'info');
   });
 
   els.cleanupForm.addEventListener('submit', handleSaveCleanup);
 
-  // Personal & Community refresh buttons & Time period filters
+  // Personal & Community refresh buttons, Community sub-tabs, Reports filter & Time period filters
   els.btnRefreshPersonal.addEventListener('click', () => refreshCleanups({ silent: false }));
   els.btnRefreshCommunity.addEventListener('click', () => refreshCleanups({ silent: false }));
+  els.tabCommunityCleanups.addEventListener('click', () => setCommunityTab('cleanups'));
+  els.tabCommunityReports.addEventListener('click', () => setCommunityTab('reports'));
+
+  els.reportsStatusFilter.querySelectorAll('[data-report-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.reportStatusFilter = btn.dataset.reportFilter === 'all' ? 'all' : 'open';
+      renderCommunityReportsView();
+    });
+  });
 
   document.querySelectorAll('.time-filter-bar[data-time-scope]').forEach((bar) => {
     const scope = bar.dataset.timeScope;
@@ -2089,7 +3479,7 @@ function bindEvents() {
           renderPersonalView();
         } else if (scope === 'community') {
           state.communityTimeFilter = period;
-          renderCommunityView();
+          renderCommunityCleanupsSubView();
         }
       });
     });
@@ -2118,6 +3508,7 @@ function init() {
   if (savedAuth) {
     state.auth = savedAuth;
     state.cleanups = loadCachedCleanups();
+    state.reports = loadCachedReports();
     enterAppShell();
     refreshCleanups({ silent: true });
   } else {

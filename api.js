@@ -3,7 +3,7 @@
  * Nota CORS GAS: tutte le POST usano Content-Type: text/plain;charset=utf-8 e redirect: 'follow'.
  */
 
-import { calculateImpact } from './impact.js?v=4';
+import { calculateImpact } from './impact.js?v=5';
 
 export const BACKEND_URL =
   'https://script.google.com/macros/s/AKfycbyHITFIU4T7I-yoSZ5yT2-qfAMsiRLtLhm7-d_p9VULw4LROudu294I19ekt6PhNyKA/exec';
@@ -194,6 +194,7 @@ export function normalizeCleanupRecord(raw, idx = 0) {
     0,
     Math.round(toNum(firstDefined(raw, ['ChiamateIA', 'chiamateIA', 'chiamate_ia', 'aiCalls', 'ai_calls'], 0)))
   );
+  const modalita = String(firstDefined(raw, ['Modalita', 'modalita'], 'Foto/Manuale')).trim() || 'Foto/Manuale';
 
   return {
     id: String(firstDefined(raw, ['ID', 'id', 'row'], `${timestamp || 'rec'}-${idx}`)),
@@ -212,8 +213,55 @@ export function normalizeCleanupRecord(raw, idx = 0) {
     co2_kg: Math.round(co2_kg * 100) / 100,
     acqua_litri,
     aiCalls,
+    modalita,
     note,
     fotoUrl
+  };
+}
+
+function normalizeStringList(raw) {
+  if (Array.isArray(raw)) {
+    return raw.map((x) => String(x || '').trim()).filter(Boolean);
+  }
+  const s = String(raw || '').trim();
+  if (!s) return [];
+  return s.split(/\s*[;•\n]\s*/).map((x) => x.trim()).filter(Boolean);
+}
+
+/**
+ * Normalizza un record proveniente dal foglio "Segnalazioni".
+ */
+export function normalizeReportRecord(raw, idx = 0) {
+  const nome = String(firstDefined(raw, ['Utente', 'utente', 'nome', 'Nome'], 'Partecipante')).trim();
+  const timestamp = String(firstDefined(raw, ['DataOra', 'dataOra', 'timestamp'], ''));
+  const lat = toOptionalCoord(firstDefined(raw, ['Latitudine', 'latitudine', 'lat']));
+  const lng = toOptionalCoord(firstDefined(raw, ['Longitudine', 'longitudine', 'lng', 'lon']));
+  const luogo = String(firstDefined(raw, ['Luogo', 'luogo'], '')).trim();
+  const descrizione = String(firstDefined(raw, ['Descrizione', 'descrizione'], '')).trim();
+  const rawStato = String(firstDefined(raw, ['Stato', 'stato'], 'Aperta')).trim().toLowerCase();
+  const stato = rawStato === 'risolta' || rawStato === 'resolved' ? 'Risolta' : 'Aperta';
+  const attrezzaturaConsigliata = normalizeStringList(
+    firstDefined(raw, ['AttrezzaturaConsigliata', 'attrezzaturaConsigliata'], [])
+  );
+  const materialiPericolosi = normalizeStringList(
+    firstDefined(raw, ['MaterialiPericolosi', 'materialiPericolosi'], [])
+  );
+  const aiCalls = Math.max(0, Math.round(toNum(firstDefined(raw, ['ChiamateIA', 'chiamateIA', 'aiCalls'], 0))));
+  const note = String(firstDefined(raw, ['Note', 'note'], '')).trim();
+
+  return {
+    id: String(firstDefined(raw, ['ID', 'id'], `SG-${timestamp || 'rec'}-${idx}`)),
+    nome,
+    timestamp,
+    lat,
+    lng,
+    luogo: luogo || (lat !== null && lng !== null ? `${lat.toFixed(4)}, ${lng.toFixed(4)}` : 'Luogo non specificato'),
+    descrizione,
+    stato,
+    attrezzaturaConsigliata,
+    materialiPericolosi,
+    aiCalls,
+    note
   };
 }
 
@@ -244,10 +292,13 @@ async function parseGasResponse(response) {
   if (explicitFailure) {
     const serverMsg = json?.error || json?.message || json?.messaggio || 'Credenziali non valide o operazione rifiutata.';
     const err = new Error(serverMsg);
-    err.code = json?.code || null;
-    if (json?.code === 'UNAUTHORIZED') {
+    const errCode = json?.errorCode || json?.code || null;
+    err.code = errCode;
+    err.errorCode = errCode;
+    err.isRateLimit = errCode === 'AI_RATE_LIMIT';
+    if (errCode === 'UNAUTHORIZED') {
       err.isAuthError = true;
-    } else if (json?.code) {
+    } else if (errCode) {
       err.isAuthError = false;
     } else {
       err.isAuthError =
@@ -334,6 +385,9 @@ export function normalizeAnalyzeResponse(json) {
       : totalPieces > 0 || peso_kg > 0;
 
   const rawEnv = firstDefined(src, ['ambiente', 'Ambiente', 'environment', 'tipo_ambiente'], null);
+  const materialiPericolosi = contieneRifiuti
+    ? normalizeStringList(firstDefined(src, ['materialiPericolosi', 'MaterialiPericolosi', 'hazards'], []))
+    : [];
 
   return {
     contieneRifiuti,
@@ -344,8 +398,30 @@ export function normalizeAnalyzeResponse(json) {
     indifferenziato,
     peso_kg,
     ambiente: rawEnv ? normalizeEnvironment(rawEnv, { allowNull: true }) : null,
+    materialiPericolosi,
     descrizione,
     note: descrizione
+  };
+}
+
+/**
+ * Normalizza la risposta di analyze_report (Segnalazioni).
+ */
+export function normalizeReportAnalyzeResponse(json) {
+  const src = json?.analisi || json?.data || json?.result || json;
+  const rawContains = src?.contieneRifiuti;
+  const contieneRifiuti = !(rawContains === false || String(rawContains ?? '').trim().toLowerCase() === 'false');
+  const descrizione = String(firstDefined(src, ['descrizione', 'summary', 'note'], '')).trim();
+
+  return {
+    contieneRifiuti,
+    descrizione,
+    materialiPericolosi: contieneRifiuti
+      ? normalizeStringList(firstDefined(src, ['materialiPericolosi', 'MaterialiPericolosi'], []))
+      : [],
+    attrezzaturaConsigliata: contieneRifiuti
+      ? normalizeStringList(firstDefined(src, ['attrezzaturaConsigliata', 'AttrezzaturaConsigliata'], []))
+      : []
   };
 }
 
@@ -353,19 +429,33 @@ function buildAuthDataResponse(json, fallbackName) {
   const rawList = extractRecordsArray(json);
   const cleanups = rawList
     .map((item, idx) => normalizeCleanupRecord(item, idx))
-    .sort((a, b) => {
-      const ta = Date.parse(a.timestamp) || 0;
-      const tb = Date.parse(b.timestamp) || 0;
-      return tb - ta;
-    });
+    .sort((a, b) => (Date.parse(b.timestamp) || 0) - (Date.parse(a.timestamp) || 0));
+
+  const rawReports = Array.isArray(json?.segnalazioni) ? json.segnalazioni : [];
+  const reports = rawReports
+    .map((item, idx) => normalizeReportRecord(item, idx))
+    .sort((a, b) => (Date.parse(b.timestamp) || 0) - (Date.parse(a.timestamp) || 0));
 
   return {
     raw: json,
     cleanups,
+    reports,
     user: {
       nome: String(firstDefined(json, ['utente', 'Utente', 'nome', 'Nome', 'user'], fallbackName)).trim()
     }
   };
+}
+
+async function postGasAction(payload) {
+  const response = await fetch(BACKEND_URL, {
+    method: 'POST',
+    redirect: 'follow',
+    headers: {
+      'Content-Type': 'text/plain;charset=utf-8'
+    },
+    body: JSON.stringify(payload)
+  });
+  return parseGasResponse(response);
 }
 
 /**
@@ -460,24 +550,118 @@ export async function analyzePhotos({ nome, password, pin, images }) {
  */
 export async function saveCleanup({ nome, password, pin, data }) {
   const secret = String(password ?? pin ?? '').trim();
-  const payload = {
+  return postGasAction({
     action: 'save_cleanup',
     nome: nome.trim(),
     password: secret,
     pin: secret,
     data
-  };
-
-  const response = await fetch(BACKEND_URL, {
-    method: 'POST',
-    redirect: 'follow',
-    headers: {
-      'Content-Type': 'text/plain;charset=utf-8'
-    },
-    body: JSON.stringify(payload)
   });
+}
 
-  return parseGasResponse(response);
+/**
+ * Stima il contenuto di un sacco chiuso tramite IA (modalità "Sacchi").
+ */
+export async function estimateBag({ nome, password, pin, bag }) {
+  const secret = String(password ?? pin ?? '').trim();
+  const json = await postGasAction({
+    action: 'estimate_bag',
+    nome: nome.trim(),
+    password: secret,
+    pin: secret,
+    bag
+  });
+  return normalizeAnalyzeResponse(json);
+}
+
+/**
+ * Aggiorna una propria raccolta esistente (verifica lato server del proprietario).
+ */
+export async function updateCleanup({ nome, password, pin, id, data }) {
+  const secret = String(password ?? pin ?? '').trim();
+  return postGasAction({
+    action: 'update_cleanup',
+    nome: nome.trim(),
+    password: secret,
+    pin: secret,
+    id,
+    data
+  });
+}
+
+/**
+ * Elimina una propria raccolta esistente (verifica lato server del proprietario).
+ */
+export async function deleteCleanup({ nome, password, pin, id }) {
+  const secret = String(password ?? pin ?? '').trim();
+  return postGasAction({
+    action: 'delete_cleanup',
+    nome: nome.trim(),
+    password: secret,
+    pin: secret,
+    id
+  });
+}
+
+/**
+ * Analizza foto/descrizione di una segnalazione (rifiuti non ancora raccolti) tramite IA.
+ */
+export async function analyzeReport({ nome, password, pin, images = [], descrizione = '' }) {
+  const secret = String(password ?? pin ?? '').trim();
+  const normalizedImages = (Array.isArray(images) ? images : []).map((img) => ({
+    imageBase64: img.base64 || img.imageBase64,
+    mimeType: img.mimeType || 'image/jpeg'
+  }));
+
+  const json = await postGasAction({
+    action: 'analyze_report',
+    nome: nome.trim(),
+    password: secret,
+    pin: secret,
+    images: normalizedImages,
+    descrizione: String(descrizione || '').trim()
+  });
+  return normalizeReportAnalyzeResponse(json);
+}
+
+/**
+ * Salva una nuova segnalazione nel foglio "Segnalazioni".
+ */
+export async function saveReport({ nome, password, pin, data }) {
+  const secret = String(password ?? pin ?? '').trim();
+  return postGasAction({
+    action: 'save_report',
+    nome: nome.trim(),
+    password: secret,
+    pin: secret,
+    data
+  });
+}
+
+/**
+ * Segna una segnalazione esistente come "Risolta".
+ */
+export async function resolveReport({ nome, password, pin, id }) {
+  const secret = String(password ?? pin ?? '').trim();
+  return postGasAction({
+    action: 'resolve_report',
+    nome: nome.trim(),
+    password: secret,
+    pin: secret,
+    id
+  });
+}
+
+/**
+ * Aggiorna il PIN / password dell'account autenticato nel foglio "Utenti".
+ */
+export async function changePin({ nome, currentPassword, newPassword }) {
+  return postGasAction({
+    action: 'change_pin',
+    nome: nome.trim(),
+    currentPassword: String(currentPassword || '').trim(),
+    newPassword: String(newPassword || '').trim()
+  });
 }
 
 /**

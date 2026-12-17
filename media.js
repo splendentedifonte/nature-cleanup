@@ -200,11 +200,14 @@ export function getBrowserLocation() {
       },
       (err) => {
         const messages = {
-          1: 'Permesso posizione negato. Puoi comunque scegliere il punto sulla mappa o inserirlo a mano.',
+          1: 'Permesso posizione negato dal browser. Sbloccalo dalle impostazioni del browser oppure usa "Cerca luogo" o "Scegli su mappa".',
           2: 'Segnale GPS non disponibile al momento. Riprova o seleziona il punto manualmente.',
           3: 'Tempo scaduto nella ricerca GPS. Riprova all’aperto o imposta il punto sulla mappa.'
         };
-        reject(new Error(messages[err.code] || 'Impossibile ottenere la posizione GPS.'));
+        const wrapped = new Error(messages[err.code] || 'Impossibile ottenere la posizione GPS.');
+        wrapped.geoCode = err.code;
+        wrapped.isPermissionDenied = err.code === 1;
+        reject(wrapped);
       },
       {
         enableHighAccuracy: true,

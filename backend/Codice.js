@@ -5,42 +5,70 @@
  * Deployment fisso (non cambiare mai l'URL /exec):
  *   AKfycbyHITFIU4T7I-yoSZ5yT2-qfAMsiRLtLhm7-d_p9VULw4LROudu294I19ekt6PhNyKA
  *
- * Struttura Foglio "Raccolte" (retrocompatibile):
- *   1..16: ID, DataOra, Utente, Latitudine, Longitudine, Luogo, Ambiente,
- *          PesoKg, PlasticaPz, MetalloPz, VetroPz, MozziconiPz,
- *          IndifferenziatoPz, CO2RisparmiataKg, AcquaSalvataLitri, Note
- *   17:    ChiamateIA (accodata in fondo; fallback a 0 per record esistenti)
+ * Struttura Fogli (100% retrocompatibile):
+ *   - Utenti:
+ *       1..2: Nome, Password (o PIN storico in chiaro, supportato in lettura)
+ *   - Raccolte:
+ *       1..16: ID, DataOra, Utente, Latitudine, Longitudine, Luogo, Ambiente,
+ *              PesoKg, PlasticaPz, MetalloPz, VetroPz, MozziconiPz,
+ *              IndifferenziatoPz, CO2RisparmiataKg, AcquaSalvataLitri, Note
+ *       17:    ChiamateIA (accodata in fondo; fallback 0)
+ *       18:    Modalita   (accodata in fondo; fallback 'Foto/Manuale')
+ *   - Segnalazioni (nuovo foglio dedicato, creato automaticamente):
+ *       1..12: ID, DataOra, Utente, Latitudine, Longitudine, Luogo,
+ *              Descrizione, Stato, AttrezzaturaConsigliata,
+ *              MaterialiPericolosi, ChiamateIA, Note
  */
 
 const SHEET_UTENTI = 'Utenti';
 const SHEET_RACCOLTE = 'Raccolte';
+const SHEET_SEGNALAZIONI = 'Segnalazioni';
 
 const RACCOLTE_HEADERS = [
   'ID', 'DataOra', 'Utente', 'Latitudine', 'Longitudine',
   'Luogo', 'Ambiente', 'PesoKg', 'PlasticaPz', 'MetalloPz',
   'VetroPz', 'MozziconiPz', 'IndifferenziatoPz',
-  'CO2RisparmiataKg', 'AcquaSalvataLitri', 'Note', 'ChiamateIA'
+  'CO2RisparmiataKg', 'AcquaSalvataLitri', 'Note', 'ChiamateIA', 'Modalita'
 ];
+
+const SEGNALAZIONI_HEADERS = [
+  'ID', 'DataOra', 'Utente', 'Latitudine', 'Longitudine',
+  'Luogo', 'Descrizione', 'Stato', 'AttrezzaturaConsigliata',
+  'MaterialiPericolosi', 'ChiamateIA', 'Note'
+];
+
+// Coefficienti speculari a impact.js per ricalcolo sicuro lato server in update_cleanup
+const SERVER_IMPACT_FACTORS = {
+  waterPerPiece: {
+    mozziconi: 500,
+    plastica: 25,
+    metallo: 15,
+    vetro: 5,
+    indifferenziato: 20
+  },
+  waterPerKgFloor: 120,
+  co2PerPiece: {
+    plastica: 0.085,
+    metallo: 0.16,
+    vetro: 0.07,
+    mozziconi: 0.005,
+    indifferenziato: 0.04
+  },
+  co2PerKgFloor: 1.8
+};
 
 /**
  * ============================================================================
  * CONFIGURAZIONE IA (GEMINI) — MODIFICABILE E STUDIABILE IN UN UNICO BLOCCO
  * ============================================================================
- * Qui sono centralizzati:
- *  - modello Gemini e parametri di generazione
- *  - valori esatti ammessi per il campo "ambiente" (allineati a index.html)
- *  - schema JSON atteso dal modello
- *  - regole deterministiche di validazione lato server (incluso blocco foto senza rifiuti)
  */
 const AI_CONFIG = {
-  // Modello vision usato via Gemini REST API
   model: 'gemini-3.5-flash-lite',
   endpointBase: 'https://generativelanguage.googleapis.com/v1beta/models/',
   temperature: 0,
   responseMimeType: 'application/json',
   maxPhotos: 8,
 
-  // Valori esatti del selettore "Tipo di ambiente" presenti in index.html
   allowedEnvironments: [
     'Bosco/Sentiero',
     'Fiume/Lago',
@@ -48,14 +76,25 @@ const AI_CONFIG = {
     'Urbano'
   ],
 
-  // Soglie di sicurezza per evitare output anomali o negativi
   validationLimits: {
     maxPesoKg: 250,
-    maxPiecesPerCategory: 5000
+    maxPiecesPerCategory: 5000,
+    maxHazards: 8,
+    maxEquipment: 10
   },
 
-  // Frasi tipiche nella descrizione che indicano chiaramente assenza di rifiuti
-  // (controllo deterministico di sicurezza anche se il modello sbagliasse i numeri)
+  rateLimitMessageIt:
+    'In questo momento il servizio IA sta ricevendo troppe richieste. Aspetta qualche secondo e riprova, oppure inserisci i dati manualmente.',
+
+  rateLimitPatterns: [
+    /resource_exhausted/i,
+    /too\s+many\s+requests/i,
+    /quota\s+exceeded/i,
+    /rate[\s_-]*limit/i,
+    /overloaded/i,
+    /\b429\b/
+  ],
+
   noWastePatterns: [
     /\bnessun\s+rifiut[oi]\b/i,
     /\bnon\s+(?:sono|ci\s+sono|risultano)\s+(?:presenti\s+)?rifiut[oi]\b/i,
@@ -65,7 +104,14 @@ const AI_CONFIG = {
     /\bno\s+(?:waste|trash|litter|garbage)\b/i
   ],
 
-  // Schema JSON richiesto nel prompt di sistema
+  // Regola condivisa sui materiali pericolosi: solo pericoli reali, mai falsi allarmi
+  hazardRulePrompt: [
+    'REGOLA MATERIALI PERICOLOSI (REALISTICA — ZERO FALSI ALLARMI):',
+    '- Compila "materialiPericolosi" SOLO se sono chiaramente presenti pericoli reali e concreti: vetri rotti o taglienti, siringhe/aghi, batterie/pile, vernici o solventi, contenitori di liquidi infiammabili o corrosivi, bombole sotto pressione, amianto/eternit, rifiuti elettronici rotti o lamiere taglienti.',
+    '- È SEVERAMENTE VIETATO segnalare come pericolosi rifiuti comuni come bottiglie di plastica intatte, lattine integre, carta, cartone, mozziconi, tessuti o normali imballaggi alimentari.',
+    '- Se non ci sono pericoli reali, restituisci SEMPRE un array vuoto: [].'
+  ].join('\n'),
+
   jsonSchemaDoc: `{
   "contieneRifiuti": true o false,
   "ambiente": "Bosco/Sentiero" | "Fiume/Lago" | "Mare/Costa" | "Urbano" | null,
@@ -75,10 +121,17 @@ const AI_CONFIG = {
   "vetroPz": intero (0 se contieneRifiuti è false),
   "mozziconiPz": intero (0 se contieneRifiuti è false),
   "indifferenziatoPz": intero (0 se contieneRifiuti è false),
+  "materialiPericolosi": ["eventuali pericoli reali, oppure []"],
   "descrizione": "breve elenco sintetico in italiano (o spiegazione del perché non ci sono rifiuti)"
 }`,
 
-  // Costruisce il prompt di sistema completo in base al numero di foto
+  reportJsonSchemaDoc: `{
+  "contieneRifiuti": true o false,
+  "descrizione": "descrizione chiara in italiano del quantitativo stimato da recuperare e tipologia dei rifiuti",
+  "materialiPericolosi": ["eventuali pericoli reali, oppure []"],
+  "attrezzaturaConsigliata": ["elenco concreto di attrezzature per il recupero, es. Guanti antitaglio, Sacchi pesanti"]
+}`,
+
   buildSystemPrompt: function (photoCount) {
     const multiNote = photoCount > 1
       ? 'Ti vengono fornite ' + photoCount + ' foto della stessa uscita di raccolta. Analizzale TUTTE insieme e restituisci la somma complessiva dei rifiuti visibili. Se due foto inquadrano chiaramente lo stesso mucchio da angolazioni diverse, evita di contare due volte gli stessi oggetti.'
@@ -89,8 +142,10 @@ const AI_CONFIG = {
       multiNote,
       '',
       'REGOLA FONDAMENTALE (FOTO SENZA RIFIUTI):',
-      '- Se l\'immagine NON contiene rifiuti abbandonati o raccolti (es. opere d\'arte, reperti museali, protesi, persone, animali, paesaggi puliti, interni domestici o oggetti d\'uso quotidiano non abbandonati), DEVI impostare "contieneRifiuti": false e forzare TUTTI i valori numerici (pesoKg, plasticaPz, metalloPz, vetroPz, mozziconiPz, indifferenziatoPz) esattamente a 0.',
+      '- Se l\'immagine NON contiene rifiuti abbandonati o raccolti (es. opere d\'arte, reperti museali, protesi, persone, animali, paesaggi puliti, interni domestici o oggetti d\'uso quotidiano non abbandonati), DEVI impostare "contieneRifiuti": false, "materialiPericolosi": [] e forzare TUTTI i valori numerici (pesoKg, plasticaPz, metalloPz, vetroPz, mozziconiPz, indifferenziatoPz) esattamente a 0.',
       '- Non stimare mai pesi o pezzi di oggetti che non sono rifiuti.',
+      '',
+      AI_CONFIG.hazardRulePrompt,
       '',
       'REGOLA AMBIENTE:',
       '- Imposta "ambiente" scegliendo ESATTAMENTE uno tra questi 4 valori se riconoscibile dallo sfondo: "Bosco/Sentiero", "Fiume/Lago", "Mare/Costa", "Urbano".',
@@ -100,6 +155,63 @@ const AI_CONFIG = {
       AI_CONFIG.jsonSchemaDoc,
       '',
       'Riferimenti peso standard (solo quando contieneRifiuti è true): bottiglia PET 0.5L = 0.02kg, lattina = 0.015kg, bottiglia vetro = 0.25kg, mozzicone = 0.0003kg, sacchetto/involucro = 0.01kg. Se un oggetto non è chiaro, stima per difetto.'
+    ].join('\n');
+  },
+
+  buildBagPrompt: function (bag) {
+    const pesoInfo = bag.pesoNonSo || !(Number(bag.pesoKg) > 0)
+      ? 'Non noto (stima in base a volume, tipo contenuto e descrizione)'
+      : String(bag.pesoKg) + ' kg (misurato/indicato dall\'utente: rispettalo come riferimento principale)';
+
+    const volumeInfo = bag.volumeNonSo || !(Number(bag.volumeLitri) > 0)
+      ? 'Non noto (stima come sacco medio da raccolta es. 30-60 L coerente con peso e descrizione)'
+      : String(bag.volumeLitri) + ' litri';
+
+    return [
+      'Sei un esperto di raccolta rifiuti ambientali. L\'utente ha raccolto rifiuti in uno o più sacchi chiusi e NON vuole riaprirli per contare i singoli pezzi.',
+      'Devi produrre una stima realistica e prudenziale del contenuto basandoti sui dati forniti:',
+      '- Peso dichiarato: ' + pesoInfo,
+      '- Volume/litraggio sacco: ' + volumeInfo,
+      '- Tipo prevalente di contenuto: ' + (bag.contenutoTipo || 'Misto'),
+      '- Descrizione utente: ' + (bag.descrizione || 'Nessuna descrizione aggiuntiva'),
+      '',
+      'ISTRUZIONI DI STIMA:',
+      '- Se uno dei parametri è "Non noto", stima come rifiuti medi realistici in base agli altri dati noti (densità tipiche: plastica leggera ~0.04-0.06 kg/L, indifferenziato/misto ~0.08-0.14 kg/L, metallo/lattine ~0.06-0.10 kg/L, vetro ~0.35-0.55 kg/L).',
+      '- Se l\'utente ha fornito un peso reale in kg, mantieni "pesoKg" molto vicino o uguale a quel peso.',
+      '- Stima un numero credibile di pezzi per categoria coerente con tipo prevalente, volume e descrizione.',
+      '- Imposta "ambiente" solo se la descrizione menziona esplicitamente uno dei 4 ambienti ("Bosco/Sentiero", "Fiume/Lago", "Mare/Costa", "Urbano"), altrimenti null.',
+      '- Se la descrizione indica chiaramente che il sacco è vuoto o non contiene rifiuti, imposta "contieneRifiuti": false e tutti i numeri a 0.',
+      '',
+      AI_CONFIG.hazardRulePrompt,
+      '',
+      'Restituisci SOLO un JSON valido con questo schema esatto:',
+      AI_CONFIG.jsonSchemaDoc
+    ].join('\n');
+  },
+
+  buildReportPrompt: function (photoCount, userDescription) {
+    const mediaContext = photoCount > 0
+      ? 'Ti vengono fornite ' + photoCount + ' foto di una zona con rifiuti NON ancora raccolti (segnalazione per un futuro intervento).'
+      : 'Non sono allegate foto; basati esclusivamente sulla descrizione dell\'utente.';
+
+    const descContext = userDescription
+      ? 'Descrizione scritta dall\'utente: "' + userDescription + '"'
+      : 'Nessuna descrizione testuale aggiuntiva fornita dall\'utente.';
+
+    return [
+      'Sei un coordinatore esperto di interventi di pulizia ambientale.',
+      mediaContext,
+      descContext,
+      '',
+      'COMPITO:',
+      '1. Verifica se ci sono davvero rifiuti da recuperare ("contieneRifiuti": true/false).',
+      '2. Scrivi una "descrizione" chiara e pratica in italiano del quantitativo stimato da recuperare (es. volume in sacchi o peso indicativo, tipologia di rifiuti, accessibilità).',
+      '3. Compila "attrezzaturaConsigliata" con un elenco breve e concreto (3-6 voci) dell\'attrezzatura utile per un futuro recupero sicuro (es. "Guanti da lavoro", "Guanti antitaglio", "Sacchi pesanti 110L", "Pinza raccogli-rifiuti", "Carriola o furgone", "Segnalazione a Comune/isola ecologica" se ingombranti o speciali). Se contieneRifiuti è false, lascia [].',
+      '',
+      AI_CONFIG.hazardRulePrompt,
+      '',
+      'Restituisci SOLO un JSON valido con questo schema esatto:',
+      AI_CONFIG.reportJsonSchemaDoc
     ].join('\n');
   }
 };
@@ -123,24 +235,38 @@ function setupSheets() {
     racSheet = ss.insertSheet(SHEET_RACCOLTE);
     racSheet.appendRow(RACCOLTE_HEADERS);
   } else {
-    ensureRaccolteColumns(racSheet);
+    ensureColumns(racSheet, RACCOLTE_HEADERS);
+  }
+
+  let segSheet = ss.getSheetByName(SHEET_SEGNALAZIONI);
+  if (!segSheet) {
+    segSheet = ss.insertSheet(SHEET_SEGNALAZIONI);
+    segSheet.appendRow(SEGNALAZIONI_HEADERS);
+  } else {
+    ensureColumns(segSheet, SEGNALAZIONI_HEADERS);
   }
 }
 
 /**
- * Accoda in fondo eventuali nuove colonne mancanti (es. ChiamateIA)
- * senza alterare mai l'ordine delle 16 colonne storiche esistenti.
+ * Accoda in fondo eventuali nuove colonne mancanti senza alterare mai
+ * l'ordine delle colonne storiche esistenti.
  */
-function ensureRaccolteColumns(racSheet) {
-  const lastCol = Math.max(1, racSheet.getLastColumn());
-  const headerRange = racSheet.getRange(1, 1, 1, lastCol);
-  const currentHeaders = headerRange.getValues()[0].map(function (h) {
+function ensureColumns(sheet, requiredHeaders) {
+  const lastCol = Math.max(1, sheet.getLastColumn());
+  const currentHeaders = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(function (h) {
     return String(h || '').trim();
   });
 
-  if (currentHeaders.indexOf('ChiamateIA') === -1) {
-    racSheet.getRange(1, currentHeaders.length + 1).setValue('ChiamateIA');
+  let nextCol = currentHeaders.length;
+  for (let i = 0; i < requiredHeaders.length; i++) {
+    const colName = requiredHeaders[i];
+    if (currentHeaders.indexOf(colName) === -1) {
+      nextCol += 1;
+      sheet.getRange(1, nextCol).setValue(colName);
+      currentHeaders.push(colName);
+    }
   }
+  return currentHeaders;
 }
 
 /* ============================================================================
@@ -176,7 +302,6 @@ function verifyPasswordSecret(plainPassword, storedSecret) {
     return hashPassword(input, parts[1]) === parts[2];
   }
 
-  // Retrocompatibilità con eventuali utenti esistenti con PIN/password in chiaro
   return stored === input;
 }
 
@@ -214,7 +339,7 @@ function registraUtente(nome, password) {
     return { ok: false, error: 'Il nome utente deve avere tra 2 e 40 caratteri.' };
   }
   if (cleanPass.length < 4 || cleanPass.length > 64) {
-    return { ok: false, error: 'La password deve avere almeno 4 caratteri.' };
+    return { ok: false, error: 'La password / PIN deve avere almeno 4 caratteri.' };
   }
 
   const existing = trovaUtente(cleanName);
@@ -233,8 +358,58 @@ function registraUtente(nome, password) {
   return { ok: true, utente: cleanName };
 }
 
+function cambiaPinUtente(nome, currentPassword, newPassword) {
+  const found = trovaUtente(nome);
+  if (!found || !verifyPasswordSecret(currentPassword, found.secret)) {
+    return {
+      ok: false,
+      code: 'INVALID_CURRENT_PIN',
+      error: 'Il PIN / password attuale non è corretto.'
+    };
+  }
+
+  const cleanNew = String(newPassword || '').trim();
+  if (cleanNew.length < 4 || cleanNew.length > 64) {
+    return {
+      ok: false,
+      error: 'Il nuovo PIN / password deve avere tra 4 e 64 caratteri.'
+    };
+  }
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const utSheet = ss.getSheetByName(SHEET_UTENTI);
+  utSheet.getRange(found.row, 2).setValue(createPasswordHash(cleanNew));
+
+  return { ok: true, utente: found.nome };
+}
+
 /* ============================================================================
- * LETTURA E SCRITTURA RACCOLTE
+ * CALCOLO IMPATTO LATO SERVER (PER UPDATE SICURO)
+ * ============================================================================ */
+
+function computeServerImpact(d) {
+  const kg = Math.max(0, Number(d.pesoKg) || 0);
+  const p = Math.max(0, Math.round(Number(d.plasticaPz) || 0));
+  const m = Math.max(0, Math.round(Number(d.metalloPz) || 0));
+  const v = Math.max(0, Math.round(Number(d.vetroPz) || 0));
+  const moz = Math.max(0, Math.round(Number(d.mozziconiPz) || 0));
+  const ind = Math.max(0, Math.round(Number(d.indifferenziatoPz) || 0));
+
+  const w = SERVER_IMPACT_FACTORS.waterPerPiece;
+  const pieceWater =
+    moz * w.mozziconi + p * w.plastica + m * w.metallo + v * w.vetro + ind * w.indifferenziato;
+  const acquaSalvataLitri = Math.max(pieceWater, Math.round(kg * SERVER_IMPACT_FACTORS.waterPerKgFloor));
+
+  const c = SERVER_IMPACT_FACTORS.co2PerPiece;
+  const pieceCo2 =
+    p * c.plastica + m * c.metallo + v * c.vetro + moz * c.mozziconi + ind * c.indifferenziato;
+  const co2RisparmiataKg = Math.round(Math.max(pieceCo2, kg * SERVER_IMPACT_FACTORS.co2PerKgFloor) * 100) / 100;
+
+  return { co2RisparmiataKg: co2RisparmiataKg, acquaSalvataLitri: acquaSalvataLitri };
+}
+
+/* ============================================================================
+ * LETTURA, SCRITTURA, MODIFICA ED ELIMINAZIONE RACCOLTE
  * ============================================================================ */
 
 function getRaccolteList() {
@@ -251,23 +426,20 @@ function getRaccolteList() {
     headers.forEach(function (h, idx) {
       obj[h] = rows[i][idx];
     });
-    // Fallback sicuro a 0 per record storici senza colonna ChiamateIA valorizzata
     const rawAi = Number(obj.ChiamateIA);
     obj.ChiamateIA = isFinite(rawAi) && rawAi > 0 ? Math.round(rawAi) : 0;
+    obj.Modalita = String(obj.Modalita || '').trim() || 'Foto/Manuale';
     raccolte.push(obj);
   }
   return raccolte;
 }
 
 function appendRaccoltaRow(sheet, utenteValido, d) {
-  ensureRaccolteColumns(sheet);
+  const headers = ensureColumns(sheet, RACCOLTE_HEADERS);
   const id = 'RC-' + new Date().getTime();
-  const lastCol = Math.max(RACCOLTE_HEADERS.length, sheet.getLastColumn());
-  const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(function (h) {
-    return String(h || '').trim();
-  });
-
   const safeAiCalls = Math.max(0, Math.round(Number(d.chiamateIA || d.aiCalls || 0) || 0));
+  const safeModalita = String(d.modalita || '').trim() === 'Sacchi' ? 'Sacchi' : 'Foto/Manuale';
+  const computed = computeServerImpact(d);
 
   const valuesByHeader = {
     ID: id,
@@ -283,10 +455,11 @@ function appendRaccoltaRow(sheet, utenteValido, d) {
     VetroPz: Math.max(0, Math.round(Number(d.vetroPz) || 0)),
     MozziconiPz: Math.max(0, Math.round(Number(d.mozziconiPz) || 0)),
     IndifferenziatoPz: Math.max(0, Math.round(Number(d.indifferenziatoPz) || 0)),
-    CO2RisparmiataKg: Math.max(0, Number(d.co2RisparmiataKg) || 0),
-    AcquaSalvataLitri: Math.max(0, Math.round(Number(d.acquaSalvataLitri) || 0)),
+    CO2RisparmiataKg: Number(d.co2RisparmiataKg) > 0 ? Number(d.co2RisparmiataKg) : computed.co2RisparmiataKg,
+    AcquaSalvataLitri: Number(d.acquaSalvataLitri) > 0 ? Math.round(Number(d.acquaSalvataLitri)) : computed.acquaSalvataLitri,
     Note: d.note || '',
-    ChiamateIA: safeAiCalls
+    ChiamateIA: safeAiCalls,
+    Modalita: safeModalita
   };
 
   const row = headers.map(function (h) {
@@ -295,6 +468,205 @@ function appendRaccoltaRow(sheet, utenteValido, d) {
 
   sheet.appendRow(row);
   return id;
+}
+
+function findRowById(sheet, targetId) {
+  const cleanId = String(targetId || '').trim();
+  if (!cleanId) return null;
+
+  const rows = sheet.getDataRange().getValues();
+  if (!rows || rows.length <= 1) return null;
+
+  const headers = rows[0].map(function (h) { return String(h || '').trim(); });
+  const idIdx = headers.indexOf('ID');
+  if (idIdx === -1) return null;
+
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][idIdx] || '').trim() === cleanId) {
+      return {
+        rowNumber: i + 1,
+        headers: headers,
+        values: rows[i]
+      };
+    }
+  }
+  return null;
+}
+
+function updateRaccoltaRow(sheet, utenteValido, targetId, d) {
+  const headers = ensureColumns(sheet, RACCOLTE_HEADERS);
+  const found = findRowById(sheet, targetId);
+  if (!found) {
+    return { ok: false, errorCode: 'NOT_FOUND', error: 'Raccolta non trovata.' };
+  }
+
+  const userIdx = found.headers.indexOf('Utente');
+  const rowOwner = userIdx !== -1 ? String(found.values[userIdx] || '').trim() : '';
+  if (!rowOwner || rowOwner.toLowerCase() !== utenteValido.trim().toLowerCase()) {
+    return {
+      ok: false,
+      errorCode: 'FORBIDDEN',
+      error: 'Puoi modificare solo le raccolte registrate dal tuo account.'
+    };
+  }
+
+  const computed = computeServerImpact(d);
+  const existingMap = {};
+  found.headers.forEach(function (h, idx) {
+    existingMap[h] = found.values[idx];
+  });
+
+  const updatedMap = {
+    ID: existingMap.ID,
+    DataOra: d.dataOra || existingMap.DataOra || new Date().toISOString(),
+    Utente: rowOwner,
+    Latitudine: d.latitudine !== undefined ? (d.latitudine === null ? '' : d.latitudine) : existingMap.Latitudine,
+    Longitudine: d.longitudine !== undefined ? (d.longitudine === null ? '' : d.longitudine) : existingMap.Longitudine,
+    Luogo: d.luogo !== undefined ? String(d.luogo || '') : existingMap.Luogo,
+    Ambiente: normalizeAllowedEnvironment(d.ambiente) || existingMap.Ambiente || 'Bosco/Sentiero',
+    PesoKg: Math.max(0, Number(d.pesoKg) || 0),
+    PlasticaPz: Math.max(0, Math.round(Number(d.plasticaPz) || 0)),
+    MetalloPz: Math.max(0, Math.round(Number(d.metalloPz) || 0)),
+    VetroPz: Math.max(0, Math.round(Number(d.vetroPz) || 0)),
+    MozziconiPz: Math.max(0, Math.round(Number(d.mozziconiPz) || 0)),
+    IndifferenziatoPz: Math.max(0, Math.round(Number(d.indifferenziatoPz) || 0)),
+    CO2RisparmiataKg: computed.co2RisparmiataKg,
+    AcquaSalvataLitri: computed.acquaSalvataLitri,
+    Note: d.note !== undefined ? String(d.note || '') : existingMap.Note,
+    ChiamateIA: d.chiamateIA !== undefined
+      ? Math.max(0, Math.round(Number(d.chiamateIA) || 0))
+      : (Math.max(0, Math.round(Number(existingMap.ChiamateIA) || 0))),
+    Modalita: d.modalita ? (String(d.modalita).trim() === 'Sacchi' ? 'Sacchi' : 'Foto/Manuale') : (existingMap.Modalita || 'Foto/Manuale')
+  };
+
+  const newRow = headers.map(function (h) {
+    return Object.prototype.hasOwnProperty.call(updatedMap, h) ? updatedMap[h] : (existingMap[h] !== undefined ? existingMap[h] : '');
+  });
+
+  sheet.getRange(found.rowNumber, 1, 1, newRow.length).setValues([newRow]);
+  return {
+    ok: true,
+    id: String(existingMap.ID),
+    co2RisparmiataKg: computed.co2RisparmiataKg,
+    acquaSalvataLitri: computed.acquaSalvataLitri
+  };
+}
+
+function deleteRaccoltaRow(sheet, utenteValido, targetId) {
+  const found = findRowById(sheet, targetId);
+  if (!found) {
+    return { ok: false, errorCode: 'NOT_FOUND', error: 'Raccolta non trovata.' };
+  }
+
+  const userIdx = found.headers.indexOf('Utente');
+  const rowOwner = userIdx !== -1 ? String(found.values[userIdx] || '').trim() : '';
+  if (!rowOwner || rowOwner.toLowerCase() !== utenteValido.trim().toLowerCase()) {
+    return {
+      ok: false,
+      errorCode: 'FORBIDDEN',
+      error: 'Puoi eliminare solo le raccolte registrate dal tuo account.'
+    };
+  }
+
+  sheet.deleteRow(found.rowNumber);
+  return { ok: true, id: String(targetId) };
+}
+
+/* ============================================================================
+ * SEGNALAZIONI (FOGLIO DEDICATO)
+ * ============================================================================ */
+
+function splitListField(raw) {
+  if (Array.isArray(raw)) {
+    return raw.map(function (x) { return String(x || '').trim(); }).filter(Boolean);
+  }
+  const s = String(raw || '').trim();
+  if (!s) return [];
+  return s.split(/\s*[;•\n]\s*/).map(function (x) { return x.trim(); }).filter(Boolean);
+}
+
+function getSegnalazioniList() {
+  setupSheets();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEET_SEGNALAZIONI);
+  if (!sheet) return [];
+
+  const rows = sheet.getDataRange().getValues();
+  if (!rows || rows.length <= 1) return [];
+
+  const headers = rows[0];
+  const list = [];
+
+  for (let i = 1; i < rows.length; i++) {
+    const obj = {};
+    headers.forEach(function (h, idx) {
+      obj[h] = rows[i][idx];
+    });
+    const rawAi = Number(obj.ChiamateIA);
+    obj.ChiamateIA = isFinite(rawAi) && rawAi > 0 ? Math.round(rawAi) : 0;
+    obj.Stato = String(obj.Stato || '').trim() || 'Aperta';
+    obj.AttrezzaturaConsigliata = splitListField(obj.AttrezzaturaConsigliata);
+    obj.MaterialiPericolosi = splitListField(obj.MaterialiPericolosi);
+    list.push(obj);
+  }
+  return list;
+}
+
+function appendSegnalazioneRow(sheet, utenteValido, d) {
+  const headers = ensureColumns(sheet, SEGNALAZIONI_HEADERS);
+  const id = 'SG-' + new Date().getTime();
+  const equipmentStr = splitListField(d.attrezzaturaConsigliata).join('; ');
+  const hazardsStr = splitListField(d.materialiPericolosi).join('; ');
+  const safeAiCalls = Math.max(0, Math.round(Number(d.chiamateIA || d.aiCalls || 0) || 0));
+
+  const valuesByHeader = {
+    ID: id,
+    DataOra: d.dataOra || new Date().toISOString(),
+    Utente: utenteValido,
+    Latitudine: d.latitudine !== null && d.latitudine !== undefined ? d.latitudine : '',
+    Longitudine: d.longitudine !== null && d.longitudine !== undefined ? d.longitudine : '',
+    Luogo: String(d.luogo || '').trim(),
+    Descrizione: String(d.descrizione || '').trim(),
+    Stato: 'Aperta',
+    AttrezzaturaConsigliata: equipmentStr,
+    MaterialiPericolosi: hazardsStr,
+    ChiamateIA: safeAiCalls,
+    Note: String(d.note || '').trim()
+  };
+
+  const row = headers.map(function (h) {
+    return Object.prototype.hasOwnProperty.call(valuesByHeader, h) ? valuesByHeader[h] : '';
+  });
+
+  sheet.appendRow(row);
+  return id;
+}
+
+function resolveSegnalazioneRow(sheet, utenteValido, targetId) {
+  ensureColumns(sheet, SEGNALAZIONI_HEADERS);
+  const found = findRowById(sheet, targetId);
+  if (!found) {
+    return { ok: false, errorCode: 'NOT_FOUND', error: 'Segnalazione non trovata.' };
+  }
+
+  const statoIdx = found.headers.indexOf('Stato');
+  if (statoIdx === -1) {
+    return { ok: false, error: 'Colonna Stato mancante nel foglio Segnalazioni.' };
+  }
+
+  sheet.getRange(found.rowNumber, statoIdx + 1).setValue('Risolta');
+
+  const noteIdx = found.headers.indexOf('Note');
+  if (noteIdx !== -1) {
+    const prevNote = String(found.values[noteIdx] || '').trim();
+    const resolvedTag = 'Risolta da ' + utenteValido;
+    if (prevNote.indexOf(resolvedTag) === -1) {
+      const nextNote = prevNote ? prevNote + ' | ' + resolvedTag : resolvedTag;
+      sheet.getRange(found.rowNumber, noteIdx + 1).setValue(nextNote);
+    }
+  }
+
+  return { ok: true, id: String(targetId), stato: 'Risolta' };
 }
 
 /* ============================================================================
@@ -317,7 +689,8 @@ function doGet(e) {
   return jsonResponse({
     ok: true,
     utente: utenteValido,
-    raccolte: getRaccolteList()
+    raccolte: getRaccolteList(),
+    segnalazioni: getSegnalazioniList()
   });
 }
 
@@ -338,8 +711,15 @@ function doPost(e) {
       return jsonResponse({
         ok: true,
         utente: reg.utente,
-        raccolte: getRaccolteList()
+        raccolte: getRaccolteList(),
+        segnalazioni: getSegnalazioniList()
       });
+    }
+
+    if (body.action === 'change_pin' || body.action === 'change_password') {
+      const currentSecret = body.currentPassword || body.currentPin || password;
+      const newSecret = body.newPassword || body.newPin || '';
+      return jsonResponse(cambiaPinUtente(nome, currentSecret, newSecret));
     }
 
     const utenteValido = verificaUtente(nome, password);
@@ -355,7 +735,8 @@ function doPost(e) {
       return jsonResponse({
         ok: true,
         utente: utenteValido,
-        raccolte: getRaccolteList()
+        raccolte: getRaccolteList(),
+        segnalazioni: getSegnalazioniList()
       });
     }
 
@@ -368,6 +749,25 @@ function doPost(e) {
       return jsonResponse({ ok: true, analisi: analisi, photoCount: images.length });
     }
 
+    if (body.action === 'estimate_bag') {
+      const bagData = body.bag || body.data || body;
+      const analisi = stimaSaccoConGemini(bagData);
+      return jsonResponse({ ok: true, analisi: analisi });
+    }
+
+    if (body.action === 'analyze_report') {
+      const images = normalizeIncomingImages(body);
+      const userDesc = String(body.descrizione || '').trim();
+      if (images.length === 0 && userDesc.length < 3) {
+        return jsonResponse({
+          ok: false,
+          error: 'Aggiungi almeno una foto oppure scrivi una breve descrizione per avviare l’analisi IA.'
+        });
+      }
+      const analisi = analizzaSegnalazioneConGemini(images, userDesc);
+      return jsonResponse({ ok: true, analisi: analisi, photoCount: images.length });
+    }
+
     if (body.action === 'save_cleanup') {
       const ss = SpreadsheetApp.getActiveSpreadsheet();
       const sheet = ss.getSheetByName(SHEET_RACCOLTE);
@@ -375,16 +775,51 @@ function doPost(e) {
       return jsonResponse({ ok: true, id: id });
     }
 
+    if (body.action === 'update_cleanup') {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const sheet = ss.getSheetByName(SHEET_RACCOLTE);
+      const targetId = body.id || (body.data && body.data.id) || '';
+      return jsonResponse(updateRaccoltaRow(sheet, utenteValido, targetId, body.data || {}));
+    }
+
+    if (body.action === 'delete_cleanup') {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const sheet = ss.getSheetByName(SHEET_RACCOLTE);
+      const targetId = body.id || '';
+      return jsonResponse(deleteRaccoltaRow(sheet, utenteValido, targetId));
+    }
+
+    if (body.action === 'save_report') {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const sheet = ss.getSheetByName(SHEET_SEGNALAZIONI);
+      const id = appendSegnalazioneRow(sheet, utenteValido, body.data || {});
+      return jsonResponse({ ok: true, id: id });
+    }
+
+    if (body.action === 'resolve_report') {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const sheet = ss.getSheetByName(SHEET_SEGNALAZIONI);
+      const targetId = body.id || '';
+      return jsonResponse(resolveSegnalazioneRow(sheet, utenteValido, targetId));
+    }
+
     return jsonResponse({ ok: false, error: 'Azione non riconosciuta' });
   } catch (err) {
-    return jsonResponse({ ok: false, error: err.toString() });
+    if (err && err.errorCode === 'AI_RATE_LIMIT') {
+      return jsonResponse({
+        ok: false,
+        errorCode: 'AI_RATE_LIMIT',
+        error: err.message || AI_CONFIG.rateLimitMessageIt
+      });
+    }
+    return jsonResponse({ ok: false, error: err && err.message ? err.message : String(err) });
   } finally {
     lock.releaseLock();
   }
 }
 
 /* ============================================================================
- * ANALISI IA GEMINI + VALIDAZIONE DETERMINISTICA LATO SERVER
+ * ANALISI IA GEMINI + GESTIONE RATE LIMIT + VALIDAZIONE DETERMINISTICA
  * ============================================================================ */
 
 function normalizeIncomingImages(body) {
@@ -442,13 +877,102 @@ function clampNonNegativeWeight(val, maxVal) {
   return Math.round(Math.min(n, maxVal) * 100) / 100;
 }
 
-/**
- * Validazione deterministica dell'output Gemini:
- *  - blocca qualsiasi numero > 0 se contieneRifiuti è false o se la descrizione
- *    dichiara esplicitamente che non ci sono rifiuti;
- *  - normalizza ambiente ai soli 4 valori esatti dell'app (o null);
- *  - applica limiti di sicurezza su peso e contatori.
- */
+function sanitizeStringArray(raw, maxItems) {
+  if (!Array.isArray(raw)) return [];
+  const seen = {};
+  const out = [];
+  for (let i = 0; i < raw.length && out.length < maxItems; i++) {
+    const txt = String(raw[i] || '').trim();
+    if (!txt) continue;
+    const key = txt.toLowerCase();
+    if (seen[key]) continue;
+    seen[key] = true;
+    out.push(txt);
+  }
+  return out;
+}
+
+function isGeminiRateLimitError(statusCode, rawMessage) {
+  if (statusCode === 429 || statusCode === 503) return true;
+  const msg = String(rawMessage || '');
+  return AI_CONFIG.rateLimitPatterns.some(function (rx) {
+    return rx.test(msg);
+  });
+}
+
+function callGeminiApi(parts) {
+  const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
+  if (!apiKey) throw new Error('GEMINI_API_KEY mancante nelle Proprietà Script');
+
+  const url = AI_CONFIG.endpointBase + AI_CONFIG.model + ':generateContent?key=' + apiKey;
+  const payload = {
+    contents: [{ parts: parts }],
+    generationConfig: {
+      temperature: AI_CONFIG.temperature,
+      responseMimeType: AI_CONFIG.responseMimeType
+    }
+  };
+
+  const options = {
+    method: 'post',
+    contentType: 'application/json',
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true
+  };
+
+  const res = UrlFetchApp.fetch(url, options);
+  const statusCode = typeof res.getResponseCode === 'function' ? res.getResponseCode() : 200;
+  const rawText = res.getContentText();
+
+  let json = null;
+  try {
+    json = JSON.parse(rawText);
+  } catch (parseErr) {
+    if (isGeminiRateLimitError(statusCode, rawText)) {
+      const rateErr = new Error(AI_CONFIG.rateLimitMessageIt);
+      rateErr.errorCode = 'AI_RATE_LIMIT';
+      throw rateErr;
+    }
+    throw new Error('Risposta non valida dal servizio IA. Riprova tra qualche istante.');
+  }
+
+  if (json && json.error) {
+    const errText = (json.error.status || '') + ' ' + (json.error.message || '');
+    if (isGeminiRateLimitError(statusCode, errText)) {
+      const rateErr = new Error(AI_CONFIG.rateLimitMessageIt);
+      rateErr.errorCode = 'AI_RATE_LIMIT';
+      throw rateErr;
+    }
+    throw new Error('Servizio IA temporaneamente non disponibile. Riprova o inserisci i dati manualmente.');
+  }
+
+  if (isGeminiRateLimitError(statusCode, '')) {
+    const rateErr = new Error(AI_CONFIG.rateLimitMessageIt);
+    rateErr.errorCode = 'AI_RATE_LIMIT';
+    throw rateErr;
+  }
+
+  const textResponse =
+    json &&
+    json.candidates &&
+    json.candidates[0] &&
+    json.candidates[0].content &&
+    json.candidates[0].content.parts &&
+    json.candidates[0].content.parts[0] &&
+    json.candidates[0].content.parts[0].text;
+
+  if (!textResponse) {
+    throw new Error('Risposta vuota dal modello IA. Riprova con foto o dettagli più chiari.');
+  }
+
+  const cleaned = String(textResponse)
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+
+  return JSON.parse(cleaned);
+}
+
 function validateAndNormalizeAiResult(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const descrizione = String(src.descrizione || '').trim();
@@ -472,7 +996,8 @@ function validateAndNormalizeAiResult(raw) {
       vetroPz: 0,
       mozziconiPz: 0,
       indifferenziatoPz: 0,
-      descrizione: descrizione || 'Nessun rifiuto rilevato nella foto.'
+      materialiPericolosi: [],
+      descrizione: descrizione || 'Nessun rifiuto rilevato.'
     };
   }
 
@@ -488,6 +1013,9 @@ function validateAndNormalizeAiResult(raw) {
 
   const totalPieces = plasticaPz + metalloPz + vetroPz + mozziconiPz + indifferenziatoPz;
   const hasAnyWaste = totalPieces > 0 || pesoKg > 0;
+  const materialiPericolosi = hasAnyWaste
+    ? sanitizeStringArray(src.materialiPericolosi, AI_CONFIG.validationLimits.maxHazards)
+    : [];
 
   return {
     contieneRifiuti: hasAnyWaste,
@@ -498,18 +1026,42 @@ function validateAndNormalizeAiResult(raw) {
     vetroPz: hasAnyWaste ? vetroPz : 0,
     mozziconiPz: hasAnyWaste ? mozziconiPz : 0,
     indifferenziatoPz: hasAnyWaste ? indifferenziatoPz : 0,
-    descrizione: descrizione || (hasAnyWaste ? '' : 'Nessun rifiuto rilevato nella foto.')
+    materialiPericolosi: materialiPericolosi,
+    descrizione: descrizione || (hasAnyWaste ? '' : 'Nessun rifiuto rilevato.')
+  };
+}
+
+function validateAndNormalizeReportAiResult(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const descrizione = String(src.descrizione || '').trim();
+
+  const explicitNoWaste =
+    src.contieneRifiuti === false ||
+    String(src.contieneRifiuti).trim().toLowerCase() === 'false';
+
+  const descriptionSaysNoWaste = AI_CONFIG.noWastePatterns.some(function (rx) {
+    return rx.test(descrizione);
+  });
+
+  if (explicitNoWaste || descriptionSaysNoWaste) {
+    return {
+      contieneRifiuti: false,
+      descrizione: descrizione || 'Nessun rifiuto da recuperare rilevato.',
+      materialiPericolosi: [],
+      attrezzaturaConsigliata: []
+    };
+  }
+
+  return {
+    contieneRifiuti: true,
+    descrizione: descrizione || 'Rifiuti rilevati nella zona segnalata.',
+    materialiPericolosi: sanitizeStringArray(src.materialiPericolosi, AI_CONFIG.validationLimits.maxHazards),
+    attrezzaturaConsigliata: sanitizeStringArray(src.attrezzaturaConsigliata, AI_CONFIG.validationLimits.maxEquipment)
   };
 }
 
 function analizzaConGemini(images) {
-  const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
-  if (!apiKey) throw new Error('GEMINI_API_KEY mancante nelle Proprietà Script');
-
-  const url = AI_CONFIG.endpointBase + AI_CONFIG.model + ':generateContent?key=' + apiKey;
-  const systemPrompt = AI_CONFIG.buildSystemPrompt(images.length);
-
-  const parts = [{ text: systemPrompt }];
+  const parts = [{ text: AI_CONFIG.buildSystemPrompt(images.length) }];
   for (let i = 0; i < images.length; i++) {
     parts.push({
       inline_data: {
@@ -518,49 +1070,25 @@ function analizzaConGemini(images) {
       }
     });
   }
+  return validateAndNormalizeAiResult(callGeminiApi(parts));
+}
 
-  const payload = {
-    contents: [{ parts: parts }],
-    generationConfig: {
-      temperature: AI_CONFIG.temperature,
-      responseMimeType: AI_CONFIG.responseMimeType
-    }
-  };
+function stimaSaccoConGemini(bagData) {
+  const parts = [{ text: AI_CONFIG.buildBagPrompt(bagData || {}) }];
+  return validateAndNormalizeAiResult(callGeminiApi(parts));
+}
 
-  const options = {
-    method: 'post',
-    contentType: 'application/json',
-    payload: JSON.stringify(payload),
-    muteHttpExceptions: true
-  };
-
-  const res = UrlFetchApp.fetch(url, options);
-  const rawText = res.getContentText();
-  const json = JSON.parse(rawText);
-
-  if (json.error) {
-    throw new Error(json.error.message);
+function analizzaSegnalazioneConGemini(images, userDescription) {
+  const parts = [{ text: AI_CONFIG.buildReportPrompt(images.length, userDescription) }];
+  for (let i = 0; i < images.length; i++) {
+    parts.push({
+      inline_data: {
+        mime_type: images[i].mimeType || 'image/jpeg',
+        data: images[i].imageBase64
+      }
+    });
   }
-
-  const textResponse =
-    json.candidates &&
-    json.candidates[0] &&
-    json.candidates[0].content &&
-    json.candidates[0].content.parts &&
-    json.candidates[0].content.parts[0] &&
-    json.candidates[0].content.parts[0].text;
-
-  if (!textResponse) {
-    throw new Error('Risposta vuota dal modello IA. Riprova con foto più nitide.');
-  }
-
-  const cleaned = String(textResponse)
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/\s*```$/i, '')
-    .trim();
-
-  const parsed = JSON.parse(cleaned);
-  return validateAndNormalizeAiResult(parsed);
+  return validateAndNormalizeReportAiResult(callGeminiApi(parts));
 }
 
 function jsonResponse(obj) {

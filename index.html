@@ -34,7 +34,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=4">
+  <link rel="stylesheet" href="./styles.css?v=5">
 </head>
 <body>
   <a href="#main-content" class="skip-link visually-hidden">Vai al contenuto principale</a>
@@ -202,7 +202,19 @@
         </div>
 
         <div class="app-header__user">
-          <span id="header-user-name" class="user-chip" title="Utente attivo"></span>
+          <button
+            type="button"
+            id="btn-account-settings"
+            class="user-chip user-chip--btn"
+            aria-label="Impostazioni account"
+            title="Apri impostazioni account"
+          >
+            <span id="header-user-name"></span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+          </button>
           <button
             type="button"
             id="btn-logout"
@@ -222,79 +234,188 @@
 
     <main id="main-content" class="app-main" tabindex="-1">
       <!-- ==================================================================
-           SCHERMATA 2: NUOVA RACCOLTA
+           SCHERMATA 2: NUOVA RACCOLTA / NUOVA SEGNALAZIONE (+)
            ================================================================== -->
       <section id="view-new" aria-labelledby="heading-new">
         <div class="view-header">
           <div>
             <h1 id="heading-new" class="view-title">Nuova Raccolta</h1>
-            <p class="view-subtitle">Scatta, pesa con il dinamometro e registra il tuo impatto.</p>
+            <p id="heading-new-subtitle" class="view-subtitle">Scatta, pesa con il dinamometro e registra il tuo impatto.</p>
           </div>
           <button type="button" id="btn-reset-form" class="btn btn--secondary btn--sm">Pulisci</button>
         </div>
 
+        <!-- Selettore principale: Raccolta vs Segnalazione -->
+        <div class="segmented-toggle" role="group" aria-label="Tipo di registrazione">
+          <button type="button" id="tab-entry-cleanup" class="segmented-toggle__btn" aria-pressed="true">
+            ♻️ Raccolta
+          </button>
+          <button type="button" id="tab-entry-report" class="segmented-toggle__btn" aria-pressed="false">
+            🚩 Segnalazione
+          </button>
+        </div>
+
+        <!-- Banner modalità modifica raccolta esistente -->
+        <div id="edit-cleanup-banner" class="edit-banner" role="status" hidden>
+          <div>
+            <strong>Modalità modifica</strong>
+            <p id="edit-cleanup-banner-text" class="edit-banner__text">Stai modificando una tua raccolta esistente.</p>
+          </div>
+          <button type="button" id="btn-cancel-edit" class="btn btn--secondary btn--sm">Annulla</button>
+        </div>
+
         <form id="cleanup-form" aria-labelledby="heading-new" novalidate>
-          <!-- 1. FOTO & ANALISI IA -->
+          <!-- 1. MODALITÀ INSERIMENTO: FOTO/MANUALE vs SACCHI -->
           <div class="card">
             <div class="card__header">
               <h2 class="card__title">
                 <span aria-hidden="true">📷</span>
-                <span>Foto della raccolta</span>
+                <span>Analisi IA o Sacchi chiusi</span>
               </h2>
               <span id="exif-badge" class="card__badge" hidden>EXIF</span>
             </div>
 
-            <div class="photo-actions">
-              <label for="input-photo-camera" class="photo-trigger">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
-                  <circle cx="12" cy="13" r="3"/>
-                </svg>
-                <span>Scatta foto</span>
-              </label>
-              <input
-                type="file"
-                id="input-photo-camera"
-                accept="image/*"
-                capture="environment"
-                class="sr-only"
-              >
-
-              <label for="input-photo-gallery" class="photo-trigger">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>
-                  <circle cx="9" cy="9" r="2"/>
-                  <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
-                </svg>
-                <span>Dalla galleria</span>
-              </label>
-              <input
-                type="file"
-                id="input-photo-gallery"
-                accept="image/*"
-                multiple
-                class="sr-only"
-              >
+            <div class="segmented-toggle segmented-toggle--compact" role="group" aria-label="Modalità inserimento raccolta">
+              <button type="button" id="tab-cleanup-photo" class="segmented-toggle__btn" aria-pressed="true">
+                Foto / Manuale
+              </button>
+              <button type="button" id="tab-cleanup-bags" class="segmented-toggle__btn" aria-pressed="false">
+                🛍️ Sacchi
+              </button>
             </div>
 
-            <p class="photo-limit-hint">
-              Puoi aggiungere più foto (fino a 8): scatta più volte o selezionale insieme dalla galleria per farle analizzare tutte insieme dall'IA.
-            </p>
+            <!-- Sotto-pannello A: Foto / Manuale -->
+            <div id="panel-cleanup-photo">
+              <div class="photo-actions">
+                <label for="input-photo-camera" class="photo-trigger">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+                    <circle cx="12" cy="13" r="3"/>
+                  </svg>
+                  <span>Scatta foto</span>
+                </label>
+                <input
+                  type="file"
+                  id="input-photo-camera"
+                  accept="image/*"
+                  capture="environment"
+                  class="sr-only"
+                >
 
-            <div id="photo-preview-box" class="photo-preview-box" hidden>
-              <div id="photo-grid" class="photo-grid" aria-label="Anteprima foto selezionate"></div>
-              <div class="photo-preview-bar">
-                <span id="photo-preview-meta" class="tnum">JPEG ottimizzato</span>
-                <button type="button" id="btn-remove-photo" class="photo-remove-btn">Rimuovi tutte</button>
+                <label for="input-photo-gallery" class="photo-trigger">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>
+                    <circle cx="9" cy="9" r="2"/>
+                    <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
+                  </svg>
+                  <span>Dalla galleria</span>
+                </label>
+                <input
+                  type="file"
+                  id="input-photo-gallery"
+                  accept="image/*"
+                  multiple
+                  class="sr-only"
+                >
+              </div>
+
+              <p class="photo-limit-hint">
+                Puoi aggiungere più foto (fino a 8): scatta più volte o selezionale insieme dalla galleria per farle analizzare tutte insieme dall'IA.
+              </p>
+
+              <div id="photo-preview-box" class="photo-preview-box" hidden>
+                <div id="photo-grid" class="photo-grid" aria-label="Anteprima foto selezionate"></div>
+                <div class="photo-preview-bar">
+                  <span id="photo-preview-meta" class="tnum">JPEG ottimizzato</span>
+                  <button type="button" id="btn-remove-photo" class="photo-remove-btn">Rimuovi tutte</button>
+                </div>
+              </div>
+
+              <div id="ai-block" class="ai-block" hidden>
+                <button type="button" id="btn-analyze-ai" class="btn btn--ai btn--full">
+                  <span aria-hidden="true">✨</span>
+                  <span>Analizza foto con IA</span>
+                </button>
+                <div id="ai-feedback" class="ai-feedback" role="status" hidden></div>
               </div>
             </div>
 
-            <div id="ai-block" class="ai-block" hidden>
-              <button type="button" id="btn-analyze-ai" class="btn btn--ai btn--full">
-                <span aria-hidden="true">✨</span>
-                <span>Analizza foto con IA</span>
-              </button>
-              <div id="ai-feedback" class="ai-feedback" role="status" hidden></div>
+            <!-- Sotto-pannello B: Sacchi (senza riaprire i sacchi) -->
+            <div id="panel-cleanup-bags" hidden>
+              <p class="field__hint" style="margin-bottom: 0.9rem;">
+                Hai già chiuso i sacchi? Inserisci peso o volume (o scegli "Non so"), descrivi cosa contengono e lascia stimare i dettagli all'IA.
+              </p>
+
+              <div class="field">
+                <div class="bag-field-top">
+                  <label for="bag-peso">Peso del sacco (kg)</label>
+                  <button type="button" id="btn-bag-peso-unknown" class="time-chip" aria-pressed="false">Non so</button>
+                </div>
+                <input
+                  type="text"
+                  id="bag-peso"
+                  class="input tnum"
+                  inputmode="decimal"
+                  placeholder="Es. 2,5"
+                >
+              </div>
+
+              <div class="field">
+                <label for="bag-volume">Volume / litraggio del sacco</label>
+                <div class="time-filter-bar" role="group" aria-label="Preset volume sacco" id="bag-volume-presets">
+                  <button type="button" class="time-chip" data-bag-vol="10" aria-pressed="false">10 L</button>
+                  <button type="button" class="time-chip" data-bag-vol="30" aria-pressed="false">30 L</button>
+                  <button type="button" class="time-chip" data-bag-vol="60" aria-pressed="false">60 L</button>
+                  <button type="button" class="time-chip" data-bag-vol="110" aria-pressed="false">110 L</button>
+                  <button type="button" class="time-chip" data-bag-vol="unknown" aria-pressed="true">Non so</button>
+                </div>
+                <input
+                  type="text"
+                  id="bag-volume"
+                  class="input tnum"
+                  inputmode="numeric"
+                  placeholder="Oppure inserisci i litri (es. 45)"
+                >
+              </div>
+
+              <div class="field">
+                <span class="field-group-label">Tipo prevalente di contenuto</span>
+                <div class="time-filter-bar" role="group" aria-label="Tipo contenuto del sacco" id="bag-content-types">
+                  <button type="button" class="time-chip" data-bag-type="Misto" aria-pressed="true">Misto</button>
+                  <button type="button" class="time-chip" data-bag-type="Plastica" aria-pressed="false">Plastica</button>
+                  <button type="button" class="time-chip" data-bag-type="Indifferenziato" aria-pressed="false">Indifferenziato</button>
+                  <button type="button" class="time-chip" data-bag-type="Vetro" aria-pressed="false">Vetro</button>
+                  <button type="button" class="time-chip" data-bag-type="Metallo" aria-pressed="false">Metallo</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="bag-description">Descrizione contenuto</label>
+                <textarea
+                  id="bag-description"
+                  class="textarea"
+                  maxlength="400"
+                  placeholder="Es. Sacco giallo quasi pieno di bottiglie PET schiacciate, vaschette e alcune lattine..."
+                ></textarea>
+              </div>
+
+              <div class="ai-block">
+                <button type="button" id="btn-estimate-bag" class="btn btn--ai btn--full">
+                  <span aria-hidden="true">✨</span>
+                  <span>Stima contenuto sacco con IA</span>
+                </button>
+                <div id="bag-ai-feedback" class="ai-feedback" role="status" hidden></div>
+              </div>
+            </div>
+
+            <!-- Banner Materiali Pericolosi (solo rischi reali) -->
+            <div id="cleanup-hazard-banner" class="hazard-banner" role="alert" hidden>
+              <div class="hazard-banner__title">
+                <span aria-hidden="true">⚠️</span>
+                <span>Attenzione: materiali potenzialmente pericolosi rilevati</span>
+              </div>
+              <ul id="cleanup-hazard-list" class="hazard-banner__list"></ul>
+              <p class="hazard-banner__note">Indossa guanti protettivi adeguati e maneggia con cautela.</p>
             </div>
           </div>
 
@@ -321,6 +442,15 @@
                 <button type="button" id="btn-pick-map" class="btn btn--secondary btn--sm">
                   <span aria-hidden="true">🗺️</span>
                   <span>Scegli su mappa</span>
+                </button>
+              </div>
+
+              <div id="gps-denied-box" class="gps-denied-box" role="alert" hidden>
+                <p class="gps-denied-box__text">
+                  <strong>Posizione bloccata dal browser:</strong> per motivi di sicurezza, dopo un rifiuto il browser non riapre il popup in automatico. Puoi sbloccarla dalle impostazioni del sito oppure usare <em>Cerca luogo</em> o <em>Scegli su mappa</em>.
+                </p>
+                <button type="button" id="btn-gps-denied-guide" class="btn btn--secondary btn--sm">
+                  Apri guida GPS (Impostazioni)
                 </button>
               </div>
 
@@ -580,6 +710,195 @@
             <span>Salva Raccolta</span>
           </button>
         </form>
+
+        <!-- ================================================================
+             MODULO SEGNALAZIONE (RIFIUTI NON RACCOLTI)
+             ================================================================ -->
+        <form id="report-form" aria-labelledby="heading-new" novalidate hidden>
+          <!-- 1. FOTO OPZIONALE & ANALISI IA SEGNALAZIONE -->
+          <div class="card">
+            <div class="card__header">
+              <h2 class="card__title">
+                <span aria-hidden="true">🚩</span>
+                <span>Foto della zona da bonificare (opzionale)</span>
+              </h2>
+              <span id="report-exif-badge" class="card__badge" hidden>EXIF</span>
+            </div>
+
+            <div class="photo-actions">
+              <label for="input-report-camera" class="photo-trigger">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+                  <circle cx="12" cy="13" r="3"/>
+                </svg>
+                <span>Scatta foto</span>
+              </label>
+              <input
+                type="file"
+                id="input-report-camera"
+                accept="image/*"
+                capture="environment"
+                class="sr-only"
+              >
+
+              <label for="input-report-gallery" class="photo-trigger">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>
+                  <circle cx="9" cy="9" r="2"/>
+                  <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
+                </svg>
+                <span>Dalla galleria</span>
+              </label>
+              <input
+                type="file"
+                id="input-report-gallery"
+                accept="image/*"
+                multiple
+                class="sr-only"
+              >
+            </div>
+
+            <div id="report-photo-preview-box" class="photo-preview-box" hidden>
+              <div id="report-photo-grid" class="photo-grid" aria-label="Anteprima foto segnalazione"></div>
+              <div class="photo-preview-bar">
+                <span id="report-photo-meta" class="tnum">JPEG ottimizzato</span>
+                <button type="button" id="btn-remove-report-photos" class="photo-remove-btn">Rimuovi tutte</button>
+              </div>
+            </div>
+
+            <div class="ai-block">
+              <button type="button" id="btn-analyze-report" class="btn btn--ai btn--full">
+                <span aria-hidden="true">✨</span>
+                <span>Analizza segnalazione con IA</span>
+              </button>
+              <div id="report-ai-feedback" class="ai-feedback" role="status" hidden></div>
+            </div>
+
+            <div id="report-hazard-banner" class="hazard-banner" role="alert" hidden>
+              <div class="hazard-banner__title">
+                <span aria-hidden="true">⚠️</span>
+                <span>Materiali potenzialmente pericolosi nella zona</span>
+              </div>
+              <ul id="report-hazard-list" class="hazard-banner__list"></ul>
+              <p class="hazard-banner__note">Segnala questi rischi a chi interverrà per il recupero.</p>
+            </div>
+          </div>
+
+          <!-- 2. POSIZIONE SEGNALAZIONE -->
+          <div class="card">
+            <div class="card__header">
+              <h2 class="card__title">
+                <span aria-hidden="true">📍</span>
+                <span>Posizione dei rifiuti</span>
+              </h2>
+              <span id="report-gps-source-badge" class="card__badge">Da impostare</span>
+            </div>
+
+            <div class="location-meta">
+              <div class="coords-pill-row">
+                <span id="report-coords-display" class="coord-chip coord-chip--mono">Coordinate non impostate</span>
+              </div>
+
+              <div class="location-actions">
+                <button type="button" id="btn-report-gps-now" class="btn btn--secondary btn--sm">
+                  <span aria-hidden="true">🧭</span>
+                  <span>Usa GPS attuale</span>
+                </button>
+                <button type="button" id="btn-report-pick-map" class="btn btn--secondary btn--sm">
+                  <span aria-hidden="true">🗺️</span>
+                  <span>Scegli su mappa</span>
+                </button>
+              </div>
+
+              <div id="report-gps-denied-box" class="gps-denied-box" role="alert" hidden>
+                <p class="gps-denied-box__text">
+                  <strong>Posizione bloccata dal browser:</strong> per sicurezza il popup non si riapre da solo. Sbloccala dalle impostazioni del sito oppure usa <em>Cerca luogo</em> o <em>Scegli su mappa</em>.
+                </p>
+                <button type="button" id="btn-report-gps-denied-guide" class="btn btn--secondary btn--sm">
+                  Apri guida GPS (Impostazioni)
+                </button>
+              </div>
+
+              <div class="field">
+                <label for="field-report-luogo">Cerca o inserisci il luogo</label>
+                <p id="report-luogo-hint" class="field__hint">Digita almeno 3 lettere per cercare su OpenStreetMap. In Community sarà visibile solo il Comune.</p>
+                <div class="place-autocomplete">
+                  <input
+                    type="text"
+                    inputmode="search"
+                    enterkeyhint="search"
+                    id="field-report-luogo"
+                    name="report_luogo"
+                    class="input"
+                    maxlength="120"
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded="false"
+                    aria-controls="report-place-suggestions"
+                    aria-describedby="report-luogo-hint"
+                    autocomplete="off"
+                    placeholder="Es. Sentiero Val Grande, Domodossola..."
+                  >
+                  <span id="report-place-search-status" class="place-autocomplete__status" aria-live="polite" hidden>Ricerca...</span>
+                  <ul id="report-place-suggestions" class="place-suggestions" role="listbox" aria-label="Suggerimenti luogo segnalazione" hidden></ul>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. DESCRIZIONE E ATTREZZATURA CONSIGLIATA -->
+          <div class="card">
+            <div class="card__header">
+              <h2 class="card__title">
+                <span aria-hidden="true">📝</span>
+                <span>Dettagli e attrezzatura utile</span>
+              </h2>
+            </div>
+
+            <div class="field">
+              <label for="field-report-desc">Descrizione del rifiuto da recuperare <span aria-hidden="true">*</span></label>
+              <textarea
+                id="field-report-desc"
+                name="report_descrizione"
+                class="textarea"
+                required
+                maxlength="500"
+                placeholder="Es. Circa 3 sacchi di bottiglie, teli di plastica e un vecchio pneumatico lungo il fosso..."
+              ></textarea>
+            </div>
+
+            <div class="field">
+              <label for="field-report-equipment">Attrezzatura consigliata (facoltativa)</label>
+              <p class="field__hint">Separata da punto e virgola (es. Guanti antitaglio; Sacchi pesanti; Pinza). Compilata automaticamente dall'IA se analizzi una foto.</p>
+              <input
+                type="text"
+                id="field-report-equipment"
+                name="report_attrezzatura"
+                class="input"
+                maxlength="300"
+                placeholder="Es. Guanti antitaglio; Sacchi pesanti; Carriola"
+              >
+              <div id="report-equipment-chips" class="history-item__chips" style="margin-top: 0.4rem;" hidden></div>
+            </div>
+
+            <div class="field">
+              <label for="field-report-note">Note accesso / extra (facoltativo)</label>
+              <textarea
+                id="field-report-note"
+                name="report_note"
+                class="textarea"
+                maxlength="300"
+                placeholder="Es. Raggiungibile a piedi in 5 minuti dal parcheggio..."
+              ></textarea>
+            </div>
+          </div>
+
+          <div id="report-save-error" class="ai-feedback ai-feedback--error" role="alert" hidden style="margin-bottom: 0.875rem;"></div>
+
+          <button id="btn-save-report" type="submit" class="btn btn--primary btn--full">
+            <span>Invia Segnalazione</span>
+          </button>
+        </form>
       </section>
 
       <!-- ==================================================================
@@ -713,6 +1032,17 @@
           </button>
         </div>
 
+        <!-- Sotto-schede Community: Raccolte vs Segnalazioni -->
+        <div class="segmented-toggle" role="group" aria-label="Sezione Community">
+          <button type="button" id="tab-community-cleanups" class="segmented-toggle__btn" aria-pressed="true">
+            ♻️ Raccolte
+          </button>
+          <button type="button" id="tab-community-reports" class="segmented-toggle__btn" aria-pressed="false">
+            🚩 Segnalazioni <span id="community-open-reports-badge" class="inline-count-pill tnum" hidden>0</span>
+          </button>
+        </div>
+
+        <div id="community-cleanups-panel">
         <!-- Filtri temporali veloci Community -->
         <div class="time-filter-bar" role="group" aria-label="Filtro temporale community" data-time-scope="community">
           <button type="button" class="time-chip" data-period="today" aria-pressed="false">Oggi</button>
@@ -831,6 +1161,48 @@
             <p class="empty-state__desc">Inizia tu! Tocca il pulsante + al centro in basso per registrare la prima raccolta del gruppo.</p>
           </div>
         </div>
+        </div>
+
+        <!-- Sotto-pannello Segnalazioni Community -->
+        <div id="community-reports-panel" hidden>
+          <div class="time-filter-bar" role="group" aria-label="Filtro stato segnalazioni" id="reports-status-filter">
+            <button type="button" class="time-chip" data-report-filter="open" aria-pressed="true">Aperte</button>
+            <button type="button" class="time-chip" data-report-filter="all" aria-pressed="false">Tutte (incluse risolte)</button>
+          </div>
+
+          <div class="card">
+            <div class="card__header">
+              <h2 class="card__title">
+                <span aria-hidden="true">🗺️</span>
+                <span>Mappa delle segnalazioni</span>
+              </h2>
+              <span id="reports-map-pins-badge" class="card__badge card__badge--amber tnum">0 pin</span>
+            </div>
+            <div class="map-legend" aria-label="Legenda mappa segnalazioni">
+              <span class="map-legend__item"><span class="map-legend__dot map-legend__dot--report-open" aria-hidden="true"></span>Da recuperare (aperta)</span>
+              <span class="map-legend__item"><span class="map-legend__dot map-legend__dot--mine" aria-hidden="true"></span>Risolta</span>
+            </div>
+            <div id="reports-map" class="map-container" role="region" aria-label="Mappa delle segnalazioni di rifiuti da raccogliere"></div>
+            <p id="reports-map-empty-note" class="map-empty-note" hidden>
+              Nessuna segnalazione geotaggata in questo filtro.
+            </p>
+          </div>
+
+          <div class="card">
+            <div class="card__header">
+              <h2 class="card__title">
+                <span aria-hidden="true">🚩</span>
+                <span>Segnalazioni della community</span>
+              </h2>
+              <span id="reports-count-badge" class="card__badge card__badge--amber tnum">0</span>
+            </div>
+            <ul id="reports-list" class="history-list"></ul>
+            <div id="reports-empty" class="empty-state" hidden>
+              <p class="empty-state__title">Nessuna segnalazione in questo filtro</p>
+              <p class="empty-state__desc">Puoi segnalare rifiuti che non riesci a raccogliere subito dal pulsante + in basso, selezionando "Segnalazione".</p>
+            </div>
+          </div>
+        </div>
       </section>
     </main>
 
@@ -883,6 +1255,107 @@
     </div>
   </dialog>
 
+  <!-- Dialog nativo: Conferma eliminazione raccolta -->
+  <dialog id="delete-cleanup-dialog" class="modal" aria-labelledby="delete-cleanup-title">
+    <div class="modal__header">
+      <h2 id="delete-cleanup-title" class="modal__title">Eliminare questa raccolta?</h2>
+    </div>
+    <p id="delete-cleanup-summary" style="margin: 0; color: var(--ink-secondary);">
+      L'operazione rimuoverà definitivamente la raccolta dal foglio condiviso e non può essere annullata.
+    </p>
+    <div class="modal__actions">
+      <button type="button" id="btn-cancel-delete-cleanup" class="btn btn--secondary btn--sm">Annulla</button>
+      <button type="button" id="btn-confirm-delete-cleanup" class="btn btn--danger btn--sm">Elimina</button>
+    </div>
+  </dialog>
+
+  <!-- Dialog nativo: Impostazioni Account (Nome, PIN, GPS, Logout) -->
+  <dialog id="account-dialog" class="modal modal--tall" aria-labelledby="account-dialog-title">
+    <div class="modal__header">
+      <h2 id="account-dialog-title" class="modal__title">Impostazioni Account</h2>
+      <button type="button" id="btn-close-account" class="icon-btn icon-btn--subtle" aria-label="Chiudi impostazioni">✕</button>
+    </div>
+
+    <div class="account-section">
+      <h3 class="account-section__title">Profilo attivo</h3>
+      <div class="field">
+        <label for="account-username">Nome utente</label>
+        <input type="text" id="account-username" class="input" readonly>
+      </div>
+      <div class="field">
+        <label for="account-current-pin-display">PIN / Password attuale salvata</label>
+        <div class="pin-input-wrap">
+          <input type="password" id="account-current-pin-display" class="input" readonly>
+          <button
+            type="button"
+            id="btn-toggle-account-pin"
+            class="pin-toggle-btn"
+            aria-pressed="false"
+            aria-label="Mostra PIN attuale"
+          >
+            <svg id="icon-acc-pin-show" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+            <svg id="icon-acc-pin-hide" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+              <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/>
+              <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/>
+              <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/>
+              <line x1="2" y1="2" x2="22" y2="22"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="account-section">
+      <h3 class="account-section__title">Cambia PIN / Password</h3>
+      <form id="change-pin-form" novalidate>
+        <div class="field">
+          <label for="input-old-pin">PIN / Password attuale</label>
+          <input type="password" id="input-old-pin" class="input" required minlength="3" maxlength="64" autocomplete="current-password" placeholder="Inserisci il PIN attuale">
+        </div>
+        <div class="field">
+          <label for="input-new-pin">Nuovo PIN / Password</label>
+          <input type="password" id="input-new-pin" class="input" required minlength="4" maxlength="64" autocomplete="new-password" placeholder="Almeno 4 caratteri">
+        </div>
+        <div class="field">
+          <label for="input-confirm-new-pin">Conferma nuovo PIN / Password</label>
+          <input type="password" id="input-confirm-new-pin" class="input" required minlength="4" maxlength="64" autocomplete="new-password" placeholder="Ripeti il nuovo PIN">
+        </div>
+        <div id="change-pin-feedback" class="ai-feedback" role="status" hidden style="margin-bottom: 0.75rem;"></div>
+        <button type="submit" id="btn-submit-change-pin" class="btn btn--primary btn--sm btn--full">
+          Aggiorna PIN / Password
+        </button>
+      </form>
+    </div>
+
+    <div id="account-gps-section" class="account-section">
+      <div class="account-section__head">
+        <h3 class="account-section__title">Permessi e Posizione (GPS)</h3>
+        <span id="gps-permission-badge" class="card__badge">Verifica...</span>
+      </div>
+      <button type="button" id="btn-account-check-gps" class="btn btn--secondary btn--sm btn--full">
+        <span aria-hidden="true">🧭</span>
+        <span>Richiedi / Verifica GPS</span>
+      </button>
+      <div class="gps-guide-box">
+        <p><strong>Come sbloccare il GPS se risulta negato:</strong></p>
+        <ol class="gps-guide-list">
+          <li>Tocca l'icona del lucchetto o delle impostazioni nella barra dell'indirizzo del browser (su iPhone: <em>Impostazioni → Safari → Posizione</em>).</li>
+          <li>Imposta il permesso <strong>Posizione</strong> su <strong>Consenti</strong> per questo sito.</li>
+          <li>Torna sull'app e tocca <strong>Richiedi / Verifica GPS</strong> (o ricarica la pagina).</li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="modal__actions">
+      <button type="button" id="btn-account-logout" class="btn btn--danger btn--sm btn--full">
+        Esci dall'account (Logout)
+      </button>
+    </div>
+  </dialog>
+
   <!-- Dialog nativo: Conferma uscita -->
   <dialog id="logout-dialog" class="modal" aria-labelledby="logout-title">
     <div class="modal__header">
@@ -915,6 +1388,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=4"></script>
+  <script type="module" src="./app.js?v=5"></script>
 </body>
 </html>
