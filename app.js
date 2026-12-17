@@ -79,21 +79,63 @@ const PREDEFINED_REPORT_EQUIPMENT = [
   'Auto / furgone'
 ];
 
-let nextBagId = 1;
-function createEmptyBag() {
+const MAX_ENTRIES = 16;
+const MATERIAL_FIELDS = [
+  { key: 'plastica', label: 'Plastica' },
+  { key: 'metallo', label: 'Metallo' },
+  { key: 'vetro', label: 'Vetro' },
+  { key: 'mozziconi', label: 'Mozziconi' },
+  { key: 'indifferenziato', label: 'Indifferenziato' }
+];
+
+let nextEntryId = 1;
+function createEmptyLooseEntry(prefill = {}) {
   return {
-    id: nextBagId++,
+    id: nextEntryId++,
+    kind: 'loose',
+    photos: [], // Array<{ id, dataUrl, base64, mimeType, width, height, sizeKB, exif }>
+    peso: prefill.peso !== undefined ? String(prefill.peso) : '0',
+    plastica: Number(prefill.plastica) || 0,
+    metallo: Number(prefill.metallo) || 0,
+    vetro: Number(prefill.vetro) || 0,
+    mozziconi: Number(prefill.mozziconi) || 0,
+    indifferenziato: Number(prefill.indifferenziato) || 0,
+    note: prefill.note || '',
+    aiCalls: 0,
+    aiFeedback: '',
+    aiFeedbackType: '',
+    hazards: [],
+    isBusy: false
+  };
+}
+
+function createEmptyBagEntry() {
+  return {
+    id: nextEntryId++,
+    kind: 'bag',
     peso: '',
     pesoUnknown: false,
     volume: '',
     volumeUnknown: true,
     contenutoTipo: 'Misto',
     descrizione: '',
-    photo: null // { dataUrl, base64, mimeType, width, height, sizeKB, exif }
+    photo: null, // { dataUrl, base64, mimeType, width, height, sizeKB, exif }
+    estimated: false,
+    estPesoKg: 0,
+    plastica: 0,
+    metallo: 0,
+    vetro: 0,
+    mozziconi: 0,
+    indifferenziato: 0,
+    aiCalls: 0,
+    aiFeedback: '',
+    aiFeedbackType: '',
+    hazards: [],
+    isBusy: false
   };
 }
 
-const initialBag = createEmptyBag();
+const initialEntry = createEmptyLooseEntry();
 
 const state = {
   auth: null, // { nome, password }
@@ -111,8 +153,8 @@ const state = {
   motivationIndex: 0,
   celebratedGoals: new Set(),
   newEntryMode: 'cleanup', // 'cleanup' | 'report'
-  cleanupInputMode: 'photo', // 'photo' | 'bags'
   editingCleanupId: null,
+  editingBaseAiCalls: 0,
   pendingDeleteCleanupId: null,
   lastResolvedReport: null,
   personalHistoryExpanded: false,
@@ -125,18 +167,15 @@ const state = {
   },
   mapSelectedItem: null,
   mapHasInitialFit: false,
-  photos: [], // Array<{ id, dataUrl, base64, mimeType, width, height, sizeKB, exif }>
-  aiCalls: 0,
   hasExifDateApplied: false,
   location: {
     lat: null,
     lng: null,
     source: null // 'exif' | 'gps' | 'search' | 'manual'
   },
-  // Modalità Sacchi (accordion multi-sacco + foto opzionale per sacco)
-  bags: [initialBag],
-  activeBagId: initialBag.id,
-  bagWeightAutoSynced: false,
+  // Raccolta mista unificata (Sacchi + Sfusi / Foto nella stessa uscita)
+  cleanupEntries: [initialEntry],
+  activeEntryId: initialEntry.id,
   // Modalità Segnalazione
   reportPhotos: [],
   reportAiCalls: 0,
@@ -149,15 +188,17 @@ const state = {
     source: null
   },
   mapPickerTarget: 'cleanup', // 'cleanup' | 'report'
-  isAnalyzing: false,
-  isEstimatingBag: false,
   isAnalyzingReport: false,
+  isEstimatingAllBags: false,
   isSaving: false,
   isSavingReport: false,
   isLoadingData: false,
   uiSoundsEnabled: true,
   waterGoalLiters: IMPACT_CONFIG.defaultWaterGoalLiters,
-  deferredInstallPrompt: null
+  deferredInstallPrompt: null,
+  // Tour guidato interattivo (su richiesta)
+  tourActive: false,
+  tourIndex: 0
 };
 
 let nextPhotoId = 1;
@@ -202,6 +243,7 @@ const els = {
 
   appShell: $('app-shell'),
   headerBrandLogo: $('header-brand-logo'),
+  btnStartTour: $('btn-start-tour'),
   btnAccountSettings: $('btn-account-settings'),
   headerUserName: $('header-user-name'),
   mainContent: $('main-content'),
@@ -227,32 +269,20 @@ const els = {
 
   cleanupForm: $('cleanup-form'),
   btnResetForm: $('btn-reset-form'),
-  tabCleanupPhoto: $('tab-cleanup-photo'),
-  tabCleanupBags: $('tab-cleanup-bags'),
-  panelCleanupPhoto: $('panel-cleanup-photo'),
-  panelCleanupBags: $('panel-cleanup-bags'),
-
-  inputPhotoCamera: $('input-photo-camera'),
-  inputPhotoGallery: $('input-photo-gallery'),
   exifBadge: $('exif-badge'),
-  photoPreviewBox: $('photo-preview-box'),
-  photoGrid: $('photo-grid'),
-  photoPreviewMeta: $('photo-preview-meta'),
-  btnRemovePhoto: $('btn-remove-photo'),
-  aiBlock: $('ai-block'),
-  btnAnalyzeAi: $('btn-analyze-ai'),
-  aiFeedback: $('ai-feedback'),
-
-  // Sacchi (accordion multi-sacco)
-  bagsSummaryBadge: $('bags-summary-badge'),
-  bagsList: $('bags-list'),
-  btnAddBag: $('btn-add-bag'),
-  bagsLiveWeight: $('bags-live-weight'),
-  bagsLivePieces: $('bags-live-pieces'),
-  bagsLiveImpact: $('bags-live-impact'),
-  bagsLiveAi: $('bags-live-ai'),
-  btnEstimateBag: $('btn-estimate-bag'),
-  bagAiFeedback: $('bag-ai-feedback'),
+  entriesSummaryBadge: $('entries-summary-badge'),
+  entriesAddBar: $('entries-add-bar'),
+  btnAddBagEntry: $('btn-add-bag-entry'),
+  btnAddLooseEntry: $('btn-add-loose-entry'),
+  entriesList: $('entries-list'),
+  entriesEmptyHint: $('entries-empty-hint'),
+  entriesLiveWeight: $('entries-live-weight'),
+  entriesLivePieces: $('entries-live-pieces'),
+  entriesLiveImpact: $('entries-live-impact'),
+  entriesLiveAi: $('entries-live-ai'),
+  entriesEstimateAllWrap: $('entries-estimate-all-wrap'),
+  btnEstimateAllBags: $('btn-estimate-all-bags'),
+  entriesAiFeedback: $('entries-ai-feedback'),
   cleanupHazardBanner: $('cleanup-hazard-banner'),
   cleanupHazardList: $('cleanup-hazard-list'),
 
@@ -268,12 +298,9 @@ const els = {
   fieldDatetime: $('field-datetime'),
 
   totalPiecesBadge: $('total-pieces-badge'),
-  fieldPeso: $('field-peso'),
-  countPlastica: $('count-plastica'),
-  countMetallo: $('count-metallo'),
-  countVetro: $('count-vetro'),
-  countMozziconi: $('count-mozziconi'),
-  countIndifferenziato: $('count-indifferenziato'),
+  summaryTotalWeight: $('summary-total-weight'),
+  summaryModeLabel: $('summary-mode-label'),
+  summaryMaterialsChips: $('summary-materials-chips'),
   fieldNote: $('field-note'),
 
   previewCo2Label: $('preview-co2-label'),
@@ -477,6 +504,17 @@ const els = {
   logoutDialog: $('logout-dialog'),
   btnCancelLogout: $('btn-cancel-logout'),
   btnConfirmLogout: $('btn-confirm-logout'),
+
+  tourOverlay: $('tour-overlay'),
+  tourBackdrop: $('tour-backdrop'),
+  tourSpotlight: $('tour-spotlight'),
+  tourTooltip: $('tour-tooltip'),
+  tourStepCounter: $('tour-step-counter'),
+  btnTourSkip: $('btn-tour-skip'),
+  tourTitle: $('tour-title'),
+  tourBody: $('tour-body'),
+  btnTourPrev: $('btn-tour-prev'),
+  btnTourNext: $('btn-tour-next'),
 
   fxOverlay: $('fx-overlay'),
   toastRegion: $('toast-region'),
@@ -727,7 +765,7 @@ function triggerCelebrationFx(btnEl) {
   }
   if (!els.fxOverlay) return;
   const angles = [0, 45, 90, 135, 180, 225, 270, 315];
-  const colors = ['#6ba368', '#8ec48a', '#d4a373', '#7eb8ce'];
+  const colors = ['#2bb69a', '#5eead4', '#7dd3fc', '#f5c976'];
   const dots = angles.map((deg, i) => {
     const rad = (deg * Math.PI) / 180;
     const dist = i % 2 === 0 ? 52 : 38;
@@ -737,7 +775,7 @@ function triggerCelebrationFx(btnEl) {
   }).join('');
   const wrap = document.createElement('div');
   wrap.className = 'fx-center-burst';
-  wrap.innerHTML = `<svg class="fx-burst" viewBox="0 0 140 140">${dots}<circle cx="70" cy="70" r="18" fill="#5c8d5b"/><path d="M62 70l5.5 5.5L78.5 64" fill="none" stroke="#f3f0e8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  wrap.innerHTML = `<svg class="fx-burst" viewBox="0 0 140 140">${dots}<circle cx="70" cy="70" r="18" fill="#1f927b"/><path d="M62 70l5.5 5.5L78.5 64" fill="none" stroke="#f8fafc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   els.fxOverlay.appendChild(wrap);
   window.setTimeout(() => wrap.remove(), 720);
 }
@@ -746,7 +784,7 @@ function triggerReportRadarFx() {
   if (prefersReducedMotion() || !els.fxOverlay) return;
   const wrap = document.createElement('div');
   wrap.className = 'fx-center-burst';
-  wrap.innerHTML = '<svg class="fx-burst" viewBox="0 0 100 100"><circle class="fx-radar-ring" cx="50" cy="50" r="24" fill="none" stroke="#e28a84" stroke-width="2.5"/><circle cx="50" cy="50" r="12" fill="#b84a43"/><circle cx="50" cy="50" r="4" fill="#f3f0e8"/></svg>';
+  wrap.innerHTML = '<svg class="fx-burst" viewBox="0 0 100 100"><circle class="fx-radar-ring" cx="50" cy="50" r="24" fill="none" stroke="#f59ba5" stroke-width="2.5"/><circle cx="50" cy="50" r="12" fill="#b93c4d"/><circle cx="50" cy="50" r="4" fill="#f8fafc"/></svg>';
   els.fxOverlay.appendChild(wrap);
   window.setTimeout(() => wrap.remove(), 760);
 }
@@ -1070,6 +1108,7 @@ function setAuthMode(mode) {
 }
 
 function showAuthScreen(errorMessage = '') {
+  stopGuidedTour();
   document.body.classList.remove('is-map-view');
   els.appShell.hidden = true;
   els.authScreen.hidden = false;
@@ -1562,186 +1601,8 @@ async function triggerReportBrowserGps({ silent = false } = {}) {
 }
 
 /* ==========================================================================
-   Photo Handling (Multi-Photo), EXIF & AI Analysis
+   Mixed Cleanup Entries (Sacchi + Sfusi / Foto), EXIF & AI Analysis
    ========================================================================== */
-
-function getAnalyzeIdleHtml() {
-  const count = state.photos.length;
-  const label = count > 1 ? `Analizza ${count} foto con IA` : 'Analizza foto con IA';
-  return `${SVG_SPARKLE}<span>${label}</span>`;
-}
-
-function renderPhotosUI() {
-  const photos = state.photos;
-  const count = photos.length;
-
-  if (count === 0) {
-    els.photoGrid.replaceChildren();
-    els.photoPreviewBox.hidden = true;
-    els.aiBlock.hidden = true;
-    els.aiFeedback.hidden = true;
-    els.exifBadge.hidden = true;
-    return;
-  }
-
-  els.photoGrid.classList.toggle('photo-grid--single', count === 1);
-  els.photoGrid.replaceChildren(
-    ...photos.map((photo, idx) => {
-      const card = document.createElement('div');
-      card.className = 'photo-thumb';
-
-      const img = document.createElement('img');
-      img.className = 'photo-preview-img';
-      img.src = photo.dataUrl;
-      img.alt = `Foto raccolta ${idx + 1} di ${count}`;
-
-      const badge = document.createElement('span');
-      badge.className = 'photo-thumb__badge tnum';
-      badge.textContent = photo.exif?.hasGps ? `#${idx + 1} · 📍` : `#${idx + 1}`;
-
-      const sizeBadge = document.createElement('span');
-      sizeBadge.className = 'photo-thumb__size tnum';
-      sizeBadge.textContent = `${photo.sizeKB} KB`;
-
-      const removeBtn = document.createElement('button');
-      removeBtn.type = 'button';
-      removeBtn.className = 'photo-thumb__remove';
-      removeBtn.setAttribute('aria-label', `Rimuovi foto ${idx + 1}`);
-      removeBtn.textContent = '✕';
-      removeBtn.addEventListener('click', () => removePhotoById(photo.id));
-
-      card.append(img, badge, sizeBadge, removeBtn);
-      return card;
-    })
-  );
-
-  const totalKB = photos.reduce((sum, p) => sum + (p.sizeKB || 0), 0);
-  els.photoPreviewMeta.textContent =
-    count === 1
-      ? `1/${MAX_PHOTOS} foto · ${photos[0].width}×${photos[0].height}px · ${totalKB} KB`
-      : `${count}/${MAX_PHOTOS} foto · ${totalKB} KB totali`;
-  els.btnRemovePhoto.textContent = count === 1 ? 'Rimuovi' : 'Rimuovi tutte';
-
-  els.photoPreviewBox.hidden = false;
-  els.aiBlock.hidden = false;
-  if (!state.isAnalyzing) {
-    els.btnAnalyzeAi.innerHTML = getAnalyzeIdleHtml();
-  }
-
-  const anyGps = photos.some((p) => p.exif?.hasGps);
-  const anyDate = photos.some((p) => p.exif?.hasDate);
-  const exifParts = [];
-  if (anyGps) exifParts.push('GPS');
-  if (anyDate) exifParts.push('Data/Ora');
-
-  if (exifParts.length > 0) {
-    els.exifBadge.textContent = `${count}/${MAX_PHOTOS} · EXIF ${exifParts.join('+')}`;
-    els.exifBadge.className = 'card__badge card__badge--water';
-  } else {
-    els.exifBadge.textContent = `${count}/${MAX_PHOTOS} foto`;
-    els.exifBadge.className = 'card__badge card__badge--amber';
-  }
-  els.exifBadge.hidden = false;
-}
-
-function removePhotoById(id) {
-  state.photos = state.photos.filter((p) => p.id !== id);
-  if (state.photos.length === 0) {
-    state.hasExifDateApplied = false;
-  }
-  els.aiFeedback.hidden = true;
-  renderPhotosUI();
-}
-
-async function handlePhotoSelected(event) {
-  const inputEl = event.target;
-  const files = Array.from(inputEl.files || []);
-  if (files.length === 0) return;
-
-  try {
-    const remaining = MAX_PHOTOS - state.photos.length;
-    if (remaining <= 0) {
-      showToast(`Hai già raggiunto il limite massimo di ${MAX_PHOTOS} foto per raccolta.`, 'error');
-      return;
-    }
-
-    let filesToProcess = files;
-    if (files.length > remaining) {
-      filesToProcess = files.slice(0, remaining);
-      showToast(`Puoi aggiungere al massimo ${MAX_PHOTOS} foto: carico le prime ${remaining}.`, 'info');
-    } else {
-      showToast(
-        filesToProcess.length === 1
-          ? 'Elaborazione foto ed estrazione metadati EXIF...'
-          : `Elaborazione di ${filesToProcess.length} foto in corso...`,
-        'info'
-      );
-    }
-
-    const hadPhotosBefore = state.photos.length > 0;
-    els.aiFeedback.hidden = true;
-
-    const newlyAdded = [];
-    let failedCount = 0;
-
-    for (const file of filesToProcess) {
-      try {
-        const processed = await processPhotoFile(file);
-        const item = { id: nextPhotoId++, ...processed };
-        state.photos.push(item);
-        newlyAdded.push(item);
-        renderPhotosUI();
-      } catch (err) {
-        failedCount += 1;
-        console.warn('Errore elaborazione foto:', err);
-      }
-    }
-
-    if (newlyAdded.length === 0) {
-      showToast('Impossibile elaborare le foto selezionate. Controlla che siano immagini valide.', 'error');
-      return;
-    }
-
-    // Applica data EXIF se presente e non ancora impostata da una foto
-    if (!state.hasExifDateApplied) {
-      const withDate = newlyAdded.find((p) => p.exif?.hasDate && p.exif?.timestamp);
-      if (withDate) {
-        els.fieldDatetime.value = toDatetimeLocalValue(withDate.exif.timestamp);
-        state.hasExifDateApplied = true;
-      }
-    }
-
-    // Applica coordinate GPS EXIF se non ancora impostate
-    const withGps = newlyAdded.find((p) => p.exif?.hasGps);
-    if (state.location.lat === null && withGps) {
-      await applyCoordinates(withGps.exif.lat, withGps.exif.lng, 'exif', { autoGeocode: true });
-      showToast(
-        newlyAdded.length === 1
-          ? 'Foto aggiunta! Coordinate e luogo estratti dai metadati EXIF.'
-          : `${newlyAdded.length} foto aggiunte! Coordinate estratte dai metadati EXIF.`,
-        'success'
-      );
-    } else if (!hadPhotosBefore && state.location.lat === null) {
-      showToast('Foto senza GPS EXIF: provo a rilevare la posizione attuale...', 'info');
-      await triggerBrowserGps({ silent: false });
-    } else {
-      const msg =
-        newlyAdded.length === 1
-          ? `Foto aggiunta (${state.photos.length}/${MAX_PHOTOS}).`
-          : `${newlyAdded.length} foto aggiunte (${state.photos.length}/${MAX_PHOTOS}).`;
-      showToast(failedCount > 0 ? `${msg} (${failedCount} scartate)` : msg, 'success');
-    }
-  } finally {
-    // Resetta l'input DOPO aver letto i file (evita invalidazione su Safari/Android)
-    inputEl.value = '';
-  }
-}
-
-function clearPhotoState() {
-  state.photos = [];
-  state.hasExifDateApplied = false;
-  renderPhotosUI();
-}
 
 function renderHazardBanner(bannerEl, listEl, hazards) {
   const list = Array.isArray(hazards) ? hazards.filter(Boolean) : [];
@@ -1790,239 +1651,809 @@ function setNewEntryMode(mode) {
     els.headingNewSubtitle.textContent = 'Segnala rifiuti da recuperare in un secondo momento.';
   } else if (state.editingCleanupId) {
     els.headingNew.textContent = 'Modifica Raccolta';
-    els.headingNewSubtitle.textContent = 'Aggiorna i dati della tua raccolta.';
+    els.headingNewSubtitle.textContent = 'Aggiorna i campi o aggiungi nuove voci.';
   } else {
     els.headingNew.textContent = 'Nuova Raccolta';
-    els.headingNewSubtitle.textContent = 'Foto, sacchi chiusi o inserimento manuale.';
+    els.headingNewSubtitle.textContent = 'Combina sacchi e rifiuti sfusi o foto.';
   }
 }
 
-function setCleanupInputMode(mode) {
-  const isBags = mode === 'bags';
-  state.cleanupInputMode = isBags ? 'bags' : 'photo';
-  els.tabCleanupPhoto.setAttribute('aria-pressed', String(!isBags));
-  els.tabCleanupBags.setAttribute('aria-pressed', String(isBags));
-  els.panelCleanupPhoto.hidden = isBags;
-  els.panelCleanupBags.hidden = !isBags;
+function getEntryEffectiveWeight(entry) {
+  if (!entry) return 0;
+  if (entry.kind === 'bag') {
+    if (!entry.pesoUnknown) {
+      const declared = parseDecimalInput(entry.peso);
+      if (declared > 0) return declared;
+    }
+    return Number(entry.estPesoKg) || 0;
+  }
+  return parseDecimalInput(entry.peso);
 }
 
-function applyCleanupAiResult(result, { feedbackEl, sourceLabel, hadManualValues }) {
-  // Aggiorna automaticamente il selettore Ambiente se riconosciuto dall'IA
-  let detectedEnvApplied = null;
-  if (result.ambiente) {
-    const radio = els.cleanupForm.querySelector(`input[name="ambiente"][value="${CSS.escape(result.ambiente)}"]`);
-    if (radio) {
-      radio.checked = true;
-      detectedEnvApplied = result.ambiente;
+function getEntryTotalPieces(entry) {
+  if (!entry) return 0;
+  return (
+    (Number(entry.plastica) || 0) +
+    (Number(entry.metallo) || 0) +
+    (Number(entry.vetro) || 0) +
+    (Number(entry.mozziconi) || 0) +
+    (Number(entry.indifferenziato) || 0)
+  );
+}
+
+function readFormMaterials() {
+  const totals = {
+    peso_kg: 0,
+    plastica: 0,
+    metallo: 0,
+    vetro: 0,
+    mozziconi: 0,
+    indifferenziato: 0
+  };
+  for (const e of state.cleanupEntries) {
+    totals.peso_kg += getEntryEffectiveWeight(e);
+    totals.plastica += Number(e.plastica) || 0;
+    totals.metallo += Number(e.metallo) || 0;
+    totals.vetro += Number(e.vetro) || 0;
+    totals.mozziconi += Number(e.mozziconi) || 0;
+    totals.indifferenziato += Number(e.indifferenziato) || 0;
+  }
+  totals.peso_kg = Math.round(totals.peso_kg * 100) / 100;
+  return totals;
+}
+
+function getTotalCleanupAiCalls() {
+  let sum = Number(state.editingBaseAiCalls) || 0;
+  for (const e of state.cleanupEntries) {
+    sum += Number(e.aiCalls) || 0;
+  }
+  return sum;
+}
+
+function syncCleanupHazardsBanner() {
+  const set = new Set();
+  for (const e of state.cleanupEntries) {
+    if (Array.isArray(e.hazards)) {
+      for (const h of e.hazards) {
+        if (h) set.add(String(h).trim());
+      }
+    }
+  }
+  renderHazardBanner(els.cleanupHazardBanner, els.cleanupHazardList, [...set]);
+}
+
+function syncExifBadge() {
+  const anyExif = state.cleanupEntries.some((e) => {
+    if (e.kind === 'bag') return Boolean(e.photo?.exif?.hasGps || e.photo?.exif?.hasDate);
+    return Array.isArray(e.photos) && e.photos.some((p) => p.exif?.hasGps || p.exif?.hasDate);
+  });
+  els.exifBadge.hidden = !anyExif;
+}
+
+async function applyExifFromPhotos(newlyAdded, { hadAnyPhotoBefore = false } = {}) {
+  syncExifBadge();
+  if (!Array.isArray(newlyAdded) || newlyAdded.length === 0) return;
+
+  if (!state.hasExifDateApplied) {
+    const withDate = newlyAdded.find((p) => p.exif?.hasDate && p.exif?.timestamp);
+    if (withDate) {
+      els.fieldDatetime.value = toDatetimeLocalValue(withDate.exif.timestamp);
+      state.hasExifDateApplied = true;
     }
   }
 
-  renderHazardBanner(els.cleanupHazardBanner, els.cleanupHazardList, result.materialiPericolosi);
+  const withGps = newlyAdded.find((p) => p.exif?.hasGps);
+  if (state.location.lat === null && withGps) {
+    await applyCoordinates(withGps.exif.lat, withGps.exif.lng, 'exif', { autoGeocode: true });
+    showToast('Coordinate e luogo estratti dai metadati EXIF.', 'success');
+  } else if (!hadAnyPhotoBefore && state.location.lat === null) {
+    await triggerBrowserGps({ silent: true });
+  }
+}
 
-  if (result.contieneRifiuti === false) {
-    if (!hadManualValues) {
-      els.countPlastica.value = '0';
-      els.countMetallo.value = '0';
-      els.countVetro.value = '0';
-      els.countMozziconi.value = '0';
-      els.countIndifferenziato.value = '0';
-      els.fieldPeso.value = '0';
+function hasAnyCleanupPhoto() {
+  return state.cleanupEntries.some((e) =>
+    e.kind === 'bag' ? Boolean(e.photo) : Array.isArray(e.photos) && e.photos.length > 0
+  );
+}
+
+function applyDetectedEnvironment(ambiente) {
+  if (!ambiente) return null;
+  const radio = els.cleanupForm.querySelector('input[name="ambiente"][value="' + CSS.escape(ambiente) + '"]');
+  if (radio) {
+    radio.checked = true;
+    return ambiente;
+  }
+  return null;
+}
+
+function formatEntrySummary(entry, indexInKind) {
+  if (entry.kind === 'bag') {
+    const parts = ['Sacco ' + indexInKind, entry.contenutoTipo || 'Misto'];
+    const vol = !entry.volumeUnknown ? parseIntInput(entry.volume) : 0;
+    const kg = getEntryEffectiveWeight(entry);
+    if (vol > 0) parts.push('~' + vol + ' L');
+    if (kg > 0) parts.push(formatKg(kg));
+    if (entry.estimated) parts.push(formatInt(getEntryTotalPieces(entry)) + ' pz');
+    else if (vol <= 0 && kg <= 0) parts.push('Da stimare');
+    return parts.join(' · ');
+  }
+  const parts = ['Sfuso ' + indexInKind];
+  const kg = getEntryEffectiveWeight(entry);
+  const pz = getEntryTotalPieces(entry);
+  if (kg > 0) parts.push(formatKg(kg));
+  if (pz > 0) parts.push(formatInt(pz) + ' pz');
+  if (entry.photos.length > 0) parts.push(entry.photos.length + ' foto');
+  if (kg <= 0 && pz <= 0 && entry.photos.length === 0) parts.push('Vuoto');
+  return parts.join(' · ');
+}
+
+function buildEntriesNoteSummary() {
+  const entries = state.cleanupEntries;
+  if (entries.length === 0) return '';
+  let bagIdx = 0;
+  let looseIdx = 0;
+  const details = [];
+  for (const e of entries) {
+    if (e.kind === 'bag') {
+      bagIdx += 1;
+      const vol = !e.volumeUnknown && parseIntInput(e.volume) > 0 ? '~' + parseIntInput(e.volume) + ' L' : 'vol. n.d.';
+      const kg = getEntryEffectiveWeight(e);
+      const kgTxt = kg > 0 ? formatKg(kg) : 'peso n.d.';
+      const desc = e.descrizione.trim() ? ': ' + e.descrizione.trim().slice(0, 50) : '';
+      details.push('Sacco ' + bagIdx + ' (' + e.contenutoTipo + ', ' + vol + ', ' + kgTxt + ')' + desc);
+    } else {
+      looseIdx += 1;
+      const kg = getEntryEffectiveWeight(e);
+      const pz = getEntryTotalPieces(e);
+      const desc = e.note.trim() ? ': ' + e.note.trim().slice(0, 50) : '';
+      if (entries.length > 1 || e.note.trim()) {
+        details.push('Sfuso ' + looseIdx + ' (' + formatKg(kg) + ', ' + pz + ' pz)' + desc);
+      }
     }
+  }
+  if (bagIdx === 0 && details.length === 0) return '';
+  const tagParts = [];
+  if (bagIdx > 0) tagParts.push(bagIdx + ' ' + (bagIdx === 1 ? 'sacco' : 'sacchi'));
+  if (looseIdx > 0) tagParts.push(looseIdx + ' ' + (looseIdx === 1 ? 'sfuso' : 'sfusi'));
+  const header = bagIdx > 0 && looseIdx > 0 ? '[Mista: ' + tagParts.join(', ') + ']' : '[' + tagParts.join(', ') + ']';
+  return details.length > 0 ? header + ' ' + details.join(' | ') : header;
+}
 
-    updateLiveImpactPreview();
+function updateEntriesSummaryHeader() {
+  const bags = state.cleanupEntries.filter((e) => e.kind === 'bag');
+  const looses = state.cleanupEntries.filter((e) => e.kind === 'loose');
+  const parts = [];
+  if (bags.length > 0) parts.push(bags.length + ' ' + (bags.length === 1 ? 'sacco' : 'sacchi'));
+  if (looses.length > 0) parts.push(looses.length + ' ' + (looses.length === 1 ? 'sfuso' : 'sfusi'));
+  els.entriesSummaryBadge.textContent = parts.length > 0 ? parts.join(' · ') : '0 voci';
+  els.entriesEmptyHint.hidden = state.cleanupEntries.length > 0;
+  els.entriesList.hidden = state.cleanupEntries.length === 0;
+  els.btnAddBagEntry.disabled = state.cleanupEntries.length >= MAX_ENTRIES;
+  els.btnAddLooseEntry.disabled = state.cleanupEntries.length >= MAX_ENTRIES;
 
-    const descNote = result.descrizione ? ` (${result.descrizione})` : '';
-    const preserveNote = hadManualValues
-      ? ' I valori già inseriti manualmente non sono stati sovrascritti.'
-      : ' Tutti i contatori e il peso sono stati impostati a 0.';
+  if (bags.length >= 2) {
+    els.entriesEstimateAllWrap.hidden = false;
+    if (!state.isEstimatingAllBags) {
+      els.btnEstimateAllBags.innerHTML = SVG_SPARKLE + '<span>Stima tutti i ' + bags.length + ' sacchi con IA</span>';
+    }
+  } else {
+    els.entriesEstimateAllWrap.hidden = true;
+    els.entriesAiFeedback.hidden = true;
+  }
+}
 
-    showAiFeedback(
-      feedbackEl,
-      `L'IA non ha rilevato rifiuti${descNote}.${preserveNote}`,
-      'warning'
-    );
-    showToast("L'IA non ha rilevato rifiuti.", 'info');
+async function handleLooseEntryPhotos(entry, fileList) {
+  const files = Array.from(fileList || []);
+  if (files.length === 0) return;
+  const remaining = MAX_PHOTOS - entry.photos.length;
+  if (remaining <= 0) {
+    showToast('Massimo ' + MAX_PHOTOS + ' foto per voce.', 'error');
     return;
   }
-
-  els.countPlastica.value = String(result.plastica);
-  els.countMetallo.value = String(result.metallo);
-  els.countVetro.value = String(result.vetro);
-  els.countMozziconi.value = String(result.mozziconi);
-  els.countIndifferenziato.value = String(result.indifferenziato);
-
-  if (result.peso_kg > 0) {
-    els.fieldPeso.value = formatWeightForInput(result.peso_kg);
+  const toProcess = files.slice(0, remaining);
+  const hadBefore = hasAnyCleanupPhoto();
+  const added = [];
+  for (const file of toProcess) {
+    try {
+      const processed = await processPhotoFile(file);
+      const item = { id: nextPhotoId++, ...processed };
+      entry.photos.push(item);
+      added.push(item);
+    } catch (err) {
+      console.warn('Errore elaborazione foto sfuso:', err);
+    }
   }
-
-  if (result.descrizione && !els.fieldNote.value.trim()) {
-    els.fieldNote.value = result.descrizione;
+  if (added.length > 0) {
+    renderEntriesList();
+    updateLiveImpactPreview();
+    await applyExifFromPhotos(added, { hadAnyPhotoBefore: hadBefore });
+    showToast(added.length === 1 ? 'Foto aggiunta.' : added.length + ' foto aggiunte.', 'success');
+  } else {
+    showToast('Impossibile elaborare le foto selezionate.', 'error');
   }
-
-  updateLiveImpactPreview();
-
-  const envSummary = detectedEnvApplied ? ` · Ambiente: ${detectedEnvApplied}` : '';
-  showAiFeedback(
-    feedbackEl,
-    result.descrizione
-      ? `Stima IA${sourceLabel}${envSummary}: ${result.descrizione} — Controlla il peso e modifica i campi se necessario.`
-      : `Stima IA completata${sourceLabel}${envSummary}! Controlla peso e contatori prima di salvare.`,
-    'success'
-  );
-  showToast(`Contatori pre-compilati dall’IA${sourceLabel}.`, 'success');
 }
 
-async function handleAnalyzeWithAi() {
-  if (state.photos.length === 0 || !state.auth || state.isAnalyzing) return;
+async function handleBagEntryPhoto(entry, fileList) {
+  const file = fileList && fileList[0];
+  if (!file) return;
+  const hadBefore = hasAnyCleanupPhoto();
+  try {
+    const processed = await processPhotoFile(file);
+    entry.photo = { id: nextPhotoId++, ...processed };
+    renderEntriesList();
+    updateLiveImpactPreview();
+    await applyExifFromPhotos([entry.photo], { hadAnyPhotoBefore: hadBefore });
+    showToast('Foto sacco aggiunta.', 'success');
+  } catch (err) {
+    console.warn('Errore foto sacco:', err);
+    showToast('Impossibile elaborare la foto del sacco.', 'error');
+  }
+}
 
-  const photoCount = state.photos.length;
-  const existingVals = readFormMaterials();
-  const existingImpact = calculateImpact(existingVals);
-  const hadManualValues = existingVals.peso_kg > 0 || existingImpact.totalPieces > 0;
-
-  state.isAnalyzing = true;
-  const idleHtml = getAnalyzeIdleHtml();
-  const loadingText =
-    photoCount > 1 ? `Analisi IA di ${photoCount} foto in corso...` : 'Analisi IA in corso...';
-  setButtonLoading(els.btnAnalyzeAi, true, loadingText, idleHtml);
-  els.aiFeedback.hidden = true;
+async function analyzeLooseEntry(entry) {
+  if (!state.auth || entry.isBusy || entry.photos.length === 0) return;
+  const photoCount = entry.photos.length;
+  const hadManual = getEntryEffectiveWeight(entry) > 0 || getEntryTotalPieces(entry) > 0;
+  entry.isBusy = true;
+  entry.aiFeedback = '';
+  renderEntriesList();
 
   try {
     const result = await analyzePhotos({
       nome: state.auth.nome,
       password: state.auth.password,
-      images: state.photos
+      images: entry.photos
     });
+    entry.aiCalls += photoCount;
+    const envApplied = applyDetectedEnvironment(result.ambiente);
+    entry.hazards = Array.isArray(result.materialiPericolosi) ? result.materialiPericolosi : [];
 
-    state.aiCalls += photoCount;
-    const sourceLabel = photoCount > 1 ? ` (${photoCount} foto)` : '';
-    applyCleanupAiResult(result, {
-      feedbackEl: els.aiFeedback,
-      sourceLabel,
-      hadManualValues
-    });
+    if (result.contieneRifiuti === false) {
+      if (!hadManual) {
+        entry.peso = '0';
+        for (const f of MATERIAL_FIELDS) entry[f.key] = 0;
+      }
+      entry.aiFeedbackType = 'warning';
+      entry.aiFeedback = 'Nessun rifiuto rilevato' + (result.descrizione ? ' (' + result.descrizione + ')' : '') + '.' + (hadManual ? ' I valori manuali sono stati mantenuti.' : '');
+      showToast("L'IA non ha rilevato rifiuti.", 'info');
+    } else {
+      for (const f of MATERIAL_FIELDS) entry[f.key] = Number(result[f.key]) || 0;
+      if (result.peso_kg > 0) entry.peso = formatWeightForInput(result.peso_kg);
+      if (result.descrizione && !entry.note.trim()) entry.note = result.descrizione;
+      entry.aiFeedbackType = 'success';
+      entry.aiFeedback = 'Stima IA (' + photoCount + ' foto' + (envApplied ? ' · ' + envApplied : '') + ')' + (result.descrizione ? ': ' + result.descrizione : ' completata') + '.';
+      showToast('Voce pre-compilata dall’IA.', 'success');
+    }
   } catch (err) {
     const isRate = Boolean(err?.isRateLimit || err?.errorCode === 'AI_RATE_LIMIT');
-    showAiFeedback(
-      els.aiFeedback,
-      err.message || 'Analisi IA non riuscita. Puoi inserire i dati manualmente.',
-      isRate ? 'ratelimit' : 'error'
-    );
+    entry.aiFeedbackType = isRate ? 'ratelimit' : 'error';
+    entry.aiFeedback = err.message || 'Analisi IA non riuscita. Inserisci i dati a mano.';
     showToast(isRate ? 'Servizio IA momentaneamente affollato.' : 'Analisi IA non riuscita.', 'error');
   } finally {
-    state.isAnalyzing = false;
-    setButtonLoading(els.btnAnalyzeAi, false, '', getAnalyzeIdleHtml());
+    entry.isBusy = false;
+    syncCleanupHazardsBanner();
+    renderEntriesList();
+    updateLiveImpactPreview();
   }
 }
 
-function getEstimateBagsIdleHtml() {
-  const n = state.bags.length;
-  const photoCount = state.bags.filter((b) => Boolean(b.photo?.base64)).length;
-  const baseLabel = n > 1 ? `Stima tutti i ${n} sacchi con IA` : 'Stima sacco con IA';
-  const label = photoCount > 0 ? `${baseLabel} (+${photoCount} foto)` : baseLabel;
-  return `${SVG_SPARKLE}<span>${label}</span>`;
+async function estimateSingleBagEntry(entry, { silentToast = false } = {}) {
+  if (!state.auth || entry.isBusy) return;
+  const pesoKg = entry.pesoUnknown ? 0 : parseDecimalInput(entry.peso);
+  const volumeLitri = entry.volumeUnknown ? 0 : parseIntInput(entry.volume);
+  const descrizione = entry.descrizione.trim();
+
+  if (pesoKg <= 0 && volumeLitri <= 0 && descrizione.length < 3 && !entry.photo?.base64) {
+    entry.aiFeedbackType = 'warning';
+    entry.aiFeedback = 'Inserisci una foto, il peso, il volume o una breve descrizione del sacco.';
+    renderEntriesList();
+    return;
+  }
+
+  const payloadBag = {
+    pesoKg,
+    pesoNonSo: entry.pesoUnknown || pesoKg <= 0,
+    volumeLitri,
+    volumeNonSo: entry.volumeUnknown || volumeLitri <= 0,
+    contenutoTipo: entry.contenutoTipo || 'Misto',
+    descrizione
+  };
+  if (entry.photo?.base64) {
+    payloadBag.imageBase64 = entry.photo.base64;
+    payloadBag.mimeType = entry.photo.mimeType || 'image/jpeg';
+  }
+
+  entry.isBusy = true;
+  entry.aiFeedback = '';
+  renderEntriesList();
+
+  try {
+    const result = await estimateBags({
+      nome: state.auth.nome,
+      password: state.auth.password,
+      bags: [payloadBag]
+    });
+    entry.aiCalls += 1;
+    const envApplied = applyDetectedEnvironment(result.ambiente);
+    entry.hazards = Array.isArray(result.materialiPericolosi) ? result.materialiPericolosi : [];
+    for (const f of MATERIAL_FIELDS) entry[f.key] = Number(result[f.key]) || 0;
+    if (result.peso_kg > 0) entry.estPesoKg = Number(result.peso_kg);
+    entry.estimated = true;
+    entry.aiFeedbackType = 'success';
+    entry.aiFeedback = 'Sacco stimato' + (envApplied ? ' · ' + envApplied : '') + (result.descrizione ? ': ' + result.descrizione : '') + '.';
+    if (!silentToast) showToast('Sacco stimato dall’IA.', 'success');
+  } catch (err) {
+    const isRate = Boolean(err?.isRateLimit || err?.errorCode === 'AI_RATE_LIMIT');
+    entry.aiFeedbackType = isRate ? 'ratelimit' : 'error';
+    entry.aiFeedback = err.message || 'Stima sacco non riuscita.';
+    if (!silentToast) showToast(isRate ? 'Servizio IA affollato.' : 'Stima sacco non riuscita.', 'error');
+  } finally {
+    entry.isBusy = false;
+    syncCleanupHazardsBanner();
+    renderEntriesList();
+    updateLiveImpactPreview();
+  }
 }
 
-function formatBagSummaryLine(bag, idx) {
-  const parts = [`Sacco ${idx + 1}`, bag.contenutoTipo || 'Misto'];
-  const vol = !bag.volumeUnknown ? parseIntInput(bag.volume) : 0;
-  const kg = !bag.pesoUnknown ? parseDecimalInput(bag.peso) : 0;
-  if (vol > 0) parts.push(`~${vol} L`);
-  if (kg > 0) parts.push(formatKg(kg));
-  if (vol <= 0 && kg <= 0) parts.push('Da stimare');
-  if (bag.photo) parts.push('📷');
-  return parts.join(' · ');
+async function handleEstimateAllBags() {
+  if (!state.auth || state.isEstimatingAllBags) return;
+  const bags = state.cleanupEntries.filter((e) => e.kind === 'bag');
+  if (bags.length === 0) return;
+  const pending = bags.filter((b) => !b.estimated);
+  const targets = pending.length > 0 ? pending : bags;
+
+  state.isEstimatingAllBags = true;
+  setButtonLoading(els.btnEstimateAllBags, true, 'Stima di ' + targets.length + ' sacchi...', SVG_SPARKLE + '<span>Stima tutti i sacchi con IA</span>');
+  els.entriesAiFeedback.hidden = true;
+
+  for (const bag of targets) {
+    await estimateSingleBagEntry(bag, { silentToast: true });
+  }
+
+  state.isEstimatingAllBags = false;
+  updateEntriesSummaryHeader();
+  updateLiveImpactPreview();
+  showToast('Stima completata per ' + targets.length + ' ' + (targets.length === 1 ? 'sacco' : 'sacchi') + '.', 'success');
 }
 
-function updateBagsSummaryAndWeight({ syncWeightField = false } = {}) {
-  const count = state.bags.length;
-  let declaredKg = 0;
-  let declaredCount = 0;
-  let photoCount = 0;
-  for (const b of state.bags) {
-    if (b.photo?.base64) photoCount += 1;
-    if (!b.pesoUnknown) {
-      const w = parseDecimalInput(b.peso);
-      if (w > 0) {
-        declaredKg += w;
-        declaredCount += 1;
+function buildLooseEntryBody(entry) {
+  const body = document.createElement('div');
+  body.className = 'bag-card__body';
+
+  const camId = 'entry-cam-' + entry.id;
+  const galId = 'entry-gal-' + entry.id;
+  const photoActions = document.createElement('div');
+  photoActions.className = 'photo-actions';
+
+  const camLabel = document.createElement('label');
+  camLabel.className = 'photo-trigger';
+  camLabel.htmlFor = camId;
+  camLabel.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg><span>Scatta foto</span>';
+  const camInput = document.createElement('input');
+  camInput.type = 'file';
+  camInput.id = camId;
+  camInput.accept = 'image/*';
+  camInput.setAttribute('capture', 'environment');
+  camInput.className = 'sr-only';
+  camInput.addEventListener('change', async (e) => {
+    await handleLooseEntryPhotos(entry, e.target.files);
+    e.target.value = '';
+  });
+
+  const galLabel = document.createElement('label');
+  galLabel.className = 'photo-trigger';
+  galLabel.htmlFor = galId;
+  galLabel.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg><span>Dalla galleria</span>';
+  const galInput = document.createElement('input');
+  galInput.type = 'file';
+  galInput.id = galId;
+  galInput.accept = 'image/*';
+  galInput.multiple = true;
+  galInput.className = 'sr-only';
+  galInput.addEventListener('change', async (e) => {
+    await handleLooseEntryPhotos(entry, e.target.files);
+    e.target.value = '';
+  });
+
+  photoActions.append(camLabel, camInput, galLabel, galInput);
+  body.append(photoActions);
+
+  if (entry.photos.length > 0) {
+    const previewBox = document.createElement('div');
+    previewBox.className = 'photo-preview-box';
+    const grid = document.createElement('div');
+    grid.className = ('photo-grid ' + (entry.photos.length === 1 ? 'photo-grid--single' : '')).trim();
+
+    for (const p of entry.photos) {
+      const thumb = document.createElement('div');
+      thumb.className = 'photo-thumb';
+      const img = document.createElement('img');
+      img.className = 'photo-preview-img';
+      img.src = p.dataUrl;
+      img.alt = 'Anteprima foto raccolta';
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'photo-thumb__remove';
+      del.setAttribute('aria-label', 'Rimuovi foto');
+      del.textContent = '×';
+      del.addEventListener('click', () => {
+        entry.photos = entry.photos.filter((x) => x.id !== p.id);
+        syncExifBadge();
+        renderEntriesList();
+      });
+      thumb.append(img, del);
+      grid.append(thumb);
+    }
+
+    previewBox.append(grid);
+    body.append(previewBox);
+
+    const aiBtn = document.createElement('button');
+    aiBtn.type = 'button';
+    aiBtn.className = 'btn btn--ai btn--full';
+    aiBtn.style.marginTop = '0.55rem';
+    aiBtn.disabled = entry.isBusy;
+    aiBtn.innerHTML = entry.isBusy
+      ? '<span>Analisi IA in corso...</span>'
+      : SVG_SPARKLE + '<span>Analizza ' + (entry.photos.length > 1 ? entry.photos.length + ' foto' : 'foto') + ' con IA</span>';
+    aiBtn.addEventListener('click', () => analyzeLooseEntry(entry));
+    body.append(aiBtn);
+  }
+
+  if (entry.aiFeedback) {
+    const fb = document.createElement('div');
+    fb.className = 'ai-feedback ai-feedback--' + (entry.aiFeedbackType || 'success');
+    fb.style.marginTop = '0.5rem';
+    fb.textContent = entry.aiFeedback;
+    body.append(fb);
+  }
+
+  const wRow = document.createElement('div');
+  wRow.className = 'entry-weight-row';
+  const wLbl = document.createElement('label');
+  wLbl.htmlFor = 'entry-peso-' + entry.id;
+  wLbl.textContent = 'Peso voce';
+  const wWrap = document.createElement('div');
+  wWrap.className = 'entry-weight-input';
+  const wInput = document.createElement('input');
+  wInput.type = 'text';
+  wInput.id = 'entry-peso-' + entry.id;
+  wInput.className = 'input tnum';
+  wInput.inputMode = 'decimal';
+  wInput.value = entry.peso;
+  wInput.addEventListener('input', () => {
+    entry.peso = wInput.value;
+    updateEntryHeaderTitle(entry);
+    updateLiveImpactPreview();
+  });
+  const wUnit = document.createElement('span');
+  wUnit.className = 'field__hint';
+  wUnit.style.margin = '0';
+  wUnit.textContent = 'kg';
+  wWrap.append(wInput, wUnit);
+  wRow.append(wLbl, wWrap);
+  body.append(wRow);
+
+  const cList = document.createElement('div');
+  cList.className = 'entry-counters-list';
+  for (const f of MATERIAL_FIELDS) {
+    const row = document.createElement('div');
+    row.className = 'entry-counter-row';
+    const lbl = document.createElement('span');
+    lbl.className = 'entry-counter-label';
+    lbl.textContent = f.label;
+    const stepper = document.createElement('div');
+    stepper.className = 'stepper';
+    const minus = document.createElement('button');
+    minus.type = 'button';
+    minus.className = 'stepper__btn';
+    minus.setAttribute('aria-label', 'Diminuisci ' + f.label);
+    minus.textContent = '−';
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.className = 'stepper__input';
+    inp.inputMode = 'numeric';
+    inp.value = String(entry[f.key] || 0);
+    inp.setAttribute('aria-label', f.label);
+    const plus = document.createElement('button');
+    plus.type = 'button';
+    plus.className = 'stepper__btn stepper__btn--plus';
+    plus.setAttribute('aria-label', 'Aumenta ' + f.label);
+    plus.textContent = '+';
+
+    const syncVal = (next) => {
+      entry[f.key] = Math.max(0, next);
+      inp.value = String(entry[f.key]);
+      updateEntryHeaderTitle(entry);
+      updateLiveImpactPreview();
+    };
+    minus.addEventListener('click', () => syncVal((entry[f.key] || 0) - 1));
+    plus.addEventListener('click', () => syncVal((entry[f.key] || 0) + 1));
+    inp.addEventListener('input', () => {
+      entry[f.key] = Math.max(0, parseIntInput(inp.value));
+      updateEntryHeaderTitle(entry);
+      updateLiveImpactPreview();
+    });
+    stepper.append(minus, inp, plus);
+    row.append(lbl, stepper);
+    cList.append(row);
+  }
+  body.append(cList);
+
+  const nField = document.createElement('div');
+  nField.className = 'field';
+  nField.style.marginBottom = '0';
+  const nInput = document.createElement('input');
+  nInput.type = 'text';
+  nInput.className = 'input';
+  nInput.maxLength = 140;
+  nInput.placeholder = 'Nota breve opzionale (es. pneumatico, lattine...)';
+  nInput.value = entry.note;
+  nInput.addEventListener('input', () => { entry.note = nInput.value; });
+  nField.append(nInput);
+  body.append(nField);
+
+  return body;
+}
+
+function buildBagEntryBody(entry) {
+  const body = document.createElement('div');
+  body.className = 'bag-card__body';
+
+  const photoRow = document.createElement('div');
+  photoRow.className = 'field';
+  const pLbl = document.createElement('label');
+  pLbl.textContent = 'Foto del sacco (opzionale)';
+  photoRow.append(pLbl);
+
+  if (entry.photo) {
+    const prev = document.createElement('div');
+    prev.className = 'bag-photo-preview';
+    const img = document.createElement('img');
+    img.src = entry.photo.dataUrl;
+    img.alt = 'Foto sacco';
+    img.className = 'bag-photo-preview__img';
+    const rm = document.createElement('button');
+    rm.type = 'button';
+    rm.className = 'btn btn--secondary btn--sm';
+    rm.textContent = 'Rimuovi foto';
+    rm.addEventListener('click', () => {
+      entry.photo = null;
+      syncExifBadge();
+      renderEntriesList();
+    });
+    prev.append(img, rm);
+    photoRow.append(prev);
+  } else {
+    const acts = document.createElement('div');
+    acts.className = 'bag-photo-actions';
+    const cId = 'bag-cam-' + entry.id;
+    const gId = 'bag-gal-' + entry.id;
+    const cLbl = document.createElement('label');
+    cLbl.className = 'bag-photo-btn';
+    cLbl.htmlFor = cId;
+    cLbl.innerHTML = SVG_CAMERA + '<span>Scatta</span>';
+    const cIn = document.createElement('input');
+    cIn.type = 'file';
+    cIn.id = cId;
+    cIn.accept = 'image/*';
+    cIn.setAttribute('capture', 'environment');
+    cIn.className = 'sr-only';
+    cIn.addEventListener('change', async (e) => {
+      await handleBagEntryPhoto(entry, e.target.files);
+      e.target.value = '';
+    });
+
+    const gLbl = document.createElement('label');
+    gLbl.className = 'bag-photo-btn';
+    gLbl.htmlFor = gId;
+    gLbl.innerHTML = SVG_IMAGE + '<span>Galleria</span>';
+    const gIn = document.createElement('input');
+    gIn.type = 'file';
+    gIn.id = gId;
+    gIn.accept = 'image/*';
+    gIn.className = 'sr-only';
+    gIn.addEventListener('change', async (e) => {
+      await handleBagEntryPhoto(entry, e.target.files);
+      e.target.value = '';
+    });
+
+    acts.append(cLbl, cIn, gLbl, gIn);
+    photoRow.append(acts);
+  }
+  body.append(photoRow);
+
+  const wField = document.createElement('div');
+  wField.className = 'field';
+  const wTop = document.createElement('div');
+  wTop.className = 'bag-field-top';
+  const wLbl = document.createElement('label');
+  wLbl.htmlFor = 'bag-peso-' + entry.id;
+  wLbl.textContent = 'Peso (kg)';
+  const wUnk = document.createElement('button');
+  wUnk.type = 'button';
+  wUnk.className = 'chip-toggle';
+  wUnk.setAttribute('aria-pressed', String(entry.pesoUnknown));
+  wUnk.textContent = 'Non so';
+  wUnk.addEventListener('click', () => {
+    entry.pesoUnknown = !entry.pesoUnknown;
+    renderEntriesList();
+    updateLiveImpactPreview();
+  });
+  wTop.append(wLbl, wUnk);
+  const wIn = document.createElement('input');
+  wIn.type = 'text';
+  wIn.id = 'bag-peso-' + entry.id;
+  wIn.className = 'input tnum';
+  wIn.inputMode = 'decimal';
+  wIn.placeholder = entry.pesoUnknown ? 'Stimato dall’IA' : 'Es. 1,4';
+  wIn.value = entry.pesoUnknown ? '' : entry.peso;
+  wIn.disabled = entry.pesoUnknown;
+  wIn.addEventListener('input', () => {
+    entry.peso = wIn.value;
+    updateEntryHeaderTitle(entry);
+    updateLiveImpactPreview();
+  });
+  wField.append(wTop, wIn);
+  body.append(wField);
+
+  const vField = document.createElement('div');
+  vField.className = 'field';
+  const vTop = document.createElement('div');
+  vTop.className = 'bag-field-top';
+  const vLbl = document.createElement('label');
+  vLbl.htmlFor = 'bag-vol-' + entry.id;
+  vLbl.textContent = 'Volume (L)';
+  const vUnk = document.createElement('button');
+  vUnk.type = 'button';
+  vUnk.className = 'chip-toggle';
+  vUnk.setAttribute('aria-pressed', String(entry.volumeUnknown));
+  vUnk.textContent = 'Non so';
+  vUnk.addEventListener('click', () => {
+    entry.volumeUnknown = !entry.volumeUnknown;
+    renderEntriesList();
+  });
+  vTop.append(vLbl, vUnk);
+
+  const presets = document.createElement('div');
+  presets.className = 'chip-row';
+  for (const val of BAG_VOLUME_PRESETS) {
+    const pb = document.createElement('button');
+    pb.type = 'button';
+    pb.className = 'chip-toggle tnum';
+    pb.setAttribute('aria-pressed', String(!entry.volumeUnknown && entry.volume === val));
+    pb.textContent = val + ' L';
+    pb.addEventListener('click', () => {
+      entry.volumeUnknown = false;
+      entry.volume = val;
+      renderEntriesList();
+    });
+    presets.append(pb);
+  }
+  const vIn = document.createElement('input');
+  vIn.type = 'text';
+  vIn.id = 'bag-vol-' + entry.id;
+  vIn.className = 'input tnum';
+  vIn.inputMode = 'numeric';
+  vIn.style.marginTop = '0.35rem';
+  vIn.placeholder = entry.volumeUnknown ? 'Stimato dall’IA' : 'Altro litraggio (es. 45)';
+  vIn.value = entry.volumeUnknown ? '' : entry.volume;
+  vIn.disabled = entry.volumeUnknown;
+  vIn.addEventListener('input', () => {
+    entry.volume = vIn.value;
+    updateEntryHeaderTitle(entry);
+  });
+  vField.append(vTop, presets, vIn);
+  body.append(vField);
+
+  const tField = document.createElement('div');
+  tField.className = 'field';
+  const tLbl = document.createElement('label');
+  tLbl.textContent = 'Contenuto prevalente';
+  const tRow = document.createElement('div');
+  tRow.className = 'chip-row';
+  for (const tipo of BAG_CONTENT_TYPES) {
+    const tb = document.createElement('button');
+    tb.type = 'button';
+    tb.className = 'chip-toggle';
+    tb.setAttribute('aria-pressed', String(entry.contenutoTipo === tipo));
+    tb.textContent = tipo;
+    tb.addEventListener('click', () => {
+      entry.contenutoTipo = tipo;
+      renderEntriesList();
+    });
+    tRow.append(tb);
+  }
+  tField.append(tLbl, tRow);
+  body.append(tField);
+
+  const dField = document.createElement('div');
+  dField.className = 'field';
+  const dLbl = document.createElement('label');
+  dLbl.htmlFor = 'bag-desc-' + entry.id;
+  dLbl.textContent = 'Descrizione (cosa c’è dentro)';
+  const dIn = document.createElement('textarea');
+  dIn.id = 'bag-desc-' + entry.id;
+  dIn.className = 'textarea';
+  dIn.rows = 2;
+  dIn.maxLength = 260;
+  dIn.placeholder = 'Es. sacco quasi pieno di bottiglie schiacciate e lattine...';
+  dIn.value = entry.descrizione;
+  dIn.addEventListener('input', () => { entry.descrizione = dIn.value; });
+  dField.append(dLbl, dIn);
+  body.append(dField);
+
+  const estBtn = document.createElement('button');
+  estBtn.type = 'button';
+  estBtn.className = 'btn btn--ai btn--full';
+  estBtn.disabled = entry.isBusy;
+  estBtn.innerHTML = entry.isBusy
+    ? '<span>Stima sacco in corso...</span>'
+    : SVG_SPARKLE + '<span>' + (entry.estimated ? 'Ricalcola stima sacco' : 'Stima sacco con IA') + (entry.photo ? ' (+foto)' : '') + '</span>';
+  estBtn.addEventListener('click', () => estimateSingleBagEntry(entry));
+  body.append(estBtn);
+
+  if (entry.aiFeedback) {
+    const fb = document.createElement('div');
+    fb.className = 'ai-feedback ai-feedback--' + (entry.aiFeedbackType || 'success');
+    fb.style.marginTop = '0.5rem';
+    fb.textContent = entry.aiFeedback;
+    body.append(fb);
+  }
+
+  if (entry.estimated) {
+    const chips = document.createElement('div');
+    chips.className = 'history-item__chips';
+    chips.style.marginTop = '0.5rem';
+    const wChip = document.createElement('span');
+    wChip.className = 'mini-chip tnum';
+    wChip.textContent = formatKg(getEntryEffectiveWeight(entry));
+    chips.append(wChip);
+    for (const f of MATERIAL_FIELDS) {
+      if (entry[f.key] > 0) {
+        const sp = document.createElement('span');
+        sp.className = 'mini-chip tnum';
+        sp.textContent = f.label + ' ' + entry[f.key];
+        chips.append(sp);
       }
     }
+    body.append(chips);
   }
-  declaredKg = Math.round(declaredKg * 100) / 100;
 
-  const bagWord = count === 1 ? 'sacco' : 'sacchi';
-  const badgeParts = [`${count} ${bagWord}`];
-  if (photoCount > 0) badgeParts.push(`${photoCount} 📷`);
-  if (declaredKg > 0) badgeParts.push(formatKg(declaredKg));
-  els.bagsSummaryBadge.textContent = badgeParts.join(' · ');
-
-  if (!state.isEstimatingBag) {
-    els.btnEstimateBag.innerHTML = getEstimateBagsIdleHtml();
-  }
-  els.btnAddBag.disabled = count >= MAX_BAGS;
-
-  if (syncWeightField && state.cleanupInputMode === 'bags') {
-    if (declaredCount > 0) {
-      els.fieldPeso.value = formatWeightForInput(declaredKg);
-      state.bagWeightAutoSynced = true;
-      updateLiveImpactPreview();
-    } else if (state.bagWeightAutoSynced) {
-      els.fieldPeso.value = '0';
-      state.bagWeightAutoSynced = false;
-      updateLiveImpactPreview();
-    }
-  }
+  return body;
 }
 
-async function handleBagPhotoFile(bag, idx, inputEl) {
-  const file = inputEl.files && inputEl.files[0];
-  if (!file) return;
-  try {
-    showToast(`Elaborazione foto Sacco ${idx + 1}...`, 'info');
-    const processed = await processPhotoFile(file);
-    bag.photo = processed;
-
-    if (!state.hasExifDateApplied && processed.exif?.hasDate && processed.exif?.timestamp) {
-      els.fieldDatetime.value = toDatetimeLocalValue(processed.exif.timestamp);
-      state.hasExifDateApplied = true;
-    }
-    if (state.location.lat === null && processed.exif?.hasGps) {
-      await applyCoordinates(processed.exif.lat, processed.exif.lng, 'exif', { autoGeocode: true });
-      showToast(`Foto Sacco ${idx + 1} aggiunta! Posizione estratta dai metadati EXIF.`, 'success');
-    } else {
-      showToast(`Foto aggiunta al Sacco ${idx + 1} (${processed.sizeKB} KB).`, 'success');
-    }
-
-    renderBagsList();
-  } catch (err) {
-    showToast(err.message || 'Impossibile leggere la foto del sacco.', 'error');
-  } finally {
-    inputEl.value = '';
+function updateEntryHeaderTitle(entry) {
+  const card = els.entriesList.querySelector('[data-entry-id="' + entry.id + '"]');
+  if (!card) return;
+  const titleEl = card.querySelector('.bag-card__title');
+  if (!titleEl) return;
+  let idx = 0;
+  for (const e of state.cleanupEntries) {
+    if (e.kind === entry.kind) idx += 1;
+    if (e.id === entry.id) break;
   }
+  titleEl.textContent = formatEntrySummary(entry, idx);
 }
 
-function renderBagsList() {
-  if (state.bags.length === 0) {
-    const fresh = createEmptyBag();
-    state.bags = [fresh];
-    state.activeBagId = fresh.id;
-  } else if (
-    state.activeBagId !== null &&
-    !state.bags.some((b) => b.id === state.activeBagId)
-  ) {
-    state.activeBagId = state.bags[state.bags.length - 1].id;
+function renderEntriesList() {
+  updateEntriesSummaryHeader();
+  if (state.cleanupEntries.length === 0) {
+    els.entriesList.replaceChildren();
+    return;
   }
 
-  const total = state.bags.length;
-  els.bagsList.replaceChildren(
-    ...state.bags.map((bag, idx) => {
-      const isOpen = bag.id === state.activeBagId;
-      const bodyId = `bag-body-${bag.id}`;
+  let bagIdx = 0;
+  let looseIdx = 0;
+  els.entriesList.replaceChildren(
+    ...state.cleanupEntries.map((entry) => {
+      const idx = entry.kind === 'bag' ? ++bagIdx : ++looseIdx;
+      const isOpen = entry.id === state.activeEntryId;
 
       const card = document.createElement('div');
-      card.className = `bag-card ${isOpen ? 'bag-card--open' : 'bag-card--collapsed'}`;
-      card.dataset.bagId = String(bag.id);
+      card.className = ('bag-card ' + (isOpen ? 'bag-card--open' : '')).trim();
+      card.dataset.entryId = String(entry.id);
 
       const header = document.createElement('div');
       header.className = 'bag-card__header';
@@ -2031,407 +2462,204 @@ function renderBagsList() {
       toggleBtn.type = 'button';
       toggleBtn.className = 'bag-card__toggle';
       toggleBtn.setAttribute('aria-expanded', String(isOpen));
-      toggleBtn.setAttribute('aria-controls', bodyId);
 
-      const summaryEl = document.createElement('span');
-      summaryEl.className = 'bag-card__summary tnum';
-      summaryEl.textContent = formatBagSummaryLine(bag, idx);
+      const kindPill = document.createElement('span');
+      kindPill.className = ('entry-kind-pill ' + (entry.kind === 'loose' ? 'entry-kind-pill--loose' : '')).trim();
+      kindPill.textContent = entry.kind === 'bag' ? 'Sacco' : 'Sfuso';
 
-      const chevron = document.createElement('span');
-      chevron.className = 'bag-card__chevron';
-      chevron.setAttribute('aria-hidden', 'true');
-      chevron.textContent = '▾';
+      const title = document.createElement('span');
+      title.className = 'bag-card__title tnum';
+      title.textContent = formatEntrySummary(entry, idx);
 
-      toggleBtn.append(summaryEl, chevron);
+      const chev = document.createElement('span');
+      chev.className = 'bag-card__chevron';
+      chev.innerHTML = SVG_CHEVRON;
+
+      toggleBtn.append(kindPill, title, chev);
       toggleBtn.addEventListener('click', () => {
-        state.activeBagId = isOpen ? null : bag.id;
         soundFx.playTick();
-        renderBagsList();
+        state.activeEntryId = isOpen ? null : entry.id;
+        renderEntriesList();
       });
 
       header.append(toggleBtn);
 
-      if (total > 1) {
-        const rmBtn = document.createElement('button');
-        rmBtn.type = 'button';
-        rmBtn.className = 'bag-card__remove';
-        rmBtn.setAttribute('aria-label', `Elimina Sacco ${idx + 1}`);
-        rmBtn.title = `Elimina Sacco ${idx + 1}`;
-        rmBtn.textContent = '✕';
-        rmBtn.addEventListener('click', () => {
-          state.bags = state.bags.filter((b) => b.id !== bag.id);
+      if (state.cleanupEntries.length > 1) {
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'icon-btn icon-btn--subtle bag-card__remove';
+        delBtn.setAttribute('aria-label', 'Elimina ' + (entry.kind === 'bag' ? 'Sacco' : 'Sfuso') + ' ' + idx);
+        delBtn.textContent = '×';
+        delBtn.addEventListener('click', () => {
           soundFx.playError();
-          if (state.activeBagId === bag.id) {
-            const fallbackIdx = Math.min(idx, state.bags.length - 1);
-            state.activeBagId = state.bags[fallbackIdx]?.id ?? null;
+          state.cleanupEntries = state.cleanupEntries.filter((x) => x.id !== entry.id);
+          if (state.activeEntryId === entry.id) {
+            state.activeEntryId = state.cleanupEntries[0]?.id ?? null;
           }
-          renderBagsList();
-          updateBagsSummaryAndWeight({ syncWeightField: true });
+          syncExifBadge();
+          syncCleanupHazardsBanner();
+          renderEntriesList();
+          updateLiveImpactPreview();
         });
-        header.append(rmBtn);
+        header.append(delBtn);
       }
+
       card.append(header);
-
-      const body = document.createElement('div');
-      body.id = bodyId;
-      body.className = 'bag-card__body';
-      body.hidden = !isOpen;
-
-      const refreshSummaryHeader = () => {
-        summaryEl.textContent = formatBagSummaryLine(bag, idx);
-      };
-
-      // Foto opzionale del sacco (aiuta l'IA a stimare volume e peso)
-      const photoField = document.createElement('div');
-      photoField.className = 'field';
-      const photoLabel = document.createElement('span');
-      photoLabel.className = 'field-group-label';
-      photoLabel.textContent = 'Foto del sacco (opzionale)';
-      const photoHint = document.createElement('p');
-      photoHint.className = 'field__hint';
-      photoHint.textContent = "Aiuta l'IA a stimare in modo più realistico volume e peso, soprattutto se hai segnato \"Non so\".";
-      photoField.append(photoLabel, photoHint);
-
-      if (bag.photo) {
-        const preview = document.createElement('div');
-        preview.className = 'bag-photo-preview';
-
-        const thumb = document.createElement('img');
-        thumb.className = 'bag-photo-thumb';
-        thumb.src = bag.photo.dataUrl;
-        thumb.alt = `Foto Sacco ${idx + 1}`;
-
-        const meta = document.createElement('div');
-        meta.className = 'bag-photo-meta';
-        const strong = document.createElement('strong');
-        strong.textContent = `Foto Sacco ${idx + 1}`;
-        const sub = document.createElement('span');
-        sub.className = 'tnum';
-        sub.textContent = `${bag.photo.sizeKB} KB${bag.photo.exif?.hasGps ? ' · 📍 EXIF' : ''}`;
-        meta.append(strong, sub);
-
-        const removePhotoBtn = document.createElement('button');
-        removePhotoBtn.type = 'button';
-        removePhotoBtn.className = 'btn btn--secondary btn--sm';
-        removePhotoBtn.textContent = 'Rimuovi';
-        removePhotoBtn.addEventListener('click', () => {
-          bag.photo = null;
-          renderBagsList();
-        });
-
-        preview.append(thumb, meta, removePhotoBtn);
-        photoField.append(preview);
-      } else {
-        const actions = document.createElement('div');
-        actions.className = 'bag-photo-actions';
-
-        const camId = `bag-photo-cam-${bag.id}`;
-        const galId = `bag-photo-gal-${bag.id}`;
-
-        const camLabel = document.createElement('label');
-        camLabel.className = 'bag-photo-btn';
-        camLabel.setAttribute('for', camId);
-        camLabel.innerHTML = `${SVG_CAMERA}<span>Scatta</span>`;
-
-        const camInput = document.createElement('input');
-        camInput.type = 'file';
-        camInput.id = camId;
-        camInput.accept = 'image/*';
-        camInput.setAttribute('capture', 'environment');
-        camInput.className = 'sr-only';
-        camInput.addEventListener('change', () => handleBagPhotoFile(bag, idx, camInput));
-
-        const galLabel = document.createElement('label');
-        galLabel.className = 'bag-photo-btn';
-        galLabel.setAttribute('for', galId);
-        galLabel.innerHTML = `${SVG_IMAGE}<span>Galleria</span>`;
-
-        const galInput = document.createElement('input');
-        galInput.type = 'file';
-        galInput.id = galId;
-        galInput.accept = 'image/*';
-        galInput.className = 'sr-only';
-        galInput.addEventListener('change', () => handleBagPhotoFile(bag, idx, galInput));
-
-        actions.append(camLabel, camInput, galLabel, galInput);
-        photoField.append(actions);
+      if (isOpen) {
+        card.append(entry.kind === 'bag' ? buildBagEntryBody(entry) : buildLooseEntryBody(entry));
       }
-      body.append(photoField);
-
-      // Peso del sacco
-      const pesoField = document.createElement('div');
-      pesoField.className = 'field';
-      const pesoTop = document.createElement('div');
-      pesoTop.className = 'bag-field-top';
-
-      const pesoLabel = document.createElement('label');
-      const pesoInputId = `bag-peso-${bag.id}`;
-      pesoLabel.setAttribute('for', pesoInputId);
-      pesoLabel.textContent = 'Peso (kg)';
-
-      const pesoUnknownBtn = document.createElement('button');
-      pesoUnknownBtn.type = 'button';
-      pesoUnknownBtn.className = 'time-chip';
-      pesoUnknownBtn.setAttribute('aria-pressed', String(bag.pesoUnknown));
-      pesoUnknownBtn.textContent = 'Non so';
-
-      pesoTop.append(pesoLabel, pesoUnknownBtn);
-
-      const pesoInput = document.createElement('input');
-      pesoInput.type = 'text';
-      pesoInput.id = pesoInputId;
-      pesoInput.className = 'input tnum';
-      pesoInput.setAttribute('inputmode', 'decimal');
-      pesoInput.placeholder = 'Es. 2,5';
-      pesoInput.value = bag.peso;
-
-      pesoUnknownBtn.addEventListener('click', () => {
-        bag.pesoUnknown = !bag.pesoUnknown;
-        pesoUnknownBtn.setAttribute('aria-pressed', String(bag.pesoUnknown));
-        if (bag.pesoUnknown) {
-          bag.peso = '';
-          pesoInput.value = '';
-        } else {
-          pesoInput.focus();
-        }
-        refreshSummaryHeader();
-        updateBagsSummaryAndWeight({ syncWeightField: true });
-      });
-
-      pesoInput.addEventListener('input', () => {
-        bag.peso = pesoInput.value;
-        if (bag.peso.trim() && bag.pesoUnknown) {
-          bag.pesoUnknown = false;
-          pesoUnknownBtn.setAttribute('aria-pressed', 'false');
-        }
-        refreshSummaryHeader();
-        updateBagsSummaryAndWeight({ syncWeightField: true });
-      });
-
-      pesoField.append(pesoTop, pesoInput);
-      body.append(pesoField);
-
-      // Volume / litraggio
-      const volField = document.createElement('div');
-      volField.className = 'field';
-      const volLabel = document.createElement('label');
-      const volInputId = `bag-vol-${bag.id}`;
-      volLabel.setAttribute('for', volInputId);
-      volLabel.textContent = 'Volume / litraggio';
-
-      const volPresets = document.createElement('div');
-      volPresets.className = 'time-filter-bar';
-      volPresets.setAttribute('role', 'group');
-      volPresets.setAttribute('aria-label', `Volume Sacco ${idx + 1}`);
-
-      const volInput = document.createElement('input');
-      volInput.type = 'text';
-      volInput.id = volInputId;
-      volInput.className = 'input tnum';
-      volInput.setAttribute('inputmode', 'numeric');
-      volInput.placeholder = 'Oppure inserisci i litri (es. 45)';
-      volInput.value = bag.volume;
-
-      const syncVolPresetButtons = () => {
-        volPresets.querySelectorAll('button').forEach((b) => {
-          const v = b.dataset.bagVol;
-          const active = v === 'unknown' ? bag.volumeUnknown : (!bag.volumeUnknown && bag.volume.trim() === v);
-          b.setAttribute('aria-pressed', String(active));
-        });
-      };
-
-      [...BAG_VOLUME_PRESETS, 'unknown'].forEach((v) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'time-chip';
-        b.dataset.bagVol = v;
-        b.textContent = v === 'unknown' ? 'Non so' : `${v} L`;
-        b.addEventListener('click', () => {
-          bag.volumeUnknown = v === 'unknown';
-          bag.volume = bag.volumeUnknown ? '' : v;
-          volInput.value = bag.volume;
-          syncVolPresetButtons();
-          refreshSummaryHeader();
-        });
-        volPresets.append(b);
-      });
-      syncVolPresetButtons();
-
-      volInput.addEventListener('input', () => {
-        bag.volume = volInput.value;
-        bag.volumeUnknown = !bag.volume.trim();
-        syncVolPresetButtons();
-        refreshSummaryHeader();
-      });
-
-      volField.append(volLabel, volPresets, volInput);
-      body.append(volField);
-
-      // Tipo prevalente
-      const typeField = document.createElement('div');
-      typeField.className = 'field';
-      const typeLabel = document.createElement('span');
-      typeLabel.className = 'field-group-label';
-      typeLabel.textContent = 'Tipo prevalente di contenuto';
-      const typeBar = document.createElement('div');
-      typeBar.className = 'time-filter-bar';
-      typeBar.setAttribute('role', 'group');
-      typeBar.setAttribute('aria-label', `Tipo contenuto Sacco ${idx + 1}`);
-
-      BAG_CONTENT_TYPES.forEach((t) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'time-chip';
-        b.textContent = t;
-        b.setAttribute('aria-pressed', String(bag.contenutoTipo === t));
-        b.addEventListener('click', () => {
-          bag.contenutoTipo = t;
-          typeBar.querySelectorAll('button').forEach((btn) => {
-            btn.setAttribute('aria-pressed', String(btn.textContent === t));
-          });
-          refreshSummaryHeader();
-        });
-        typeBar.append(b);
-      });
-
-      typeField.append(typeLabel, typeBar);
-      body.append(typeField);
-
-      // Descrizione contenuto
-      const descField = document.createElement('div');
-      descField.className = 'field';
-      const descLabel = document.createElement('label');
-      const descInputId = `bag-desc-${bag.id}`;
-      descLabel.setAttribute('for', descInputId);
-      descLabel.textContent = 'Descrizione contenuto';
-
-      const descTa = document.createElement('textarea');
-      descTa.id = descInputId;
-      descTa.className = 'textarea';
-      descTa.maxLength = 300;
-      descTa.placeholder = 'Es. Sacco giallo quasi pieno di bottiglie schiacciate e vaschette...';
-      descTa.value = bag.descrizione;
-      descTa.addEventListener('input', () => {
-        bag.descrizione = descTa.value;
-      });
-
-      descField.append(descLabel, descTa);
-      body.append(descField);
-
-      card.append(body);
       return card;
     })
   );
-
-  updateBagsSummaryAndWeight({ syncWeightField: false });
-}
-
-function buildBagsNoteSummary() {
-  if (state.cleanupInputMode !== 'bags' || state.bags.length === 0) return '';
-  const parts = state.bags.map((b, idx) => {
-    const volStr = !b.volumeUnknown && parseIntInput(b.volume) > 0 ? `${parseIntInput(b.volume)}L` : 'vol. n/d';
-    const kgVal = !b.pesoUnknown ? parseDecimalInput(b.peso) : 0;
-    const pesoStr = kgVal > 0 ? `${formatWeightForInput(kgVal)}kg` : 'peso stimato';
-    const photoStr = b.photo ? ', foto' : '';
-    const descPart = b.descrizione.trim() ? `: ${b.descrizione.trim()}` : '';
-    return `Sacco ${idx + 1} (${volStr}, ${b.contenutoTipo}, ${pesoStr}${photoStr}${descPart})`;
-  });
-  return `[${state.bags.length} ${state.bags.length === 1 ? 'sacco' : 'sacchi'}] ${parts.join(' | ')}`;
-}
-
-async function handleEstimateBag() {
-  if (!state.auth || state.isEstimatingBag) return;
-
-  const normalizedBags = state.bags.map((b) => {
-    const pesoKg = b.pesoUnknown ? 0 : parseDecimalInput(b.peso);
-    const volumeLitri = b.volumeUnknown ? 0 : parseIntInput(b.volume);
-    const descrizione = b.descrizione.trim();
-    const item = {
-      pesoKg,
-      pesoNonSo: b.pesoUnknown || pesoKg <= 0,
-      volumeLitri,
-      volumeNonSo: b.volumeUnknown || volumeLitri <= 0,
-      contenutoTipo: b.contenutoTipo || 'Misto',
-      descrizione
-    };
-    if (b.photo?.base64) {
-      item.imageBase64 = b.photo.base64;
-      item.mimeType = b.photo.mimeType || 'image/jpeg';
-    }
-    return item;
-  });
-
-  const hasAnySignal = normalizedBags.some(
-    (b) => b.pesoKg > 0 || b.volumeLitri > 0 || b.descrizione.length >= 3 || Boolean(b.imageBase64)
-  );
-  if (!hasAnySignal) {
-    showAiFeedback(
-      els.bagAiFeedback,
-      'Aggiungi una foto oppure compila peso, volume o una breve descrizione su almeno un sacco per avviare la stima IA.',
-      'warning'
-    );
-    return;
-  }
-
-  const existingVals = readFormMaterials();
-  const existingImpact = calculateImpact(existingVals);
-  const hadManualValues = existingVals.peso_kg > 0 || existingImpact.totalPieces > 0;
-
-  state.isEstimatingBag = true;
-  const bagCount = normalizedBags.length;
-  const photoCount = normalizedBags.filter((b) => Boolean(b.imageBase64)).length;
-  const loadingText =
-    bagCount > 1
-      ? `Stima IA di ${bagCount} sacchi${photoCount > 0 ? ` (${photoCount} foto)` : ''}...`
-      : `Stima sacco${photoCount > 0 ? ' con foto' : ''} in corso...`;
-  setButtonLoading(els.btnEstimateBag, true, loadingText, getEstimateBagsIdleHtml());
-  els.bagAiFeedback.hidden = true;
-
-  try {
-    const result = await estimateBags({
-      nome: state.auth.nome,
-      password: state.auth.password,
-      bags: normalizedBags
-    });
-
-    state.aiCalls += 1;
-    state.bagWeightAutoSynced = false;
-    const sourceSuffix =
-      bagCount > 1
-        ? ` (${bagCount} sacchi${photoCount > 0 ? `, ${photoCount} foto` : ''})`
-        : (photoCount > 0 ? ' (Sacco + foto)' : ' (Sacco)');
-    applyCleanupAiResult(result, {
-      feedbackEl: els.bagAiFeedback,
-      sourceLabel: sourceSuffix,
-      hadManualValues
-    });
-  } catch (err) {
-    const isRate = Boolean(err?.isRateLimit || err?.errorCode === 'AI_RATE_LIMIT');
-    showAiFeedback(
-      els.bagAiFeedback,
-      err.message || 'Stima IA non riuscita. Puoi compilare i contatori a mano.',
-      isRate ? 'ratelimit' : 'error'
-    );
-    showToast(isRate ? 'Servizio IA momentaneamente affollato.' : 'Stima sacchi non riuscita.', 'error');
-  } finally {
-    state.isEstimatingBag = false;
-    setButtonLoading(els.btnEstimateBag, false, '', getEstimateBagsIdleHtml());
-  }
 }
 
 /* ==========================================================================
-   Form Counters, Weight & Live Impact Preview (con Bilancio Netto IA)
+   Interactive Spotlight Guided Tour (on-demand via '?' button)
    ========================================================================== */
 
-function readFormMaterials() {
-  return {
-    peso_kg: parseDecimalInput(els.fieldPeso.value),
-    plastica: parseIntInput(els.countPlastica.value),
-    metallo: parseIntInput(els.countMetallo.value),
-    vetro: parseIntInput(els.countVetro.value),
-    mozziconi: parseIntInput(els.countMozziconi.value),
-    indifferenziato: parseIntInput(els.countIndifferenziato.value)
-  };
+const TOUR_STEPS = [
+  {
+    view: 'impact',
+    scope: 'me',
+    selector: '#impact-scope-toggle',
+    title: 'Io o Community',
+    body: 'Passa in un tocco dai tuoi risultati personali a quelli collettivi del gruppo, senza salti verticali.'
+  },
+  {
+    view: 'impact',
+    scope: 'me',
+    selector: '#impact-hero-trio',
+    title: 'Il tuo impatto a colpo d’occhio',
+    body: 'Acqua protetta, chili e pezzi rimossi, e l’albero della CO₂e evitata che cresce con i tuoi progressi.'
+  },
+  {
+    view: 'impact',
+    scope: 'me',
+    selector: '#impact-trend-card',
+    title: 'Andamento e motivazione',
+    body: 'Esplora la curva del periodo per kg, CO₂e, acqua o uscite, e tocca la frase sopra per cambiarla.'
+  },
+  {
+    view: 'impact',
+    scope: 'me',
+    selector: '#personal-footprint-card',
+    title: 'Impronta e Partecipanti',
+    body: 'Qui confronti la tua impronta annuale privata con le raccolte. In Community trovi gli obiettivi del gruppo.'
+  },
+  {
+    view: 'new',
+    selector: '#entries-add-bar',
+    title: 'Nuova Raccolta mista',
+    body: 'Con il tasto + centrale puoi combinare liberamente più sacchi e rifiuti sfusi o foto nella stessa uscita.'
+  },
+  {
+    view: 'map',
+    selector: '#map-floating-filters',
+    title: 'Mappa a tutto schermo',
+    body: 'Filtra raccolte e segnalazioni con le pillole in alto e tocca qualsiasi pin per leggere i dettagli completi.'
+  },
+  {
+    view: 'impact',
+    scope: 'me',
+    selector: '#btn-account-settings',
+    title: 'Impostazioni e Suoni UI',
+    body: 'Tocca il tuo nome per password, permessi GPS, obiettivo acqua annuale e per attivare o disattivare i suoni.'
+  }
+];
+
+let tourRepositionTimer = null;
+
+function positionTourSpotlight(selector) {
+  if (!state.tourActive) return;
+  const target = document.querySelector(selector);
+  if (!target) return;
+  const rect = target.getBoundingClientRect();
+  const pad = 6;
+  const top = Math.max(4, rect.top - pad);
+  const left = Math.max(4, rect.left - pad);
+  const width = Math.min(window.innerWidth - 8, rect.width + pad * 2);
+  const height = Math.min(window.innerHeight - 8, rect.height + pad * 2);
+
+  els.tourSpotlight.style.top = Math.round(top) + 'px';
+  els.tourSpotlight.style.left = Math.round(left) + 'px';
+  els.tourSpotlight.style.width = Math.round(width) + 'px';
+  els.tourSpotlight.style.height = Math.round(height) + 'px';
+
+  const tipRect = els.tourTooltip.getBoundingClientRect();
+  const tipH = tipRect.height || 168;
+  const tipW = tipRect.width || Math.min(340, window.innerWidth - 24);
+  const margin = 12;
+  const spaceBelow = window.innerHeight - (top + height) - 82;
+  const spaceAbove = top - 64;
+
+  let tipTop;
+  if (spaceBelow >= tipH + margin) {
+    tipTop = top + height + margin;
+  } else if (spaceAbove >= tipH + margin) {
+    tipTop = top - tipH - margin;
+  } else {
+    tipTop = Math.max(66, Math.min(window.innerHeight - tipH - 86, (window.innerHeight - tipH) / 2));
+  }
+  const tipLeft = Math.max(12, Math.min(window.innerWidth - tipW - 12, left + width / 2 - tipW / 2));
+
+  els.tourTooltip.style.top = Math.round(tipTop) + 'px';
+  els.tourTooltip.style.left = Math.round(tipLeft) + 'px';
+}
+
+function handleTourResize() {
+  if (!state.tourActive) return;
+  const step = TOUR_STEPS[state.tourIndex];
+  if (step) positionTourSpotlight(step.selector);
+}
+
+function goToTourStep(index) {
+  const clamped = Math.max(0, Math.min(TOUR_STEPS.length - 1, index));
+  state.tourIndex = clamped;
+  const step = TOUR_STEPS[clamped];
+
+  if (step.view === 'impact' && step.scope) {
+    state.impactScope = step.scope;
+  }
+  if (step.view === 'new') {
+    setNewEntryMode('cleanup');
+  }
+  switchView(step.view, false);
+
+  els.tourStepCounter.textContent = (clamped + 1) + ' / ' + TOUR_STEPS.length;
+  els.tourTitle.textContent = step.title;
+  els.tourBody.textContent = step.body;
+  els.btnTourPrev.hidden = clamped === 0;
+  els.btnTourNext.textContent = clamped === TOUR_STEPS.length - 1 ? 'Fine' : 'Avanti';
+
+  window.clearTimeout(tourRepositionTimer);
+  tourRepositionTimer = window.setTimeout(() => {
+    if (!state.tourActive) return;
+    const target = document.querySelector(step.selector);
+    if (target && step.view !== 'map') {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    positionTourSpotlight(step.selector);
+    window.setTimeout(() => positionTourSpotlight(step.selector), 260);
+    window.setTimeout(() => positionTourSpotlight(step.selector), 480);
+  }, 90);
+}
+
+function startGuidedTour() {
+  if (!state.auth || state.tourActive) return;
+  state.tourActive = true;
+  els.tourOverlay.hidden = false;
+  window.addEventListener('resize', handleTourResize);
+  window.addEventListener('scroll', handleTourResize, { passive: true });
+  goToTourStep(0);
+}
+
+function stopGuidedTour() {
+  if (!state.tourActive) return;
+  state.tourActive = false;
+  window.clearTimeout(tourRepositionTimer);
+  window.removeEventListener('resize', handleTourResize);
+  window.removeEventListener('scroll', handleTourResize);
+  if (els.tourOverlay) els.tourOverlay.hidden = true;
 }
 
 function renderNetBalancePanel({
@@ -2469,6 +2697,7 @@ function renderNetBalancePanel({
 
 function updateLiveImpactPreview() {
   const vals = readFormMaterials();
+  const totalAiCalls = getTotalCleanupAiCalls();
   const impact = calculateImpact(vals);
   const eq = calculateEquivalences({
     totalKg: vals.peso_kg,
@@ -2477,7 +2706,25 @@ function updateLiveImpactPreview() {
     waterLiters: impact.acqua_litri
   });
 
+  const hasBags = state.cleanupEntries.some((e) => e.kind === 'bag');
+  const hasLoose = state.cleanupEntries.some((e) => e.kind === 'loose');
+  const modeLabel = hasBags && hasLoose ? 'Mista' : hasBags ? 'Sacchi' : 'Foto / Manuale';
+
   els.totalPiecesBadge.textContent = `${formatInt(impact.totalPieces)} ${impact.totalPieces === 1 ? 'pezzo' : 'pezzi'}`;
+  els.summaryTotalWeight.textContent = formatKg(vals.peso_kg);
+  els.summaryModeLabel.textContent = modeLabel;
+
+  const chipParts = MATERIAL_FIELDS
+    .filter((f) => vals[f.key] > 0)
+    .map((f) => {
+      const sp = document.createElement('span');
+      sp.className = 'mini-chip tnum';
+      sp.textContent = `${f.label} ${formatInt(vals[f.key])}`;
+      return sp;
+    });
+  els.summaryMaterialsChips.replaceChildren(...chipParts);
+  els.summaryMaterialsChips.hidden = chipParts.length === 0;
+
   if (els.previewCo2Label) {
     els.previewCo2Label.textContent = impact.co2_kg < 0 ? 'CO₂e emessa' : 'CO₂e evitata';
   }
@@ -2493,16 +2740,16 @@ function updateLiveImpactPreview() {
       ? `≈ ${formatInt(eq.bathtubsEquivalent)} vasche`
       : `≈ ${formatInt(eq.showersEquivalent)} docce`;
 
-  // Totali sempre visibili sotto la lista accordion dei sacchi
-  els.bagsLiveWeight.textContent = formatKg(vals.peso_kg);
-  els.bagsLivePieces.textContent = `${formatInt(impact.totalPieces)} pz`;
-  els.bagsLiveImpact.textContent = `${formatCo2(impact.co2_kg, { signed: false })} · ~${formatLiters(impact.acqua_litri)}`;
-  els.bagsLiveAi.textContent = `${formatInt(state.aiCalls)} IA`;
+  // Totali sempre visibili sotto la lista accordion mista (sacchi + sfusi)
+  els.entriesLiveWeight.textContent = formatKg(vals.peso_kg);
+  els.entriesLivePieces.textContent = `${formatInt(impact.totalPieces)} pz`;
+  els.entriesLiveImpact.textContent = `${formatCo2(impact.co2_kg, { signed: false })} · ~${formatLiters(impact.acqua_litri)}`;
+  els.entriesLiveAi.textContent = `${formatInt(totalAiCalls)} IA`;
 
   renderNetBalancePanel({
     co2Kg: impact.co2_kg,
     waterLiters: impact.acqua_litri,
-    aiCalls: state.aiCalls,
+    aiCalls: totalAiCalls,
     avoidedEl: els.previewBalAvoided,
     aiLabelEl: els.previewBalAiLabel,
     aiCostEl: els.previewBalAiCost,
@@ -2510,43 +2757,32 @@ function updateLiveImpactPreview() {
   });
 }
 
-function resetBagInputs() {
-  const fresh = createEmptyBag();
-  state.bags = [fresh];
-  state.activeBagId = fresh.id;
-  state.bagWeightAutoSynced = false;
-  els.bagAiFeedback.hidden = true;
-  renderBagsList();
-}
-
 function resetCleanupForm() {
   els.cleanupForm.reset();
-  clearPhotoState();
-  resetBagInputs();
+  const fresh = createEmptyLooseEntry();
+  state.cleanupEntries = [fresh];
+  state.activeEntryId = fresh.id;
+  state.hasExifDateApplied = false;
+  state.editingCleanupId = null;
+  state.editingBaseAiCalls = 0;
+  state.location = { lat: null, lng: null, source: null };
+  els.exifBadge.hidden = true;
+  els.entriesAiFeedback.hidden = true;
   renderHazardBanner(els.cleanupHazardBanner, els.cleanupHazardList, []);
   cleanupPlaceAutocomplete?.cancelPending();
-  state.editingCleanupId = null;
-  state.aiCalls = 0;
-  state.location = { lat: null, lng: null, source: null };
   updateLocationUI();
   els.gpsDeniedBox.hidden = true;
   els.editCleanupBanner.hidden = true;
   els.btnSaveCleanup.innerHTML = '<span>Salva Raccolta</span>';
   els.fieldLuogo.value = '';
-  els.fieldPeso.value = '0';
-  els.countPlastica.value = '0';
-  els.countMetallo.value = '0';
-  els.countVetro.value = '0';
-  els.countMozziconi.value = '0';
-  els.countIndifferenziato.value = '0';
   els.fieldNote.value = '';
   els.fieldDatetime.value = toDatetimeLocalValue(new Date());
   els.saveErrorBox.hidden = true;
-  setCleanupInputMode('photo');
   if (state.newEntryMode === 'cleanup') {
     els.headingNew.textContent = 'Nuova Raccolta';
-    els.headingNewSubtitle.textContent = 'Foto, sacchi chiusi o inserimento manuale.';
+    els.headingNewSubtitle.textContent = 'Combina sacchi e rifiuti sfusi o foto.';
   }
+  renderEntriesList();
   updateLiveImpactPreview();
 }
 
@@ -2554,14 +2790,24 @@ function startEditCleanup(cleanup) {
   if (!cleanup || !cleanup.id) return;
   resetCleanupForm();
   state.editingCleanupId = cleanup.id;
-  state.aiCalls = Number(cleanup.aiCalls) || 0;
+  state.editingBaseAiCalls = Number(cleanup.aiCalls) || 0;
   setNewEntryMode('cleanup');
-  setCleanupInputMode(cleanup.modalita === 'Sacchi' ? 'bags' : 'photo');
+
+  const editedEntry = createEmptyLooseEntry({
+    peso: formatWeightForInput(cleanup.peso_kg),
+    plastica: cleanup.plastica || 0,
+    metallo: cleanup.metallo || 0,
+    vetro: cleanup.vetro || 0,
+    mozziconi: cleanup.mozziconi || 0,
+    indifferenziato: cleanup.indifferenziato || 0
+  });
+  state.cleanupEntries = [editedEntry];
+  state.activeEntryId = editedEntry.id;
 
   els.editCleanupBannerText.textContent = `${cleanup.luogo} · ${formatDateTime(cleanup.timestamp)}`;
   els.editCleanupBanner.hidden = false;
   els.headingNew.textContent = 'Modifica Raccolta';
-  els.headingNewSubtitle.textContent = 'Aggiorna i campi desiderati e salva le modifiche.';
+  els.headingNewSubtitle.textContent = 'Aggiorna i campi o aggiungi nuove voci.';
   els.btnSaveCleanup.innerHTML = '<span>Salva modifiche</span>';
 
   els.fieldLuogo.value = cleanup.luogo || '';
@@ -2573,17 +2819,12 @@ function startEditCleanup(cleanup) {
   updateLocationUI();
 
   els.fieldDatetime.value = toDatetimeLocalValue(cleanup.timestamp || new Date());
-  els.fieldPeso.value = formatWeightForInput(cleanup.peso_kg);
-  els.countPlastica.value = String(cleanup.plastica || 0);
-  els.countMetallo.value = String(cleanup.metallo || 0);
-  els.countVetro.value = String(cleanup.vetro || 0);
-  els.countMozziconi.value = String(cleanup.mozziconi || 0);
-  els.countIndifferenziato.value = String(cleanup.indifferenziato || 0);
   els.fieldNote.value = cleanup.note || '';
 
   const radio = els.cleanupForm.querySelector(`input[name="ambiente"][value="${CSS.escape(cleanup.ambiente)}"]`);
   if (radio) radio.checked = true;
 
+  renderEntriesList();
   updateLiveImpactPreview();
   switchView('new', true);
   showToast('Raccolta caricata in modalità modifica.', 'info');
@@ -2641,9 +2882,9 @@ async function handleSaveCleanup(event) {
 
   if (vals.peso_kg <= 0 && impact.totalPieces <= 0) {
     els.saveErrorBox.textContent =
-      'Inserisci almeno il peso in kg (dal dinamometro) oppure il conteggio di almeno un materiale raccolto.';
+      'Inserisci peso o materiali su almeno una voce (o stima un sacco con l’IA) prima di salvare.';
     els.saveErrorBox.hidden = false;
-    els.fieldPeso.focus();
+    els.entriesAddBar.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }
 
@@ -2665,11 +2906,15 @@ async function handleSaveCleanup(event) {
   const isEditing = Boolean(state.editingCleanupId);
   const editId = state.editingCleanupId;
 
+  const hasBags = state.cleanupEntries.some((e) => e.kind === 'bag');
+  const hasLoose = state.cleanupEntries.some((e) => e.kind === 'loose');
+  const modalita = hasBags && hasLoose ? 'Mista' : hasBags ? 'Sacchi' : 'Foto/Manuale';
+
   let finalNote = els.fieldNote.value.trim();
-  if (state.cleanupInputMode === 'bags' && !isEditing) {
-    const bagsSummary = buildBagsNoteSummary();
-    if (bagsSummary && !finalNote.includes('[') && finalNote.length < 300) {
-      finalNote = finalNote ? `${finalNote} — ${bagsSummary}` : bagsSummary;
+  if (!isEditing) {
+    const entriesSummary = buildEntriesNoteSummary();
+    if (entriesSummary && !finalNote.includes('[') && finalNote.length < 300) {
+      finalNote = finalNote ? `${finalNote} — ${entriesSummary}` : entriesSummary;
     }
   }
 
@@ -2687,8 +2932,8 @@ async function handleSaveCleanup(event) {
     indifferenziatoPz: vals.indifferenziato,
     co2RisparmiataKg: impact.co2_kg,
     acquaSalvataLitri: impact.acqua_litri,
-    chiamateIA: state.aiCalls,
-    modalita: state.cleanupInputMode === 'bags' ? 'Sacchi' : 'Foto/Manuale',
+    chiamateIA: getTotalCleanupAiCalls(),
+    modalita,
     note: finalNote
   };
 
@@ -3651,35 +3896,35 @@ function renderTrendChart(records, stats) {
 
   const net = calculateNetImpact({ co2Kg: stats.totalCo2, waterLiters: stats.totalWater, aiCalls: stats.totalAiCalls });
   let statText = formatKg(stats.totalKg);
-  let stroke = '#6ba368';
-  let fillStart = 'rgba(107, 163, 104, 0.34)';
-  let fillEnd = 'rgba(107, 163, 104, 0)';
+  let stroke = '#2bb69a';
+  let fillStart = 'rgba(43, 182, 154, 0.34)';
+  let fillEnd = 'rgba(43, 182, 154, 0)';
   els.trendMetricStat.classList.remove('is-water', 'is-negative', 'is-amber');
 
   if (metric === 'co2') {
     statText = formatCo2(net.netCo2Kg, { signed: false, unit: 'kg CO₂e' });
     if (net.netCo2Kg < 0) {
-      stroke = '#e28a84';
-      fillStart = 'rgba(226, 138, 132, 0.32)';
-      fillEnd = 'rgba(226, 138, 132, 0)';
+      stroke = '#f59ba5';
+      fillStart = 'rgba(245, 155, 165, 0.32)';
+      fillEnd = 'rgba(245, 155, 165, 0)';
       els.trendMetricStat.classList.add('is-negative');
     } else {
-      stroke = '#d4a373';
-      fillStart = 'rgba(212, 163, 115, 0.32)';
-      fillEnd = 'rgba(212, 163, 115, 0)';
-      els.trendMetricStat.classList.add('is-amber');
+      stroke = '#5eead4';
+      fillStart = 'rgba(94, 234, 212, 0.32)';
+      fillEnd = 'rgba(94, 234, 212, 0)';
     }
   } else if (metric === 'water') {
     statText = `~${formatLiters(stats.totalWater)}`;
-    stroke = '#7eb8ce';
-    fillStart = 'rgba(126, 184, 206, 0.34)';
-    fillEnd = 'rgba(126, 184, 206, 0)';
+    stroke = '#7dd3fc';
+    fillStart = 'rgba(125, 211, 252, 0.34)';
+    fillEnd = 'rgba(125, 211, 252, 0)';
     els.trendMetricStat.classList.add('is-water');
   } else if (metric === 'runs') {
     statText = `${formatInt(records.length)} ${records.length === 1 ? 'uscita' : 'uscite'}`;
-    stroke = '#8ec48a';
-    fillStart = 'rgba(142, 196, 138, 0.32)';
-    fillEnd = 'rgba(142, 196, 138, 0)';
+    stroke = '#5cc8e6';
+    fillStart = 'rgba(92, 200, 230, 0.3)';
+    fillEnd = 'rgba(92, 200, 230, 0)';
+    els.trendMetricStat.classList.add('is-amber');
   }
   els.trendMetricStat.textContent = statText;
 
@@ -3710,13 +3955,13 @@ function renderTrendChart(records, stats) {
     const only = series[0];
     const cx = W / 2;
     const cy = padT + plotH * 0.46;
-    const dotColor = only[metric] < 0 ? '#e28a84' : stroke;
+    const dotColor = only[metric] < 0 ? '#f59ba5' : stroke;
     els.trendChartWrap.innerHTML = `
       <svg class="trend-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Singolo punto grafico ${metric}: ${statText}">
         <line class="trend-grid-line" x1="${padL}" y1="${cy.toFixed(1)}" x2="${W - padR}" y2="${cy.toFixed(1)}"/>
         <circle class="trend-halo" cx="${cx}" cy="${cy.toFixed(1)}" r="20" fill="${dotColor}"/>
         <circle class="trend-dot" cx="${cx}" cy="${cy.toFixed(1)}" r="5.5" fill="${dotColor}" style="opacity:1;animation:none"/>
-        <text class="trend-axis-label" x="${cx}" y="${(cy - 24).toFixed(1)}" text-anchor="middle" fill="#f3f0e8">${statText}</text>
+        <text class="trend-axis-label" x="${cx}" y="${(cy - 24).toFixed(1)}" text-anchor="middle" fill="#f8fafc">${statText}</text>
         <text class="trend-axis-label" x="${cx}" y="${H - 6}" text-anchor="middle">${only.label}</text>
       </svg>
     `;
@@ -3761,7 +4006,7 @@ function renderTrendChart(records, stats) {
   }).join('');
 
   const dots = pts.length <= 16
-    ? pts.map((p) => `<circle class="trend-dot" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.4" fill="${p.val < 0 ? '#e28a84' : stroke}"/>`).join('')
+    ? pts.map((p) => `<circle class="trend-dot" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.4" fill="${p.val < 0 ? '#f59ba5' : stroke}"/>`).join('')
     : `<circle class="trend-dot" cx="${pts[pts.length - 1].x.toFixed(1)}" cy="${pts[pts.length - 1].y.toFixed(1)}" r="4" fill="${stroke}"/>`;
 
   els.trendChartWrap.innerHTML = `
@@ -3929,7 +4174,7 @@ function showCleanupMapDetail(detailEl, c, { privacyMode = false } = {}) {
 
   const meta = document.createElement('p');
   meta.className = 'map-detail-card__meta';
-  const modeSuffix = c.modalita === 'Sacchi' ? ' · Sacchi' : '';
+  const modeSuffix = c.modalita === 'Sacchi' || c.modalita === 'Mista' ? ` · ${c.modalita}` : '';
   meta.textContent = `${c.nome} · ${c.ambiente}${modeSuffix} · ${formatDateTime(c.timestamp)}`;
   info.append(title, meta);
 
@@ -4228,7 +4473,6 @@ function startCleanupFromResolvedReport(report) {
   hideMapDetail(els.mapBottomSheet);
   resetCleanupForm();
   setNewEntryMode('cleanup');
-  setCleanupInputMode('photo');
 
   if (report.lat !== null && report.lng !== null) {
     state.location = { lat: report.lat, lng: report.lng, source: 'manual' };
@@ -4735,7 +4979,7 @@ function renderHistoryInto({
       };
 
       addChip(c.ambiente);
-      if (c.modalita === 'Sacchi') addChip('Sacchi');
+      if (c.modalita === 'Sacchi' || c.modalita === 'Mista') addChip(c.modalita);
       addChip(`~${formatLiters(c.acqua_litri)} acqua`, 'mini-chip--water');
       if (c.plastica) addChip(`Plastica ${c.plastica}`);
       if (c.metallo) addChip(`Metallo ${c.metallo}`);
@@ -5577,43 +5821,77 @@ function bindEvents() {
     });
   });
 
-  // Escape chiude il bottom-sheet della mappa unificata
+  // Escape chiude tour guidato o bottom-sheet della mappa unificata
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && els.mapBottomSheet && !els.mapBottomSheet.hidden) {
-      hideMapDetail(els.mapBottomSheet);
+    if (e.key === 'Escape') {
+      if (state.tourActive) {
+        stopGuidedTour();
+      } else if (els.mapBottomSheet && !els.mapBottomSheet.hidden) {
+        hideMapDetail(els.mapBottomSheet);
+      }
     }
   });
 
-  // Entry mode toggle (Raccolta vs Segnalazione) & Cleanup sub-mode (Foto vs Sacchi)
+  // Tour guidato interattivo (avviato solo su richiesta via pulsante ?)
+  if (els.btnStartTour) {
+    els.btnStartTour.addEventListener('click', (e) => {
+      soundFx.playTick();
+      spawnTouchParticles(e, 'water', 5);
+      startGuidedTour();
+    });
+  }
+  els.tourBackdrop.addEventListener('click', stopGuidedTour);
+  els.btnTourSkip.addEventListener('click', stopGuidedTour);
+  els.btnTourPrev.addEventListener('click', () => {
+    soundFx.playTick();
+    goToTourStep(state.tourIndex - 1);
+  });
+  els.btnTourNext.addEventListener('click', () => {
+    soundFx.playTick();
+    if (state.tourIndex >= TOUR_STEPS.length - 1) {
+      stopGuidedTour();
+    } else {
+      goToTourStep(state.tourIndex + 1);
+    }
+  });
+
+  // Entry mode toggle (Raccolta vs Segnalazione)
   els.tabEntryCleanup.addEventListener('click', (e) => { soundFx.playTick(); spawnTouchParticles(e, 'emerald', 5); setNewEntryMode('cleanup'); });
   els.tabEntryReport.addEventListener('click', (e) => { soundFx.playTick(); spawnTouchParticles(e, 'danger', 5); setNewEntryMode('report'); });
-  els.tabCleanupPhoto.addEventListener('click', (e) => { soundFx.playTick(); spawnTouchParticles(e, 'water', 4); setCleanupInputMode('photo'); });
-  els.tabCleanupBags.addEventListener('click', (e) => { soundFx.playTick(); spawnTouchParticles(e, 'emerald', 4); setCleanupInputMode('bags'); });
   els.btnCancelEdit.addEventListener('click', cancelEditCleanup);
 
-  // Multi-bag controls (Sacchi — accordion: apre il nuovo sacco e chiude gli altri)
-  els.btnAddBag.addEventListener('click', () => {
-    if (state.bags.length >= MAX_BAGS) {
-      showToast(`Massimo ${MAX_BAGS} sacchi per raccolta.`, 'info');
+  // Raccolta mista: + Sacco e + Sfuso / Foto nella stessa uscita
+  els.btnAddBagEntry.addEventListener('click', (e) => {
+    if (state.cleanupEntries.length >= MAX_ENTRIES) {
+      showToast(`Massimo ${MAX_ENTRIES} voci per raccolta.`, 'info');
       return;
     }
-    const newBag = createEmptyBag();
-    state.bags.push(newBag);
-    state.activeBagId = newBag.id;
-    renderBagsList();
-    const newCard = els.bagsList.querySelector(`[data-bag-id="${newBag.id}"]`);
-    if (newCard) {
-      newCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
-    showToast(`Aggiunto Sacco ${state.bags.length}.`, 'info');
+    soundFx.playTick();
+    spawnTouchParticles(e, 'emerald', 5);
+    const bag = createEmptyBagEntry();
+    state.cleanupEntries.push(bag);
+    state.activeEntryId = bag.id;
+    renderEntriesList();
+    updateLiveImpactPreview();
+    els.entriesList.querySelector(`[data-entry-id="${bag.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
-  els.btnEstimateBag.addEventListener('click', handleEstimateBag);
 
-  // Photo inputs (Raccolta)
-  els.inputPhotoCamera.addEventListener('change', handlePhotoSelected);
-  els.inputPhotoGallery.addEventListener('change', handlePhotoSelected);
-  els.btnRemovePhoto.addEventListener('click', clearPhotoState);
-  els.btnAnalyzeAi.addEventListener('click', handleAnalyzeWithAi);
+  els.btnAddLooseEntry.addEventListener('click', (e) => {
+    if (state.cleanupEntries.length >= MAX_ENTRIES) {
+      showToast(`Massimo ${MAX_ENTRIES} voci per raccolta.`, 'info');
+      return;
+    }
+    soundFx.playTick();
+    spawnTouchParticles(e, 'water', 5);
+    const loose = createEmptyLooseEntry();
+    state.cleanupEntries.push(loose);
+    state.activeEntryId = loose.id;
+    renderEntriesList();
+    updateLiveImpactPreview();
+    els.entriesList.querySelector(`[data-entry-id="${loose.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+
+  els.btnEstimateAllBags.addEventListener('click', handleEstimateAllBags);
 
   // Photo inputs, IA & Interactive Equipment Pills (Segnalazione)
   els.inputReportCamera.addEventListener('change', handleReportPhotosSelected);
@@ -5706,33 +5984,7 @@ function bindEvents() {
     showToast('Punto sulla mappa confermato.', 'success');
   });
 
-  // Material stepper +/- buttons
-  els.cleanupForm.querySelectorAll('[data-step-target]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const target = $(btn.dataset.stepTarget);
-      if (!target) return;
-      const delta = Number(btn.dataset.step) || 0;
-      const next = Math.max(0, parseIntInput(target.value) + delta);
-      target.value = String(next);
-      updateLiveImpactPreview();
-    });
-  });
-
-  // Live impact updates on manual typing
-  els.fieldPeso.addEventListener('input', () => {
-    state.bagWeightAutoSynced = false;
-    updateLiveImpactPreview();
-  });
-  [
-    els.countPlastica,
-    els.countMetallo,
-    els.countVetro,
-    els.countMozziconi,
-    els.countIndifferenziato
-  ].forEach((input) => {
-    input.addEventListener('input', updateLiveImpactPreview);
-  });
-
+  // Reset & salvataggio raccolta mista
   els.btnResetForm.addEventListener('click', () => {
     if (state.newEntryMode === 'report') {
       resetReportForm();
@@ -5913,7 +6165,7 @@ function registerServiceWorker() {
 function init() {
   loadAppPreferences();
   initValidationAriaSync();
-  renderBagsList();
+  renderEntriesList();
   renderReportEquipmentUI();
   bindEvents();
   initPullToRefresh();

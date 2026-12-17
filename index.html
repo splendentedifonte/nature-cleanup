@@ -6,7 +6,7 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Natura Pulita — Raccolta Rifiuti</title>
   <meta name="description" content="Progressive Web App per tracciare la raccolta di rifiuti nella natura con il gruppo di amici, analizzare foto con IA e visualizzare impatto ambientale e mappa.">
-  <meta name="theme-color" content="#0f1b18">
+  <meta name="theme-color" content="#081e22">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Natura Pulita">
@@ -34,7 +34,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=14">
+  <link rel="stylesheet" href="./styles.css?v=15">
 </head>
 <body>
   <!-- Sfondo atmosferico botanico/lagunare -->
@@ -210,6 +210,13 @@
         <div class="app-header__user">
           <button
             type="button"
+            id="btn-start-tour"
+            class="tour-help-btn"
+            aria-label="Avvia tour guidato dell'app"
+            title="Tour guidato"
+          >?</button>
+          <button
+            type="button"
             id="btn-account-settings"
             class="user-chip user-chip--btn"
             aria-label="Impostazioni account"
@@ -266,107 +273,45 @@
         </div>
 
         <form id="cleanup-form" aria-labelledby="heading-new" novalidate>
-          <!-- 1. MODALITÀ INSERIMENTO: FOTO/MANUALE vs SACCHI -->
+          <!-- 1. VOCI DELLA RACCOLTA (MISTA: SACCHI + SFUSI / FOTO) -->
           <div class="card">
             <div class="card__header">
-              <h2 class="card__title">Foto o Sacchi</h2>
-              <span id="exif-badge" class="card__badge" hidden>EXIF</span>
-            </div>
-
-            <div class="segmented-toggle segmented-toggle--compact" role="group" aria-label="Modalità inserimento raccolta">
-              <button type="button" id="tab-cleanup-photo" class="segmented-toggle__btn" aria-pressed="true">
-                Foto / Manuale
-              </button>
-              <button type="button" id="tab-cleanup-bags" class="segmented-toggle__btn" aria-pressed="false">
-                Sacchi
-              </button>
-            </div>
-
-            <!-- Sotto-pannello A: Foto / Manuale -->
-            <div id="panel-cleanup-photo">
-              <div class="photo-actions">
-                <label for="input-photo-camera" class="photo-trigger">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
-                    <circle cx="12" cy="13" r="3"/>
-                  </svg>
-                  <span>Scatta foto</span>
-                </label>
-                <input
-                  type="file"
-                  id="input-photo-camera"
-                  accept="image/*"
-                  capture="environment"
-                  class="sr-only"
-                >
-
-                <label for="input-photo-gallery" class="photo-trigger">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>
-                    <circle cx="9" cy="9" r="2"/>
-                    <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
-                  </svg>
-                  <span>Dalla galleria</span>
-                </label>
-                <input
-                  type="file"
-                  id="input-photo-gallery"
-                  accept="image/*"
-                  multiple
-                  class="sr-only"
-                >
-              </div>
-
-              <p class="photo-limit-hint">
-                Fino a 8 foto analizzate insieme dall'IA.
-              </p>
-
-              <div id="photo-preview-box" class="photo-preview-box" hidden>
-                <div id="photo-grid" class="photo-grid" aria-label="Anteprima foto selezionate"></div>
-                <div class="photo-preview-bar">
-                  <span id="photo-preview-meta" class="tnum">JPEG ottimizzato</span>
-                  <button type="button" id="btn-remove-photo" class="photo-remove-btn">Rimuovi tutte</button>
-                </div>
-              </div>
-
-              <div id="ai-block" class="ai-block" hidden>
-                <button type="button" id="btn-analyze-ai" class="btn btn--ai btn--full">
-                  <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
-                  <span>Analizza foto con IA</span>
-                </button>
-                <div id="ai-feedback" class="ai-feedback" role="status" hidden></div>
+              <h2 class="card__title">Voci della raccolta</h2>
+              <div style="display:flex;align-items:center;gap:0.35rem;">
+                <span id="exif-badge" class="card__badge" hidden>EXIF</span>
+                <span id="entries-summary-badge" class="card__badge tnum">1 voce</span>
               </div>
             </div>
 
-            <!-- Sotto-pannello B: Sacchi (accordion multi-sacco + foto opzionale per sacco) -->
-            <div id="panel-cleanup-bags" hidden>
-              <div class="bags-toolbar">
-                <p class="field__hint" style="margin: 0;">
-                  Compila ogni sacco (con foto opzionale o "Non so") e stima tutto insieme.
-                </p>
-                <span id="bags-summary-badge" class="card__badge tnum">1 sacco</span>
-              </div>
-
-              <div id="bags-list" class="bags-list"></div>
-
-              <button type="button" id="btn-add-bag" class="btn btn--secondary btn--sm btn--full" style="margin-top: 0.65rem;">
-                + Aggiungi un altro sacco
+            <div id="entries-add-bar" class="entries-add-bar">
+              <button type="button" id="btn-add-bag-entry" class="entries-add-btn">
+                <svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+                <span>+ Sacco</span>
               </button>
+              <button type="button" id="btn-add-loose-entry" class="entries-add-btn entries-add-btn--loose">
+                <svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                <span>+ Sfuso / Foto</span>
+              </button>
+            </div>
 
-              <div id="bags-live-totals" class="bags-live-totals tnum" aria-live="polite">
-                <span id="bags-live-weight" class="bags-live-totals__item">0 kg</span>
-                <span id="bags-live-pieces" class="bags-live-totals__item">0 pz</span>
-                <span id="bags-live-impact" class="bags-live-totals__item">0 kg CO₂e · ~0 L</span>
-                <span id="bags-live-ai" class="bags-live-totals__item">0 IA</span>
-              </div>
+            <div id="entries-list" class="bags-list"></div>
+            <p id="entries-empty-hint" class="entries-empty-hint" hidden>
+              Aggiungi almeno un sacco o un rifiuto sfuso / foto per iniziare.
+            </p>
 
-              <div class="ai-block">
-                <button type="button" id="btn-estimate-bag" class="btn btn--ai btn--full">
-                  <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
-                  <span>Stima sacco con IA</span>
-                </button>
-                <div id="bag-ai-feedback" class="ai-feedback" role="status" hidden></div>
-              </div>
+            <div id="entries-live-totals" class="bags-live-totals tnum" aria-live="polite">
+              <span id="entries-live-weight" class="bags-live-totals__item">0 kg</span>
+              <span id="entries-live-pieces" class="bags-live-totals__item">0 pz</span>
+              <span id="entries-live-impact" class="bags-live-totals__item">0 kg CO₂e · ~0 L</span>
+              <span id="entries-live-ai" class="bags-live-totals__item">0 IA</span>
+            </div>
+
+            <div id="entries-estimate-all-wrap" class="ai-block" hidden>
+              <button type="button" id="btn-estimate-all-bags" class="btn btn--ai btn--full">
+                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+                <span>Stima tutti i sacchi con IA</span>
+              </button>
+              <div id="entries-ai-feedback" class="ai-feedback" role="status" hidden></div>
             </div>
 
             <!-- Banner Materiali Pericolosi (solo rischi reali) -->
@@ -450,117 +395,7 @@
             </div>
           </div>
 
-          <!-- 3. PESO (DINAMOMETRO) & CONTATORI MATERIALI -->
-          <div class="card">
-            <div class="card__header">
-              <h2 class="card__title">Peso e materiali</h2>
-              <span id="total-pieces-badge" class="card__badge tnum">0 pezzi</span>
-            </div>
-
-            <div class="weight-hero">
-              <div class="weight-hero__top">
-                <label for="field-peso" class="weight-hero__label">Peso raccolto</label>
-                <span class="weight-hero__sub">kg</span>
-              </div>
-              <div class="weight-input-row">
-                <input
-                  type="text"
-                  id="field-peso"
-                  name="peso_kg"
-                  class="weight-input"
-                  inputmode="decimal"
-                  value="0"
-                  aria-describedby="peso-hint"
-                >
-                <span class="weight-unit" aria-hidden="true">kg</span>
-              </div>
-              <p id="peso-hint" class="visually-hidden">Inserisci il peso in chilogrammi misurato con il dinamometro, usando punto o virgola per i decimali.</p>
-            </div>
-
-            <div class="counter-list">
-              <!-- Plastica -->
-              <div class="counter-row">
-                <div class="counter-info">
-                  <span class="counter-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4"/><path d="M10 2v4l-2 3v11a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V9l-2-3V2"/></svg></span>
-                  <div>
-                    <label for="count-plastica" class="counter-label">Plastica</label>
-                    <span class="counter-hint">Bottiglie, sacchetti, imballaggi</span>
-                  </div>
-                </div>
-                <div class="stepper">
-                  <button type="button" class="stepper__btn" data-step-target="count-plastica" data-step="-1" aria-label="Diminuisci Plastica">−</button>
-                  <input type="text" id="count-plastica" name="plastica" class="stepper__input" inputmode="numeric" value="0">
-                  <button type="button" class="stepper__btn stepper__btn--plus" data-step-target="count-plastica" data-step="1" aria-label="Aumenta Plastica">+</button>
-                </div>
-              </div>
-
-              <!-- Metallo -->
-              <div class="counter-row">
-                <div class="counter-info">
-                  <span class="counter-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="16" rx="2"/><line x1="6" y1="9" x2="18" y2="9"/><line x1="6" y1="15" x2="18" y2="15"/></svg></span>
-                  <div>
-                    <label for="count-metallo" class="counter-label">Metallo</label>
-                    <span class="counter-hint">Lattine, tappi, rottami</span>
-                  </div>
-                </div>
-                <div class="stepper">
-                  <button type="button" class="stepper__btn" data-step-target="count-metallo" data-step="-1" aria-label="Diminuisci Metallo">−</button>
-                  <input type="text" id="count-metallo" name="metallo" class="stepper__input" inputmode="numeric" value="0">
-                  <button type="button" class="stepper__btn stepper__btn--plus" data-step-target="count-metallo" data-step="1" aria-label="Aumenta Metallo">+</button>
-                </div>
-              </div>
-
-              <!-- Vetro -->
-              <div class="counter-row">
-                <div class="counter-info">
-                  <span class="counter-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 22h8"/><path d="M7 10h10"/><path d="M12 15v7"/><path d="M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5Z"/></svg></span>
-                  <div>
-                    <label for="count-vetro" class="counter-label">Vetro</label>
-                    <span class="counter-hint">Bottiglie, vasetti, cocci</span>
-                  </div>
-                </div>
-                <div class="stepper">
-                  <button type="button" class="stepper__btn" data-step-target="count-vetro" data-step="-1" aria-label="Diminuisci Vetro">−</button>
-                  <input type="text" id="count-vetro" name="vetro" class="stepper__input" inputmode="numeric" value="0">
-                  <button type="button" class="stepper__btn stepper__btn--plus" data-step-target="count-vetro" data-step="1" aria-label="Aumenta Vetro">+</button>
-                </div>
-              </div>
-
-              <!-- Mozziconi -->
-              <div class="counter-row">
-                <div class="counter-info">
-                  <span class="counter-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 12H2v4h16"/><path d="M22 12v4"/><path d="M7 12v4"/><path d="M18 8c0-2.5-2-2.5-2-5"/><path d="M22 8c0-2.5-2-2.5-2-5"/></svg></span>
-                  <div>
-                    <label for="count-mozziconi" class="counter-label">Mozziconi</label>
-                    <span class="counter-hint">~500 L acqua / pezzo</span>
-                  </div>
-                </div>
-                <div class="stepper">
-                  <button type="button" class="stepper__btn" data-step-target="count-mozziconi" data-step="-1" aria-label="Diminuisci Mozziconi">−</button>
-                  <input type="text" id="count-mozziconi" name="mozziconi" class="stepper__input" inputmode="numeric" value="0">
-                  <button type="button" class="stepper__btn stepper__btn--plus" data-step-target="count-mozziconi" data-step="1" aria-label="Aumenta Mozziconi">+</button>
-                </div>
-              </div>
-
-              <!-- Indifferenziato -->
-              <div class="counter-row">
-                <div class="counter-info">
-                  <span class="counter-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></span>
-                  <div>
-                    <label for="count-indifferenziato" class="counter-label">Indifferenziato</label>
-                    <span class="counter-hint">Tessuti, carta sporca (−0,4 kg CO₂e/kg)</span>
-                  </div>
-                </div>
-                <div class="stepper">
-                  <button type="button" class="stepper__btn" data-step-target="count-indifferenziato" data-step="-1" aria-label="Diminuisci Indifferenziato">−</button>
-                  <input type="text" id="count-indifferenziato" name="indifferenziato" class="stepper__input" inputmode="numeric" value="0">
-                  <button type="button" class="stepper__btn stepper__btn--plus" data-step-target="count-indifferenziato" data-step="1" aria-label="Aumenta Indifferenziato">+</button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 4. TIPO DI AMBIENTE & NOTE -->
+          <!-- 3. TIPO DI AMBIENTE & NOTE -->
           <div class="card">
             <fieldset class="env-fieldset">
               <legend>Tipo di ambiente</legend>
@@ -611,11 +446,18 @@
             </div>
           </div>
 
-          <!-- 5. IMPATTO "BENE FATTO" IN TEMPO REALE -->
+          <!-- 4. RIEPILOGO TOTALE & IMPATTO IN TEMPO REALE -->
           <div class="card">
             <div class="card__header">
-              <h2 class="card__title">Impatto stimato</h2>
+              <h2 class="card__title">Riepilogo e impatto</h2>
+              <span id="total-pieces-badge" class="card__badge tnum">0 pezzi</span>
             </div>
+
+            <div class="summary-hero-row">
+              <strong id="summary-total-weight" class="summary-hero-weight tnum">0 kg</strong>
+              <span id="summary-mode-label" class="card__badge">Foto / Manuale</span>
+            </div>
+            <div id="summary-materials-chips" class="summary-materials-chips" hidden></div>
 
             <div class="impact-preview">
               <div class="impact-stat impact-stat--co2">
@@ -865,7 +707,7 @@
         </div>
 
         <!-- Selettore stabile Io | Community (zero salti verticali) -->
-        <div class="segmented-toggle" role="group" aria-label="Ambito impatto">
+        <div id="impact-scope-toggle" class="segmented-toggle" role="group" aria-label="Ambito impatto">
           <button type="button" id="tab-impact-me" class="segmented-toggle__btn" aria-pressed="true">
             Io
           </button>
@@ -884,14 +726,14 @@
         </div>
 
         <!-- Hero Card condivisa a 3 parametri: Acqua (loop seamless) | Rimossi | CO2e -->
-        <div class="hero-trio" aria-label="Riepilogo impatto">
+        <div id="impact-hero-trio" class="hero-trio" aria-label="Riepilogo impatto">
           <div class="hero-tile hero-tile--water">
             <div id="impact-water-fill" class="hero-water-fill" style="--water-pct: 12%;" aria-hidden="true">
               <svg class="hero-water-svg-full" viewBox="0 0 240 120" preserveAspectRatio="none">
                 <defs>
                   <linearGradient id="lakeWaveGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#4e8ca3" stop-opacity="0.46"/>
-                    <stop offset="100%" stop-color="#356679" stop-opacity="0.34"/>
+                    <stop offset="0%" stop-color="#5cc8e6" stop-opacity="0.46"/>
+                    <stop offset="100%" stop-color="#2b82a3" stop-opacity="0.3"/>
                   </linearGradient>
                 </defs>
                 <path d="M0 10 C 30 3, 30 3, 60 10 C 90 17, 90 17, 120 10 C 150 3, 150 3, 180 10 C 210 17, 210 17, 240 10 L 240 120 L 0 120 Z" fill="url(#lakeWaveGrad)"/>
@@ -957,7 +799,7 @@
         </button>
 
         <!-- Card Andamento: grafico SVG animato con selettori -->
-        <div class="card" aria-label="Andamento nel periodo">
+        <div id="impact-trend-card" class="card" aria-label="Andamento nel periodo">
           <div class="trend-card__head">
             <h2 class="card__title">Andamento</h2>
             <span id="trend-metric-stat" class="trend-card__stat tnum">0 kg</span>
@@ -1522,6 +1364,24 @@
     </div>
   </dialog>
 
+  <!-- Tour guidato interattivo (su richiesta, via pulsante ?) -->
+  <div id="tour-overlay" class="tour-overlay" role="dialog" aria-modal="true" aria-labelledby="tour-title" hidden>
+    <div id="tour-backdrop" class="tour-backdrop" aria-hidden="true"></div>
+    <div id="tour-spotlight" class="tour-spotlight" aria-hidden="true"></div>
+    <div id="tour-tooltip" class="tour-tooltip">
+      <div class="tour-tooltip__head">
+        <span id="tour-step-counter" class="tour-tooltip__step tnum">1 / 7</span>
+        <button type="button" id="btn-tour-skip" class="tour-tooltip__skip">Salta</button>
+      </div>
+      <h3 id="tour-title" class="tour-tooltip__title"></h3>
+      <p id="tour-body" class="tour-tooltip__body"></p>
+      <div class="tour-tooltip__actions">
+        <button type="button" id="btn-tour-prev" class="btn btn--secondary btn--sm">Indietro</button>
+        <button type="button" id="btn-tour-next" class="btn btn--primary btn--sm">Avanti</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Overlay micro-animazioni celebrative / radar SVG -->
   <div id="fx-overlay" class="fx-overlay" aria-hidden="true"></div>
 
@@ -1543,6 +1403,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=14"></script>
+  <script type="module" src="./app.js?v=15"></script>
 </body>
 </html>
