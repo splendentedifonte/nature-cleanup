@@ -6,7 +6,7 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Natura Pulita — Raccolta Rifiuti</title>
   <meta name="description" content="Progressive Web App per tracciare la raccolta di rifiuti nella natura con il gruppo di amici, analizzare foto con IA e visualizzare impatto ambientale e mappa.">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#f5f6f7">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Natura Pulita">
@@ -34,7 +34,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=9">
+  <link rel="stylesheet" href="./styles.css?v=10">
 </head>
 <body>
   <a href="#main-content" class="skip-link visually-hidden">Vai al contenuto principale</a>
@@ -220,6 +220,14 @@
     </header>
 
     <main id="main-content" class="app-main" tabindex="-1">
+      <!-- Indicatore Pull-to-Refresh nativo (Personale & Community) -->
+      <div id="ptr-indicator" class="ptr-indicator" aria-live="polite">
+        <div class="ptr-pill">
+          <span id="ptr-spinner" class="ptr-spinner" aria-hidden="true"></span>
+          <span id="ptr-label">Trascina per aggiornare</span>
+        </div>
+      </div>
+
       <!-- ==================================================================
            SCHERMATA 2: NUOVA RACCOLTA / NUOVA SEGNALAZIONE (+)
            ================================================================== -->
@@ -227,18 +235,18 @@
         <div class="view-header">
           <div>
             <h1 id="heading-new" class="view-title">Nuova Raccolta</h1>
-            <p id="heading-new-subtitle" class="view-subtitle">Foto, sacchi chiusi o inserimento manuale.</p>
+            <p id="heading-new-subtitle" class="view-subtitle">Foto, sacchi o manuale.</p>
           </div>
-          <button type="button" id="btn-reset-form" class="btn btn--secondary btn--sm">Pulisci</button>
+          <button type="button" id="btn-reset-form" class="btn btn--ghost btn--sm">Azzera</button>
         </div>
 
         <!-- Selettore principale: Raccolta vs Segnalazione -->
         <div class="segmented-toggle" role="group" aria-label="Tipo di registrazione">
           <button type="button" id="tab-entry-cleanup" class="segmented-toggle__btn" aria-pressed="true">
-            ♻️ Raccolta
+            Raccolta
           </button>
           <button type="button" id="tab-entry-report" class="segmented-toggle__btn" aria-pressed="false">
-            🚩 Segnalazione
+            Segnalazione
           </button>
         </div>
 
@@ -255,10 +263,7 @@
           <!-- 1. MODALITÀ INSERIMENTO: FOTO/MANUALE vs SACCHI -->
           <div class="card">
             <div class="card__header">
-              <h2 class="card__title">
-                <span aria-hidden="true">📷</span>
-                <span>Foto o Sacchi</span>
-              </h2>
+              <h2 class="card__title">Foto o Sacchi</h2>
               <span id="exif-badge" class="card__badge" hidden>EXIF</span>
             </div>
 
@@ -267,7 +272,7 @@
                 Foto / Manuale
               </button>
               <button type="button" id="tab-cleanup-bags" class="segmented-toggle__btn" aria-pressed="false">
-                🛍️ Sacchi
+                Sacchi
               </button>
             </div>
 
@@ -307,7 +312,7 @@
               </div>
 
               <p class="photo-limit-hint">
-                Fino a 8 foto: l'IA le analizza insieme per stimare peso e materiali.
+                Fino a 8 foto analizzate insieme dall'IA.
               </p>
 
               <div id="photo-preview-box" class="photo-preview-box" hidden>
@@ -372,10 +377,7 @@
           <!-- 2. POSIZIONE & DATA/ORA -->
           <div class="card">
             <div class="card__header">
-              <h2 class="card__title">
-                <span aria-hidden="true">📍</span>
-                <span>Posizione e data</span>
-              </h2>
+              <h2 class="card__title">Posizione e data</h2>
               <span id="gps-source-badge" class="card__badge">Da impostare</span>
             </div>
 
@@ -445,17 +447,14 @@
           <!-- 3. PESO (DINAMOMETRO) & CONTATORI MATERIALI -->
           <div class="card">
             <div class="card__header">
-              <h2 class="card__title">
-                <span aria-hidden="true">⚖️</span>
-                <span>Peso e materiali</span>
-              </h2>
+              <h2 class="card__title">Peso e materiali</h2>
               <span id="total-pieces-badge" class="card__badge tnum">0 pezzi</span>
             </div>
 
             <div class="weight-hero">
               <div class="weight-hero__top">
                 <label for="field-peso" class="weight-hero__label">Peso raccolto</label>
-                <span class="weight-hero__sub">Dinamometro o stima</span>
+                <span class="weight-hero__sub">kg</span>
               </div>
               <div class="weight-input-row">
                 <input
@@ -609,10 +608,7 @@
           <!-- 5. IMPATTO "BENE FATTO" IN TEMPO REALE -->
           <div class="card">
             <div class="card__header">
-              <h2 class="card__title">
-                <span aria-hidden="true">🌱</span>
-                <span>Bene fatto (impatto stimato)</span>
-              </h2>
+              <h2 class="card__title">Impatto stimato</h2>
             </div>
 
             <div class="impact-preview">
@@ -668,10 +664,7 @@
           <!-- 1. FOTO OPZIONALE & ANALISI IA SEGNALAZIONE -->
           <div class="card">
             <div class="card__header">
-              <h2 class="card__title">
-                <span aria-hidden="true">🚩</span>
-                <span>Foto della zona (opzionale)</span>
-              </h2>
+              <h2 class="card__title">Foto della zona (opzionale)</h2>
               <span id="report-exif-badge" class="card__badge" hidden>EXIF</span>
             </div>
 
@@ -737,10 +730,7 @@
           <!-- 2. POSIZIONE SEGNALAZIONE -->
           <div class="card">
             <div class="card__header">
-              <h2 class="card__title">
-                <span aria-hidden="true">📍</span>
-                <span>Posizione dei rifiuti</span>
-              </h2>
+              <h2 class="card__title">Posizione</h2>
               <span id="report-gps-source-badge" class="card__badge">Da impostare</span>
             </div>
 
@@ -799,10 +789,7 @@
           <!-- 3. DESCRIZIONE E ATTREZZATURA CONSIGLIATA -->
           <div class="card">
             <div class="card__header">
-              <h2 class="card__title">
-                <span aria-hidden="true">📝</span>
-                <span>Dettagli e attrezzatura utile</span>
-              </h2>
+              <h2 class="card__title">Dettagli e attrezzatura</h2>
             </div>
 
             <div class="field">
@@ -868,32 +855,27 @@
         <div class="view-header">
           <div>
             <h1 id="heading-personal" class="view-title">Il mio impatto</h1>
-            <p id="personal-subtitle" class="view-subtitle">Le raccolte che hai registrato tu.</p>
+            <p id="personal-subtitle" class="view-subtitle"></p>
           </div>
-          <button type="button" id="btn-refresh-personal" class="btn btn--secondary btn--sm">
-            <span aria-hidden="true">↻</span>
-            <span>Aggiorna</span>
-          </button>
         </div>
 
         <!-- Filtri temporali veloci Personale -->
         <div class="time-filter-bar" role="group" aria-label="Filtro temporale personale" data-time-scope="personal">
           <button type="button" class="time-chip" data-period="today" aria-pressed="false">Oggi</button>
-          <button type="button" class="time-chip" data-period="week" aria-pressed="false">Questa settimana</button>
-          <button type="button" class="time-chip" data-period="month" aria-pressed="false">Questo mese</button>
-          <button type="button" class="time-chip" data-period="year" aria-pressed="false">Quest'anno</button>
+          <button type="button" class="time-chip" data-period="week" aria-pressed="false">Settimana</button>
+          <button type="button" class="time-chip" data-period="month" aria-pressed="false">Mese</button>
+          <button type="button" class="time-chip" data-period="year" aria-pressed="false">Anno</button>
           <button type="button" class="time-chip" data-period="all" aria-pressed="true">Sempre</button>
         </div>
 
-        <!-- KPI Personali -->
+        <!-- KPI Personali (Apple Health / Strava Unified Summary Panel) -->
         <div class="kpi-grid">
           <div class="kpi-card kpi-card--featured">
             <div>
-              <span class="kpi-card__label">Rifiuti che hai rimosso</span>
+              <span class="kpi-card__label">Rifiuti rimossi</span>
               <strong id="personal-kpi-kg" class="kpi-card__value tnum">0 kg</strong>
-              <span id="personal-kpi-count-summary" class="kpi-card__eq tnum">0 raccolte · 0 pezzi contati</span>
+              <span id="personal-kpi-count-summary" class="kpi-card__eq tnum">0 raccolte · 0 pezzi</span>
             </div>
-            <span aria-hidden="true" style="font-size: 2.3rem;">🌿</span>
           </div>
 
           <div class="kpi-card kpi-card--water">
@@ -912,10 +894,7 @@
         <!-- Bilancio netto IA Personale -->
         <div class="card">
           <div class="card__header">
-            <h2 class="card__title">
-              <span aria-hidden="true">⚖️</span>
-              <span>Bilancio netto (rifiuti vs IA)</span>
-            </h2>
+            <h2 class="card__title">Bilancio netto IA</h2>
             <span id="personal-ai-calls-badge" class="card__badge tnum">0 analisi IA</span>
           </div>
           <div class="ai-balance-box ai-balance-box--flat">
@@ -937,23 +916,17 @@
         <!-- La mia impronta annuale (strettamente privata — solo vista Personale) -->
         <div id="personal-footprint-card" class="card card--footprint">
           <div class="card__header">
-            <h2 class="card__title">
-              <span aria-hidden="true">🌍</span>
-              <span>La mia impronta annuale</span>
-            </h2>
-            <span class="card__badge card__badge--private">🔒 Solo tu</span>
+            <h2 class="card__title">La mia impronta</h2>
+            <span class="card__badge card__badge--private">Solo tu</span>
           </div>
 
           <!-- Stato non ancora compilato -->
           <div id="footprint-empty-state" class="footprint-empty">
             <p class="footprint-empty__text">
-              Stima la tua impronta annuale in 1 minuto e confronta la quota hobby &amp; extra con la CO₂ risparmiata quest'anno.
-            </p>
-            <p class="field__hint" style="margin: 0 0 0.7rem;">
-              Strettamente privata: visibile solo a te, mai in Community.
+              Stima la tua impronta annuale in 1 minuto e confronta la quota hobby/extra con la CO₂ risparmiata quest'anno.
             </p>
             <button type="button" id="btn-open-footprint-start" class="btn btn--primary btn--sm btn--full">
-              ✨ Calcola la mia impronta
+              Calcola la mia impronta
             </button>
           </div>
 
@@ -992,7 +965,7 @@
 
             <div class="footprint-card-actions">
               <button type="button" id="btn-open-footprint-update" class="btn btn--secondary btn--sm btn--full">
-                ✨ Aggiorna / Modifica impronta
+                Aggiorna impronta
               </button>
             </div>
           </div>
@@ -1001,10 +974,7 @@
         <!-- Equivalenze Concrete Personali -->
         <div class="card">
           <div class="card__header">
-            <h2 class="card__title">
-              <span aria-hidden="true">💡</span>
-              <span>Il tuo contributo concreto</span>
-            </h2>
+            <h2 class="card__title">Equivalenze</h2>
           </div>
           <ul id="personal-equivalences-list" class="equiv-list"></ul>
         </div>
@@ -1012,10 +982,7 @@
         <!-- Mappa Personale Leaflet -->
         <div class="card">
           <div class="card__header">
-            <h2 class="card__title">
-              <span aria-hidden="true">🗺️</span>
-              <span>La tua mappa</span>
-            </h2>
+            <h2 class="card__title">Mappa</h2>
             <span id="personal-map-pins-badge" class="card__badge card__badge--water tnum">0 pin</span>
           </div>
           <div id="personal-map-stage" class="map-stage">
@@ -1036,10 +1003,7 @@
         <!-- Storico Personale -->
         <div class="card">
           <div class="card__header">
-            <h2 class="card__title">
-              <span aria-hidden="true">📋</span>
-              <span>Le tue ultime raccolte</span>
-            </h2>
+            <h2 class="card__title">Raccolte</h2>
             <span id="personal-history-count-badge" class="card__badge tnum">0</span>
           </div>
           <ul id="personal-history-list" class="history-list"></ul>
@@ -1057,10 +1021,7 @@
         <!-- Proprie Segnalazioni -->
         <div class="card">
           <div class="card__header">
-            <h2 class="card__title">
-              <span aria-hidden="true">🚩</span>
-              <span>Le tue segnalazioni</span>
-            </h2>
+            <h2 class="card__title">Le tue segnalazioni</h2>
             <span id="personal-reports-count-badge" class="card__badge card__badge--amber tnum">0</span>
           </div>
           <ul id="personal-reports-list" class="history-list"></ul>
@@ -1083,21 +1044,17 @@
         <div class="view-header">
           <div>
             <h1 id="heading-community" class="view-title">Community</h1>
-            <p id="community-subtitle" class="view-subtitle">L'impatto costruito insieme da tutti i partecipanti.</p>
+            <p id="community-subtitle" class="view-subtitle"></p>
           </div>
-          <button type="button" id="btn-refresh-community" class="btn btn--secondary btn--sm">
-            <span aria-hidden="true">↻</span>
-            <span>Aggiorna</span>
-          </button>
         </div>
 
         <!-- Sotto-schede Community: Raccolte vs Segnalazioni -->
         <div class="segmented-toggle" role="group" aria-label="Sezione Community">
           <button type="button" id="tab-community-cleanups" class="segmented-toggle__btn" aria-pressed="true">
-            ♻️ Raccolte
+            Raccolte
           </button>
           <button type="button" id="tab-community-reports" class="segmented-toggle__btn" aria-pressed="false">
-            🚩 Segnalazioni <span id="community-open-reports-badge" class="inline-count-pill tnum" hidden>0</span>
+            Segnalazioni <span id="community-open-reports-badge" class="inline-count-pill tnum" hidden>0</span>
           </button>
         </div>
 
@@ -1105,13 +1062,13 @@
         <!-- Filtri temporali veloci Community -->
         <div class="time-filter-bar" role="group" aria-label="Filtro temporale community" data-time-scope="community">
           <button type="button" class="time-chip" data-period="today" aria-pressed="false">Oggi</button>
-          <button type="button" class="time-chip" data-period="week" aria-pressed="false">Questa settimana</button>
-          <button type="button" class="time-chip" data-period="month" aria-pressed="false">Questo mese</button>
-          <button type="button" class="time-chip" data-period="year" aria-pressed="false">Quest'anno</button>
+          <button type="button" class="time-chip" data-period="week" aria-pressed="false">Settimana</button>
+          <button type="button" class="time-chip" data-period="month" aria-pressed="false">Mese</button>
+          <button type="button" class="time-chip" data-period="year" aria-pressed="false">Anno</button>
           <button type="button" class="time-chip" data-period="all" aria-pressed="true">Sempre</button>
         </div>
 
-        <!-- KPI Totali Community -->
+        <!-- KPI Totali Community (Unified Dashboard Panel) -->
         <div class="kpi-grid">
           <div class="kpi-card kpi-card--featured kpi-card--community">
             <div>
@@ -1119,17 +1076,16 @@
               <strong id="community-kpi-kg" class="kpi-card__value tnum">0 kg</strong>
               <span id="community-kpi-count-summary" class="kpi-card__eq tnum">0 raccolte · 0 partecipanti · 0 pezzi</span>
             </div>
-            <span aria-hidden="true" style="font-size: 2.3rem;">🌍</span>
           </div>
 
           <div class="kpi-card kpi-card--water">
-            <span class="kpi-card__label">Acqua protetta insieme</span>
+            <span class="kpi-card__label">Acqua protetta</span>
             <strong id="community-kpi-water" class="kpi-card__value tnum">0 L</strong>
             <span id="community-kpi-water-sub" class="kpi-card__eq tnum">0 docce</span>
           </div>
 
           <div class="kpi-card kpi-card--co2">
-            <span class="kpi-card__label">CO₂ risparmiata insieme</span>
+            <span class="kpi-card__label">CO₂ risparmiata</span>
             <strong id="community-kpi-co2" class="kpi-card__value tnum">0 kg CO₂</strong>
             <span id="community-kpi-co2-sub" class="kpi-card__eq tnum">0 km auto evitati</span>
           </div>
@@ -1138,10 +1094,7 @@
         <!-- Bilancio netto IA Community -->
         <div class="card">
           <div class="card__header">
-            <h2 class="card__title">
-              <span aria-hidden="true">⚖️</span>
-              <span>Bilancio netto della community</span>
-            </h2>
+            <h2 class="card__title">Bilancio netto IA</h2>
             <span id="community-ai-calls-badge" class="card__badge tnum">0 analisi IA</span>
           </div>
           <div class="ai-balance-box ai-balance-box--flat">
@@ -1163,10 +1116,7 @@
         <!-- Equivalenze Concrete Collettive -->
         <div class="card">
           <div class="card__header">
-            <h2 class="card__title">
-              <span aria-hidden="true">🤝</span>
-              <span>Cosa abbiamo fatto insieme</span>
-            </h2>
+            <h2 class="card__title">Equivalenze</h2>
           </div>
           <ul id="community-equivalences-list" class="equiv-list"></ul>
         </div>
@@ -1174,10 +1124,7 @@
         <!-- Mappa Totale Community -->
         <div class="card">
           <div class="card__header">
-            <h2 class="card__title">
-              <span aria-hidden="true">🗺️</span>
-              <span>Mappa totale della community</span>
-            </h2>
+            <h2 class="card__title">Mappa</h2>
             <span id="community-map-pins-badge" class="card__badge card__badge--water tnum">0 pin</span>
           </div>
           <div class="map-legend" aria-label="Legenda mappa">
@@ -1202,25 +1149,16 @@
         <!-- Contributi dei partecipanti (panoramica collaborativa, non competitiva) -->
         <div id="community-contributors-card" class="card">
           <div class="card__header">
-            <h2 class="card__title">
-              <span aria-hidden="true">🌱</span>
-              <span>Contributi della community</span>
-            </h2>
-            <span id="community-members-count" class="card__badge tnum">0 partecipanti</span>
+            <h2 class="card__title">Partecipanti</h2>
+            <span id="community-members-count" class="card__badge tnum">0</span>
           </div>
-          <p class="field__hint" style="margin-bottom: 0.7rem;">
-            Contributo di ciascuno al risultato comune.
-          </p>
           <ul id="community-contributors-list" class="leaderboard-list"></ul>
         </div>
 
         <!-- Attività Recenti di tutta la Community -->
         <div class="card">
           <div class="card__header">
-            <h2 class="card__title">
-              <span aria-hidden="true">📋</span>
-              <span>Ultime raccolte della community</span>
-            </h2>
+            <h2 class="card__title">Ultime raccolte</h2>
             <span id="community-history-count-badge" class="card__badge tnum">0</span>
           </div>
           <ul id="community-history-list" class="history-list"></ul>
@@ -1236,23 +1174,20 @@
         <div id="community-reports-panel" hidden>
           <div class="time-filter-bar" role="group" aria-label="Filtro temporale segnalazioni community" data-time-scope="community-reports">
             <button type="button" class="time-chip" data-period="today" aria-pressed="false">Oggi</button>
-            <button type="button" class="time-chip" data-period="week" aria-pressed="false">Questa settimana</button>
-            <button type="button" class="time-chip" data-period="month" aria-pressed="false">Questo mese</button>
-            <button type="button" class="time-chip" data-period="year" aria-pressed="false">Quest'anno</button>
+            <button type="button" class="time-chip" data-period="week" aria-pressed="false">Settimana</button>
+            <button type="button" class="time-chip" data-period="month" aria-pressed="false">Mese</button>
+            <button type="button" class="time-chip" data-period="year" aria-pressed="false">Anno</button>
             <button type="button" class="time-chip" data-period="all" aria-pressed="true">Sempre</button>
           </div>
 
           <div class="time-filter-bar" role="group" aria-label="Filtro stato segnalazioni" id="reports-status-filter">
-            <button type="button" class="time-chip" data-report-filter="all" aria-pressed="true">Tutte (aperte + risolte)</button>
+            <button type="button" class="time-chip" data-report-filter="all" aria-pressed="true">Tutte</button>
             <button type="button" class="time-chip" data-report-filter="open" aria-pressed="false">Solo aperte</button>
           </div>
 
           <div class="card">
             <div class="card__header">
-              <h2 class="card__title">
-                <span aria-hidden="true">🗺️</span>
-                <span>Mappa delle segnalazioni</span>
-              </h2>
+              <h2 class="card__title">Mappa segnalazioni</h2>
               <span id="reports-map-pins-badge" class="card__badge card__badge--amber tnum">0 pin</span>
             </div>
             <div class="map-legend" aria-label="Legenda mappa segnalazioni">
@@ -1276,10 +1211,7 @@
 
           <div class="card">
             <div class="card__header">
-              <h2 class="card__title">
-                <span aria-hidden="true">🚩</span>
-                <span>Segnalazioni della community</span>
-              </h2>
+              <h2 class="card__title">Ultime segnalazioni</h2>
               <span id="reports-count-badge" class="card__badge card__badge--amber tnum">0</span>
             </div>
             <ul id="reports-list" class="history-list"></ul>
@@ -1471,10 +1403,10 @@
     <!-- Selettore modalità (visibile quando il profilo esiste già) -->
     <div id="footprint-dialog-tabs" class="segmented-toggle segmented-toggle--compact" role="group" aria-label="Modalità aggiornamento impronta" hidden>
       <button type="button" id="tab-footprint-note" class="segmented-toggle__btn" aria-pressed="true">
-        ✨ È cambiato qualcosa
+        È cambiato qualcosa
       </button>
       <button type="button" id="tab-footprint-full" class="segmented-toggle__btn" aria-pressed="false">
-        📝 Fondamentali &amp; hobby
+        Fondamentali &amp; hobby
       </button>
     </div>
 
@@ -1631,6 +1563,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=9"></script>
+  <script type="module" src="./app.js?v=10"></script>
 </body>
 </html>

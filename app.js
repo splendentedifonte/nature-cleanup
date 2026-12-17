@@ -194,6 +194,9 @@ const els = {
   btnAccountSettings: $('btn-account-settings'),
   headerUserName: $('header-user-name'),
   mainContent: $('main-content'),
+  ptrIndicator: $('ptr-indicator'),
+  ptrSpinner: $('ptr-spinner'),
+  ptrLabel: $('ptr-label'),
 
   viewPersonal: $('view-personal'),
   viewNew: $('view-new'),
@@ -309,7 +312,6 @@ const els = {
 
   // Scheda Personale (Sinistra)
   personalSubtitle: $('personal-subtitle'),
-  btnRefreshPersonal: $('btn-refresh-personal'),
   personalKpiKg: $('personal-kpi-kg'),
   personalKpiCountSummary: $('personal-kpi-count-summary'),
   personalKpiWater: $('personal-kpi-water'),
@@ -386,7 +388,6 @@ const els = {
 
   // Scheda Community (Destra)
   communitySubtitle: $('community-subtitle'),
-  btnRefreshCommunity: $('btn-refresh-community'),
   tabCommunityCleanups: $('tab-community-cleanups'),
   tabCommunityReports: $('tab-community-reports'),
   communityOpenReportsBadge: $('community-open-reports-badge'),
@@ -787,9 +788,12 @@ function showAuthScreen(errorMessage = '') {
 async function refreshCleanups({ silent = false } = {}) {
   if (!state.auth || state.isLoadingData) return;
   state.isLoadingData = true;
-  const idleRefreshHtml = '<span aria-hidden="true">↻</span><span>Aggiorna</span>';
-  setButtonLoading(els.btnRefreshPersonal, true, 'Aggiorno...', idleRefreshHtml);
-  setButtonLoading(els.btnRefreshCommunity, true, 'Aggiorno...', idleRefreshHtml);
+  if (!silent && els.ptrIndicator) {
+    els.ptrIndicator.classList.remove('is-pulling');
+    els.ptrIndicator.classList.add('is-refreshing');
+    els.ptrIndicator.style.height = '48px';
+    if (els.ptrLabel) els.ptrLabel.textContent = 'Aggiornamento...';
+  }
 
   try {
     const result = await verifyAndLoadData(state.auth.nome, state.auth.password);
@@ -802,7 +806,7 @@ async function refreshCleanups({ silent = false } = {}) {
     updateOpenReportsBadge();
     renderActiveDataView();
     if (!silent) {
-      showToast(`Dati aggiornati (${state.cleanups.length} raccolte · ${state.reports.length} segnalazioni).`, 'success');
+      showToast(`Aggiornato (${state.cleanups.length} raccolte · ${state.reports.length} segnalazioni).`, 'success');
     }
   } catch (err) {
     if (err.isAuthError) {
@@ -816,9 +820,92 @@ async function refreshCleanups({ silent = false } = {}) {
     }
   } finally {
     state.isLoadingData = false;
-    setButtonLoading(els.btnRefreshPersonal, false, '', idleRefreshHtml);
-    setButtonLoading(els.btnRefreshCommunity, false, '', idleRefreshHtml);
+    if (els.ptrIndicator) {
+      els.ptrIndicator.classList.remove('is-pulling', 'is-refreshing');
+      els.ptrIndicator.style.height = '0px';
+      if (els.ptrLabel) els.ptrLabel.textContent = 'Trascina per aggiornare';
+    }
   }
+}
+
+function initPullToRefresh() {
+  if (!els.ptrIndicator) return;
+  let startY = 0;
+  let startX = 0;
+  let pulling = false;
+  let currentPull = 0;
+  const THRESHOLD = 52;
+  const MAX_PULL = 74;
+
+  const canStartPull = (target) => {
+    if (!state.auth || state.isLoadingData) return false;
+    if (state.activeView !== 'personal' && state.activeView !== 'community') return false;
+    if (window.scrollY > 2) return false;
+    if (expandedMapCtx) return false;
+    if (document.querySelector('dialog[open]')) return false;
+    if (target?.closest?.('.map-container, .map-picker-container, .time-filter-bar[data-time-scope]')) {
+      return false;
+    }
+    return true;
+  };
+
+  document.addEventListener(
+    'touchstart',
+    (e) => {
+      if (e.touches.length !== 1 || !canStartPull(e.target)) {
+        pulling = false;
+        return;
+      }
+      startY = e.touches[0].clientY;
+      startX = e.touches[0].clientX;
+      currentPull = 0;
+      pulling = true;
+    },
+    { passive: true }
+  );
+
+  document.addEventListener(
+    'touchmove',
+    (e) => {
+      if (!pulling || e.touches.length !== 1) return;
+      const dy = e.touches[0].clientY - startY;
+      const dx = Math.abs(e.touches[0].clientX - startX);
+      if (dy <= 0 || dx > dy) {
+        if (currentPull === 0) pulling = false;
+        return;
+      }
+      if (window.scrollY > 2) {
+        pulling = false;
+        return;
+      }
+      currentPull = Math.min(MAX_PULL, dy * 0.45);
+      els.ptrIndicator.classList.add('is-pulling');
+      els.ptrIndicator.style.height = `${Math.round(currentPull)}px`;
+      if (els.ptrSpinner) {
+        els.ptrSpinner.style.transform = `rotate(${Math.round(currentPull * 5)}deg)`;
+      }
+      if (els.ptrLabel) {
+        els.ptrLabel.textContent =
+          currentPull >= THRESHOLD ? 'Rilascia per aggiornare' : 'Trascina per aggiornare';
+      }
+    },
+    { passive: true }
+  );
+
+  const finishPull = () => {
+    if (!pulling) return;
+    pulling = false;
+    if (currentPull >= THRESHOLD && !state.isLoadingData) {
+      refreshCleanups({ silent: false });
+    } else {
+      els.ptrIndicator.classList.remove('is-pulling');
+      els.ptrIndicator.style.height = '0px';
+    }
+    currentPull = 0;
+  };
+
+  document.addEventListener('touchend', finishPull, { passive: true });
+  document.addEventListener('touchcancel', finishPull, { passive: true });
 }
 
 /* ==========================================================================
@@ -2946,9 +3033,7 @@ function renderPersonalView() {
   const periodLabel = TIME_PERIOD_LABELS[state.personalTimeFilter] || 'Sempre';
 
   els.personalSubtitle.textContent =
-    state.personalTimeFilter === 'all'
-      ? `Le raccolte registrate da ${state.auth?.nome || 'te'}.`
-      : `Le raccolte registrate da ${state.auth?.nome || 'te'} · ${periodLabel}.`;
+    state.personalTimeFilter === 'all' ? 'Tutti i periodi' : periodLabel;
 
   els.personalKpiKg.textContent = formatKg(stats.totalKg);
   els.personalKpiCountSummary.textContent =
@@ -3052,8 +3137,8 @@ function renderCommunityCleanupsSubView() {
 
   els.communitySubtitle.textContent =
     stats.participantCount > 0
-      ? `Risultato collettivo di ${stats.participantCount} ${stats.participantCount === 1 ? 'partecipante' : 'partecipanti'}${periodSuffix}.`
-      : `L’impatto costruito insieme da tutti i partecipanti${periodSuffix}.`;
+      ? `${stats.participantCount} ${stats.participantCount === 1 ? 'partecipante' : 'partecipanti'}${periodSuffix}`
+      : (state.communityTimeFilter === 'all' ? 'Tutti i periodi' : periodLabel);
 
   els.communityKpiKg.textContent = formatKg(stats.totalKg);
   els.communityKpiCountSummary.textContent =
@@ -4906,9 +4991,7 @@ function bindEvents() {
   els.btnFootprintNoteRetry.addEventListener('click', () => submitFootprintNote({ forceEstimate: false }));
   els.btnFootprintNoteForce.addEventListener('click', () => submitFootprintNote({ forceEstimate: true }));
 
-  // Personal & Community refresh buttons, Mostra tutte/meno toggles, Community sub-tabs, Reports filter & Time period filters
-  els.btnRefreshPersonal.addEventListener('click', () => refreshCleanups({ silent: false }));
-  els.btnRefreshCommunity.addEventListener('click', () => refreshCleanups({ silent: false }));
+  // Personal & Community Mostra tutte/meno toggles, Community sub-tabs, Reports filter & Time period filters
   els.btnTogglePersonalHistory.addEventListener('click', () => {
     state.personalHistoryExpanded = !state.personalHistoryExpanded;
     renderPersonalView();
@@ -4967,6 +5050,7 @@ function init() {
   renderBagsList();
   renderReportEquipmentUI();
   bindEvents();
+  initPullToRefresh();
   registerServiceWorker();
 
   const savedAuth = loadSavedAuth();
