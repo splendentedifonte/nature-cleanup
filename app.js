@@ -52,10 +52,10 @@ const STORAGE_SOUNDS_KEY = 'natura_pulita_sounds_v1';
 const STORAGE_DIFFICULTY_KEY = 'natura_pulita_difficulty_v1';
 
 const DIFFICULTY_META = {
-  easy:     { label: 'Easy',     includes: 'Solo Hobby & Extra',                    fallbackCo2: 65 },
-  medium:   { label: 'Medium',   includes: 'Hobby + Spostamenti',                   fallbackCo2: 900 },
-  hard:     { label: 'Hard',     includes: 'Hobby + Spostamenti + Alimentazione',   fallbackCo2: 2200 },
-  hardcore: { label: 'Hardcore', includes: '100% della tua impronta annuale',       fallbackCo2: 4200 }
+  easy:     { label: 'Easy',     includes: 'Solo Hobby & Extra',                  description: 'Punti a compensare solo i tuoi hobby e gli extra.',                 fallbackCo2: 65 },
+  medium:   { label: 'Medium',   includes: 'Hobby + Spostamenti',                 description: 'Punti a compensare i tuoi hobby + i tuoi spostamenti.',             fallbackCo2: 900 },
+  hard:     { label: 'Hard',     includes: 'Hobby + Spostamenti + Alimentazione', description: 'Punti a compensare hobby, spostamenti e alimentazione.',            fallbackCo2: 2200 },
+  hardcore: { label: 'Hardcore', includes: '100% della tua impronta annuale',     description: 'Punti a compensare tutta la tua impronta annuale.',                 fallbackCo2: 4200 }
 };
 
 // Uniform linear SVG icons for dynamic UI
@@ -706,6 +706,122 @@ const soundFx = {
   }
 };
 
+const SVG_FISH_HTML = '<svg viewBox="0 0 28 14" width="22" height="11" fill="currentColor" aria-hidden="true"><path d="M2 7c3.5-4.2 10.5-5.5 16.5-2.6L25 1.8l-1.8 5.2L25 12.2l-6.5-2.6C12.5 12.5 5.5 11.2 2 7Zm5.2-1.1a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Z"/></svg>';
+
+function triggerWaterEasterEgg() {
+  soundFx.playWaterBubbles();
+  if (prefersReducedMotion() || !els.impactWaterFishLayer) return;
+  const layer = els.impactWaterFishLayer;
+  const configs = [
+    { bottom: 4,  w: 19, dur: 2.5, delay: 0,    dir: 'rtl', op: 0.8 },
+    { bottom: 15, w: 22, dur: 2.9, delay: 0.22, dir: 'ltr', op: 0.74 },
+    { bottom: 27, w: 17, dur: 2.4, delay: 0.45, dir: 'rtl', op: 0.82 },
+    { bottom: 40, w: 20, dur: 2.8, delay: 0.68, dir: 'ltr', op: 0.7 }
+  ];
+  for (const cfg of configs) {
+    const fish = document.createElement('span');
+    fish.className = `water-fish water-fish--${cfg.dir}`;
+    fish.innerHTML = SVG_FISH_HTML;
+    fish.style.bottom = `${cfg.bottom}px`;
+    fish.style.setProperty('--fish-w', `${cfg.w}px`);
+    fish.style.setProperty('--fish-dur', `${cfg.dur}s`);
+    fish.style.setProperty('--fish-delay', `${cfg.delay}s`);
+    fish.style.setProperty('--fish-op', String(cfg.op));
+    // La bocca dell'SVG è a sinistra: capovolgi solo quando nuota verso destra
+    const svg = fish.querySelector('svg');
+    if (svg && cfg.dir === 'ltr') {
+      svg.style.transform = 'scaleX(-1)';
+    }
+    layer.appendChild(fish);
+    window.setTimeout(() => fish.remove(), Math.round((cfg.dur + cfg.delay) * 1000) + 120);
+  }
+}
+
+const SVG_LEAF_HTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M17 8C8 10 5.9 16.17 3.82 21.34l1.89.66.95-2.3c.48.17.98.3 1.34.3C19 20 22 3 22 3c-1 2-8 2.25-13 3.25S2 11.5 2 13.5s1.75 3.75 1.75 3.75C7 8 17 8 17 8Z"/></svg>';
+
+function spawnFallingLeaves(originEl, count = 5, mode = 'bloom') {
+  if (prefersReducedMotion() || !els.fxOverlay || !originEl) return;
+  const rect = originEl.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) return;
+  const cx = Math.min(window.innerWidth - 20, Math.max(20, rect.left + rect.width / 2));
+  const cy = mode === 'fall' ? rect.bottom - 4 : rect.top + rect.height * 0.42;
+  const tints = ['', 'fx-leaf--mint', 'fx-leaf--teal', 'fx-leaf--gold'];
+
+  for (let i = 0; i < count; i++) {
+    const leaf = document.createElement('span');
+    leaf.className = `fx-leaf ${tints[i % tints.length]}`.trim();
+    leaf.innerHTML = SVG_LEAF_HTML;
+    const spread = ((i - (count - 1) / 2) / Math.max(1, count - 1)) * 2;
+    const mx = Math.round(spread * (26 + Math.random() * 18));
+    const dx = Math.round(spread * (48 + Math.random() * 34) + (Math.random() - 0.5) * 20);
+    const my = mode === 'fall' ? Math.round(28 + Math.random() * 24) : Math.round(-28 - Math.random() * 22);
+    const dy = mode === 'fall' ? Math.round(92 + Math.random() * 54) : Math.round(32 + Math.random() * 44);
+    const r0 = Math.round((Math.random() - 0.5) * 80);
+    const r1 = r0 + Math.round((spread >= 0 ? 1 : -1) * (80 + Math.random() * 60));
+    const r2 = r1 + Math.round((spread >= 0 ? 1 : -1) * (90 + Math.random() * 70));
+    const dur = (1.1 + Math.random() * 0.45).toFixed(2);
+    leaf.style.left = `${Math.round(cx + spread * 12)}px`;
+    leaf.style.top = `${Math.round(cy)}px`;
+    leaf.style.setProperty('--mx', `${mx}px`);
+    leaf.style.setProperty('--my', `${my}px`);
+    leaf.style.setProperty('--dx', `${dx}px`);
+    leaf.style.setProperty('--dy', `${dy}px`);
+    leaf.style.setProperty('--r0', `${r0}deg`);
+    leaf.style.setProperty('--r1', `${r1}deg`);
+    leaf.style.setProperty('--r2', `${r2}deg`);
+    leaf.style.setProperty('--dur', `${dur}s`);
+    els.fxOverlay.appendChild(leaf);
+    window.setTimeout(() => leaf.remove(), Math.round(Number(dur) * 1000) + 80);
+  }
+}
+
+function spawnGoalLeaves(cardEl) {
+  if (prefersReducedMotion() || !els.fxOverlay || !cardEl) return;
+  const rect = cardEl.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) return;
+  const tints = ['', 'fx-leaf--mint', 'fx-leaf--gold', 'fx-leaf--teal'];
+  for (let i = 0; i < 6; i++) {
+    const isLeft = i % 2 === 0;
+    const leaf = document.createElement('span');
+    leaf.className = `fx-leaf ${tints[i % tints.length]}`.trim();
+    leaf.innerHTML = SVG_LEAF_HTML;
+    const startX = isLeft ? rect.left + 8 : rect.right - 8;
+    const startY = rect.top + 18 + Math.floor(i / 2) * Math.min(28, rect.height * 0.24);
+    const dir = isLeft ? -1 : 1;
+    leaf.style.left = `${Math.round(startX)}px`;
+    leaf.style.top = `${Math.round(startY)}px`;
+    leaf.style.setProperty('--mx', `${dir * (22 + Math.random() * 14)}px`);
+    leaf.style.setProperty('--my', `${-22 - Math.random() * 18}px`);
+    leaf.style.setProperty('--dx', `${dir * (44 + Math.random() * 26)}px`);
+    leaf.style.setProperty('--dy', `${26 + Math.random() * 34}px`);
+    leaf.style.setProperty('--r0', `${dir * -20}deg`);
+    leaf.style.setProperty('--r1', `${dir * 95}deg`);
+    leaf.style.setProperty('--r2', `${dir * 200}deg`);
+    leaf.style.setProperty('--dur', '1.35s');
+    els.fxOverlay.appendChild(leaf);
+    window.setTimeout(() => leaf.remove(), 1450);
+  }
+}
+
+function triggerGoalCelebrationOnce(goalKey, cardEl) {
+  if (!goalKey || state.celebratedGoals.has(goalKey)) return;
+  if (state.activeView !== 'impact') return;
+  state.celebratedGoals.add(goalKey);
+  soundFx.playGoalFanfare();
+  spawnGoalLeaves(cardEl);
+}
+
+function triggerTreeEasterEgg(originEl, mode = 'bloom') {
+  soundFx.playWoodyChime();
+  if (els.impactCo2Card && mode === 'bloom') {
+    els.impactCo2Card.classList.remove('is-tree-pop');
+    void els.impactCo2Card.offsetWidth;
+    els.impactCo2Card.classList.add('is-tree-pop');
+    window.setTimeout(() => els.impactCo2Card.classList.remove('is-tree-pop'), 460);
+  }
+  spawnFallingLeaves(originEl, mode === 'fall' ? 6 : 5, mode);
+}
+
 function prefersReducedMotion() {
   return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
@@ -813,38 +929,99 @@ function roundReadableLiters(liters) {
   return Math.round(n / 5000) * 5000;
 }
 
+function computeAllDifficultyTargets(fp) {
+  const hasProfile = Boolean(
+    fp && ((Number(fp.totaleCO2eKgAnno) || 0) > 0 || (Number(fp.quotaCompensabileKgAnno) || 0) > 0)
+  );
+  if (!hasProfile) {
+    return {
+      hasProfile: false,
+      targets: {
+        easy: DIFFICULTY_META.easy.fallbackCo2,
+        medium: DIFFICULTY_META.medium.fallbackCo2,
+        hard: DIFFICULTY_META.hard.fallbackCo2,
+        hardcore: DIFFICULTY_META.hardcore.fallbackCo2
+      }
+    };
+  }
+
+  let prof = fp.profilo || {};
+  if (typeof prof === 'string') {
+    try { prof = JSON.parse(prof); } catch { prof = {}; }
+  }
+  let vociBase = Array.isArray(prof.vociBase) ? prof.vociBase : [];
+  const vociExtra = Array.isArray(prof.vociGeneraliExtra) ? prof.vociGeneraliExtra : [];
+  const vociComp = Array.isArray(prof.vociCompensabili) ? prof.vociCompensabili : [];
+
+  if (vociBase.length === 0 && prof.fondamentali) {
+    try {
+      vociBase = calculateBaseFootprint(prof.fondamentali).vociBase || [];
+    } catch {
+      // ignore
+    }
+  }
+
+  const sumItems = (arr) => arr.reduce((s, v) => s + Math.max(0, Number(v?.co2KgAnno) || 0), 0);
+  const generalItems = [...vociBase, ...vociExtra];
+  const matchKg = (regex) => generalItems
+    .filter((v) => regex.test(`${v?.nome || ''} ${v?.notaBreve || ''}`.toLowerCase()))
+    .reduce((s, v) => s + Math.max(0, Number(v?.co2KgAnno) || 0), 0);
+
+  const compSum = sumItems(vociComp);
+  const hobbyKg = compSum > 0 ? compSum : Math.max(0, Number(fp.quotaCompensabileKgAnno) || 0);
+  const transportKg = matchKg(/spostament|trasport|auto|moto|scooter|treno|bus|metro|mezz|vol[oi]|aere|viagg|benzina|diesel|traghett|pendolar/);
+  const dietKg = matchKg(/alimentazion|dieta|cibo|carne|pesce|latticin|ristorante|mangiare|spesa alimentare/);
+
+  const itemsTotal = sumItems(vociBase) + sumItems(vociExtra) + compSum;
+  const rawTotal = Math.max(Number(fp.totaleCO2eKgAnno) || 0, itemsTotal, hobbyKg);
+  const hardcore = Math.max(20, Math.round(rawTotal));
+
+  // Somma reale delle categorie se presenti; altrimenti ripartizione percentuale realistica dell'impronta totale
+  let easy = hobbyKg > 0 ? Math.round(hobbyKg) : Math.max(10, Math.round(hardcore * 0.10));
+  let medium = transportKg > 0 ? easy + Math.round(transportKg) : Math.round(hardcore * 0.35);
+  let hard = dietKg > 0 ? medium + Math.round(dietKg) : Math.round(hardcore * 0.70);
+
+  // Garantisci sempre 4 obiettivi chiaramente distinti e crescenti
+  const minGap = Math.max(5, Math.round(hardcore * 0.05));
+  if (easy >= hardcore - minGap * 3) {
+    easy = Math.max(1, Math.round(hardcore * 0.12));
+  }
+  if (medium <= easy) {
+    medium = Math.round(easy + (hardcore - easy) * 0.35);
+  }
+  if (medium >= hardcore - minGap * 2) {
+    medium = Math.round(easy + (hardcore - easy) * 0.40);
+  }
+  if (hard <= medium) {
+    hard = Math.round(medium + (hardcore - medium) * 0.55);
+  }
+  if (hard >= hardcore) {
+    hard = Math.max(medium + 1, Math.round(medium + (hardcore - medium) * 0.65));
+  }
+  if (hardcore <= hard || medium <= easy || hard <= medium) {
+    easy = Math.max(1, Math.round(hardcore * 0.15));
+    medium = Math.max(easy + 1, Math.round(hardcore * 0.40));
+    hard = Math.max(medium + 1, Math.round(hardcore * 0.70));
+  }
+
+  return { hasProfile: true, targets: { easy, medium, hard, hardcore } };
+}
+
 function getCompensationTarget(level = state.difficulty) {
   const key = DIFFICULTY_META[level] ? level : 'easy';
   const meta = DIFFICULTY_META[key];
-  const fp = state.footprintProfile;
-  const hasProfile = Boolean(fp && fp.profilo && (fp.totaleCO2eKgAnno > 0 || fp.quotaCompensabileKgAnno > 0));
-
-  let co2Kg = meta.fallbackCo2;
-  if (hasProfile) {
-    const hobbyKg = Number(fp.quotaCompensabileKgAnno) || 0;
-    const totalKg = Number(fp.totaleCO2eKgAnno) || 0;
-    const vociBase = Array.isArray(fp.profilo.vociBase) ? fp.profilo.vociBase : [];
-    const findBaseKg = (regex) => vociBase
-      .filter((v) => regex.test(String(v?.nome || '').toLowerCase()))
-      .reduce((s, v) => s + (Number(v?.co2KgAnno) || 0), 0);
-    const commuteKg = findBaseKg(/spostament|trasport|auto|moto/);
-    const dietKg = findBaseKg(/alimentazion|dieta/);
-
-    if (key === 'easy') {
-      co2Kg = hobbyKg > 0 ? hobbyKg : Math.max(50, Math.round(totalKg * 0.1));
-    } else if (key === 'medium') {
-      co2Kg = hobbyKg + commuteKg;
-    } else if (key === 'hard') {
-      co2Kg = hobbyKg + commuteKg + dietKg;
-    } else {
-      co2Kg = totalKg;
-    }
-    if (totalKg > 0) co2Kg = Math.min(totalKg, Math.round(co2Kg));
-    if (co2Kg <= 0) co2Kg = totalKg > 0 ? totalKg : meta.fallbackCo2;
-  }
-
+  const { hasProfile, targets } = computeAllDifficultyTargets(state.footprintProfile);
+  const co2Kg = targets[key];
   const waterLiters = roundReadableLiters(co2Kg * 75);
-  return { key, label: meta.label, includes: meta.includes, co2Kg, waterLiters, hasProfile };
+  return {
+    key,
+    label: meta.label,
+    includes: meta.includes,
+    description: meta.description,
+    co2Kg,
+    waterLiters,
+    hasProfile
+  };
 }
 
 function syncDifficultyUI() {
@@ -853,9 +1030,8 @@ function syncDifficultyUI() {
     btn.setAttribute('aria-pressed', String(btn.dataset.difficulty === state.difficulty));
   });
   if (els.difficultyDesc) {
-    const t = getCompensationTarget();
-    const note = t.hasProfile ? '' : ' (stima media: compila La mia impronta per il tuo valore reale)';
-    els.difficultyDesc.textContent = `${t.includes} · Target: ${formatTonnesOrKgCo2(t.co2Kg)}/anno (~ ${formatLitersFull(t.waterLiters)} acqua)${note}`.replace('~ ', '~');
+    const meta = DIFFICULTY_META[state.difficulty] || DIFFICULTY_META.easy;
+    els.difficultyDesc.textContent = meta.description;
   }
 }
 
@@ -2668,7 +2844,7 @@ const TOUR_STEPS = [
     scope: 'me',
     selector: '#impact-equiv-card',
     title: 'Equivalenze grafiche',
-    body: 'Trasforma i tuoi numeri in immagini concrete: bottiglie PET, gocce d’acqua protetta e chilometri di viaggio in auto.'
+    body: 'Scegli tra tre schede per visualizzare il tuo impatto: bottiglie PET, gocce d’acqua protetta e tratta autostradale in auto.'
   },
   {
     page: 'Impatto',
@@ -2676,8 +2852,8 @@ const TOUR_STEPS = [
     scope: 'me',
     selector: '#btn-account-settings',
     fixed: true,
-    title: 'Impostazioni e suoni',
-    body: 'Tocca il tuo nome in alto a destra per password, GPS, livello di sfida e suoni dell’app. Dal tasto "?" accanto puoi riaprire questa guida.'
+    title: 'Impostazioni e livello di sfida',
+    body: 'Tocca il tuo nome in alto a destra per scegliere subito il tuo livello di sfida (Easy, Medium, Hard o Hardcore), gestire password, GPS e suoni. Dal tasto "?" puoi riaprire questa guida.'
   }
 ];
 
@@ -4027,12 +4203,71 @@ function pickNiceScale(raw) {
 }
 
 function pickCityRoute(km) {
-  if (km <= 570) return { from: 'Milano', to: 'Roma', dist: 570 };
-  if (km <= 1000) return { from: 'Milano', to: 'Palermo', dist: 1000 };
-  if (km <= 1600) return { from: 'Milano', to: 'Atene', dist: 1600 };
-  if (km <= 3000) return { from: 'Milano', to: 'Reykjavik', dist: 2800 };
-  if (km <= 6900) return { from: 'Roma', to: 'New York', dist: 6900 };
-  return { from: 'Milano', to: 'Tokyo', dist: 9700 };
+  // Tracciati stilizzati che seguono la curva geografica reale in viewBox 320x124
+  if (km <= 570) {
+    return {
+      from: 'Milano',
+      to: 'Roma',
+      dist: 570,
+      // Dorsale A1: da Milano verso est (Bologna/Firenze) poi giù a Roma
+      path: 'M 64 26 C 122 20, 174 28, 204 48 C 224 62, 232 82, 254 98',
+      fromLbl: { x: 54, y: 29, anchor: 'end' },
+      toLbl: { x: 264, y: 102, anchor: 'start' }
+    };
+  }
+  if (km <= 1000) {
+    return {
+      from: 'Milano',
+      to: 'Palermo',
+      dist: 1000,
+      // A1 + A2 lungo la dorsale appenninica fino in Calabria, poi verso Palermo
+      path: 'M 62 20 C 124 18, 176 28, 208 48 C 244 70, 258 92, 236 102 C 216 110, 190 106, 168 100',
+      fromLbl: { x: 52, y: 24, anchor: 'end' },
+      toLbl: { x: 158, y: 104, anchor: 'end' }
+    };
+  }
+  if (km <= 1600) {
+    return {
+      from: 'Milano',
+      to: 'Atene',
+      dist: 1600,
+      // Da Milano lungo l'arco adriatico/balcanico verso Atene
+      path: 'M 52 24 C 108 20, 158 34, 198 54 C 234 72, 256 84, 272 96',
+      fromLbl: { x: 44, y: 28, anchor: 'end' },
+      toLbl: { x: 272, y: 115, anchor: 'middle' }
+    };
+  }
+  if (km <= 3000) {
+    return {
+      from: 'Milano',
+      to: 'Reykjavik',
+      dist: 2800,
+      // Da sud-est (Milano) ad arco verso nord-ovest (Reykjavik)
+      path: 'M 258 98 C 210 88, 162 72, 120 52 C 90 38, 72 30, 56 28',
+      fromLbl: { x: 258, y: 116, anchor: 'middle' },
+      toLbl: { x: 56, y: 15, anchor: 'start' }
+    };
+  }
+  if (km <= 6900) {
+    return {
+      from: 'Roma',
+      to: 'New York',
+      dist: 6900,
+      // Rotta atlantica verso ovest
+      path: 'M 268 78 C 214 28, 118 24, 52 72',
+      fromLbl: { x: 268, y: 98, anchor: 'middle' },
+      toLbl: { x: 52, y: 92, anchor: 'middle' }
+    };
+  }
+  return {
+    from: 'Milano',
+    to: 'Tokyo',
+    dist: 9700,
+    // Rotta trans-eurasiatica verso est
+    path: 'M 52 74 C 118 24, 214 24, 268 72',
+    fromLbl: { x: 52, y: 94, anchor: 'middle' },
+    toLbl: { x: 268, y: 92, anchor: 'middle' }
+  };
 }
 
 function renderVisualEquivalences(stats) {
@@ -4103,26 +4338,87 @@ function renderVisualEquivalences(stats) {
   const km = net.netCo2Kg > 0 ? Math.max(0, Math.round(stats.eq.carKmAvoided || 0)) : 0;
   els.equivHeadlineStat.textContent = `${formatInt(km)} km`;
   const route = pickCityRoute(km);
-  const rawPct = route.dist > 0 ? Math.round((km / route.dist) * 100) : 0;
-  const clampedPct = Math.max(0, Math.min(100, rawPct));
-  const subText = km > 0
-    ? `${formatInt(km)} km / ${formatInt(route.dist)} km = ${formatInt(rawPct)}% del viaggio`
-    : `Registra rifiuti riciclabili per iniziare il viaggio verso ${route.to}`;
+  const ratio = route.dist > 0 ? Math.max(0, Math.min(1, km / route.dist)) : 0;
+  const reachedEnd = ratio >= 0.999;
 
   stage.innerHTML = `
     <p class="equiv-headline">Come evitare <strong class="tnum nowrap">${formatInt(km)} km</strong> in auto (<span class="tnum nowrap">${formatCo2Delta(net.netCo2Kg)}</span>).</p>
     <div class="equiv-route">
-      <div class="equiv-route__cities">
-        <span>${route.from}</span>
-        <span>${route.to}</span>
-      </div>
-      <div class="equiv-route__track" style="--route-pct:${clampedPct}%;">
-        <div class="equiv-route__fill"></div>
-        <span class="equiv-route__car" aria-hidden="true">${SVG_CAR_ICON}</span>
-      </div>
-      <p class="equiv-scale-note tnum">${subText}</p>
+      <svg class="equiv-route-svg" viewBox="0 0 320 124" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Tratta ${route.from} – ${route.to}">
+        <defs>
+          <linearGradient id="equivRouteGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#1f927b"/>
+            <stop offset="55%" stop-color="#2bb69a"/>
+            <stop offset="100%" stop-color="#5eead4"/>
+          </linearGradient>
+        </defs>
+        <path class="equiv-route-bed" d="${route.path}"/>
+        <path class="equiv-route-bg-line" d="${route.path}"/>
+        <path class="equiv-route-fill" d="${route.path}"/>
+        <circle class="equiv-route-pin equiv-route-pin--active" data-route-start cx="0" cy="0" r="4.5"/>
+        <circle class="equiv-route-pin ${reachedEnd ? 'equiv-route-pin--active' : ''}" data-route-end cx="0" cy="0" r="4.5"/>
+        <text class="equiv-route-city" x="${route.fromLbl.x}" y="${route.fromLbl.y}" text-anchor="${route.fromLbl.anchor}">${route.from}</text>
+        <text class="equiv-route-city" x="${route.toLbl.x}" y="${route.toLbl.y}" text-anchor="${route.toLbl.anchor}">${route.to}</text>
+        <g class="equiv-route-car-g" data-route-car>
+          <circle cx="0" cy="0" r="10.5" fill="#5eead4" stroke="#081e22" stroke-width="2"/>
+          <g class="equiv-route-car-icon" transform="translate(-7 -7) scale(0.583)" fill="none" stroke="#051c1d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 17h14v-5l-2-5H7l-2 5v5Z"/>
+            <circle cx="7.5" cy="17.5" r="1.6"/>
+            <circle cx="16.5" cy="17.5" r="1.6"/>
+          </g>
+        </g>
+      </svg>
     </div>
   `;
+
+  const fillPath = stage.querySelector('.equiv-route-fill');
+  const startPin = stage.querySelector('[data-route-start]');
+  const endPin = stage.querySelector('[data-route-end]');
+  const carG = stage.querySelector('[data-route-car]');
+  if (fillPath && typeof fillPath.getTotalLength === 'function') {
+    const len = fillPath.getTotalLength();
+    if (len > 0) {
+      const pStart = fillPath.getPointAtLength(0);
+      const pEnd = fillPath.getPointAtLength(len);
+      if (startPin) { startPin.setAttribute('cx', pStart.x.toFixed(1)); startPin.setAttribute('cy', pStart.y.toFixed(1)); }
+      if (endPin) { endPin.setAttribute('cx', pEnd.x.toFixed(1)); endPin.setAttribute('cy', pEnd.y.toFixed(1)); }
+
+      const placeAt = (r) => {
+        const dist = len * r;
+        fillPath.setAttribute('stroke-dasharray', len.toFixed(2));
+        fillPath.setAttribute('stroke-dashoffset', (len * (1 - r)).toFixed(2));
+        if (!carG) return;
+        const p = fillPath.getPointAtLength(dist);
+        const d1 = Math.max(0, Math.min(len - 1.5, dist));
+        const p1 = fillPath.getPointAtLength(d1);
+        const p2 = fillPath.getPointAtLength(Math.min(len, d1 + 1.5));
+        let angle = Math.atan2(p2.y - p1.y, p2.x - p1.x) * (180 / Math.PI);
+        const flipY = angle > 90 || angle < -90 ? -1 : 1;
+        if (flipY === -1) angle += 180;
+        const iconG = carG.querySelector('.equiv-route-car-icon');
+        if (iconG) {
+          iconG.setAttribute('transform', flipY === -1 ? 'scale(-1 1) translate(-7 -7) scale(0.583)' : 'translate(-7 -7) scale(0.583)');
+        }
+        carG.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${angle.toFixed(1)})`);
+      };
+
+      if (prefersReducedMotion() || ratio === 0) {
+        placeAt(ratio);
+      } else {
+        const animMs = 760;
+        const t0 = performance.now();
+        const step = (now) => {
+          if (!fillPath.isConnected) return;
+          const u = Math.min(1, (now - t0) / animMs);
+          const ease = 1 - Math.pow(1 - u, 3);
+          placeAt(ratio * ease);
+          if (u < 1) window.requestAnimationFrame(step);
+        };
+        placeAt(0);
+        window.requestAnimationFrame(step);
+      }
+    }
+  }
 }
 
 /* ==========================================================================
@@ -4138,8 +4434,8 @@ function spawnRiverCelebration(containerEl, svgEndPt) {
   if (!svg) return;
   const rect = svg.getBoundingClientRect();
   if (rect.width === 0 || rect.height === 0) return;
-  const originX = rect.left + (svgEndPt.x / 320) * rect.width;
-  const originY = rect.top + (svgEndPt.y / 78) * rect.height;
+  const originX = Math.min(window.innerWidth - 26, Math.max(26, rect.left + (svgEndPt.x / 320) * rect.width));
+  const originY = Math.min(window.innerHeight - 26, Math.max(26, rect.top + (svgEndPt.y / 78) * rect.height));
 
   // Foglioline a ventaglio
   const leafTints = ['', 'fx-leaf--mint', 'fx-leaf--teal', 'fx-leaf--gold'];

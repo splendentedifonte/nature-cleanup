@@ -34,7 +34,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=20">
+  <link rel="stylesheet" href="./styles.css?v=21">
 </head>
 <body>
   <!-- Sfondo atmosferico botanico/lagunare -->
@@ -1080,6 +1080,20 @@
     </div>
 
     <div class="account-section">
+      <h3 class="account-section__title">Livello di sfida</h3>
+      <div class="field" style="margin-bottom: 0;">
+        <label>Compensazione annuale</label>
+        <div id="difficulty-selector" class="difficulty-grid" role="group" aria-label="Livello di sfida">
+          <button type="button" class="difficulty-btn" data-difficulty="easy" aria-pressed="true">Easy</button>
+          <button type="button" class="difficulty-btn" data-difficulty="medium" aria-pressed="false">Medium</button>
+          <button type="button" class="difficulty-btn" data-difficulty="hard" aria-pressed="false">Hard</button>
+          <button type="button" class="difficulty-btn" data-difficulty="hardcore" aria-pressed="false">Hardcore</button>
+        </div>
+        <p id="difficulty-desc" class="field__hint difficulty-desc"></p>
+      </div>
+    </div>
+
+    <div class="account-section">
       <h3 class="account-section__title">Profilo attivo</h3>
       <div class="field">
         <label for="account-username">Nome utente</label>
@@ -1139,16 +1153,6 @@
         <button type="button" id="toggle-ui-sounds" class="pref-switch" role="switch" aria-checked="true" aria-label="Attiva o disattiva suoni UI">
           <span class="pref-switch__thumb"></span>
         </button>
-      </div>
-      <div class="field" style="margin-top: 0.85rem;">
-        <label>Livello di sfida (compensazione annuale)</label>
-        <div id="difficulty-selector" class="difficulty-grid" role="group" aria-label="Livello di sfida">
-          <button type="button" class="difficulty-btn" data-difficulty="easy" aria-pressed="true">Easy</button>
-          <button type="button" class="difficulty-btn" data-difficulty="medium" aria-pressed="false">Medium</button>
-          <button type="button" class="difficulty-btn" data-difficulty="hard" aria-pressed="false">Hard</button>
-          <button type="button" class="difficulty-btn" data-difficulty="hardcore" aria-pressed="false">Hardcore</button>
-        </div>
-        <p id="difficulty-desc" class="field__hint difficulty-desc tnum"></p>
       </div>
     </div>
 
@@ -1430,6 +1434,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=20"></script>
+  <script type="module" src="./app.js?v=21"></script>
 </body>
 </html>

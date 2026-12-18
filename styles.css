@@ -1194,12 +1194,12 @@ input[type="datetime-local"] {
 }
 
 @keyframes fishSwimRtl {
-  0%   { transform: translate3d(0, 0, 0) scaleX(-1) rotate(0deg); opacity: 0; }
-  12%  { opacity: var(--fish-op, 0.68); }
-  30%  { transform: translate3d(-42px, 4px, 0) scaleX(-1) rotate(-6deg); }
-  60%  { transform: translate3d(-96px, -4px, 0) scaleX(-1) rotate(6deg); }
-  88%  { opacity: var(--fish-op, 0.68); }
-  100% { transform: translate3d(-165px, 2px, 0) scaleX(-1) rotate(-4deg); opacity: 0; }
+  0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+  12%  { opacity: var(--fish-op, 0.78); }
+  30%  { transform: translate3d(-42px, 4px, 0) rotate(-6deg); }
+  60%  { transform: translate3d(-96px, -4px, 0) rotate(6deg); }
+  88%  { opacity: var(--fish-op, 0.78); }
+  100% { transform: translate3d(-165px, 2px, 0) rotate(-4deg); opacity: 0; }
 }
 
 @keyframes waveSeamless {
@@ -3001,7 +3001,7 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
 .fx-overlay {
   position: fixed;
   inset: 0;
-  z-index: 1500;
+  z-index: 1800;
   pointer-events: none;
   overflow: hidden;
 }
@@ -3444,16 +3444,20 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
 
 /* Interactive Visual Equivalences Card */
 .equiv-stage {
-  min-height: 118px;
+  height: 196px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
   animation: panelReveal 0.24s ease-out;
 }
 
 .equiv-headline {
-  margin: 0 0 0.6rem;
-  font-size: 0.88rem;
+  margin: 0;
+  font-size: 0.86rem;
   font-weight: 700;
   color: var(--ink-secondary);
-  line-height: 1.35;
+  line-height: 1.3;
 }
 
 .equiv-headline strong {
@@ -3464,13 +3468,16 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
 .equiv-icon-grid {
   display: grid;
   grid-template-columns: repeat(8, 1fr);
-  gap: 0.35rem;
-  margin-bottom: 0.5rem;
+  gap: 0.34rem;
+  width: 100%;
+  max-width: 330px;
+  margin: 0.35rem auto;
 }
 
 .equiv-icon-grid--drops {
   grid-template-columns: repeat(6, 1fr);
-  gap: 0.45rem;
+  gap: 0.44rem;
+  max-width: 320px;
 }
 
 .equiv-cell {
@@ -3517,69 +3524,79 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
 }
 
 .equiv-route {
-  padding: 0.55rem 0.8rem 0.3rem;
-}
-
-.equiv-route__cities {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin-bottom: 0.55rem;
-  font-size: 0.8rem;
-  font-weight: 800;
-  color: var(--ink-primary);
-}
-
-.equiv-route__track {
-  position: relative;
-  height: 10px;
-  border-radius: var(--radius-pill);
-  background: rgba(6, 22, 26, 0.82);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  margin-block: 0.35rem 0.7rem;
-}
-
-.equiv-route__fill {
-  height: 100%;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(90deg, #1f927b 0%, #2bb69a 55%, #5eead4 100%);
-  width: var(--route-pct, 0%);
-  transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
-  animation: routeGrow 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes routeGrow {
-  from { width: 0%; }
-  to { width: var(--route-pct, 0%); }
-}
-
-@keyframes routeCarDrive {
-  from { left: 0%; }
-  to { left: var(--route-pct, 0%); }
-}
-
-.equiv-route__car {
-  position: absolute;
-  top: 50%;
-  left: var(--route-pct, 0%);
-  transform: translate(-50%, -50%);
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: #5eead4;
-  color: #051c1d;
-  border: 2px solid #081e22;
+  flex: 1;
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 0 10px rgba(94, 234, 212, 0.65);
-  transition: left 0.7s cubic-bezier(0.22, 1, 0.36, 1);
-  animation: routeCarDrive 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  padding: 0.15rem 0;
 }
 
-.equiv-route__car svg {
-  width: 13px;
-  height: 13px;
+.equiv-route-svg {
+  width: 100%;
+  height: 100%;
+  max-height: 150px;
+  display: block;
+  overflow: hidden;
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 45%, rgba(43, 182, 154, 0.08), rgba(6, 22, 26, 0.36));
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.equiv-route-bg-line {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.18);
+  stroke-width: 5.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 2 7;
+}
+
+.equiv-route-bed {
+  fill: none;
+  stroke: rgba(6, 22, 26, 0.78);
+  stroke-width: 8.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.equiv-route-fill {
+  fill: none;
+  stroke: url(#equivRouteGrad);
+  stroke-width: 5.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 5px rgba(94, 234, 212, 0.45));
+}
+
+.equiv-route-pin {
+  fill: #081e22;
+  stroke: rgba(248, 250, 252, 0.65);
+  stroke-width: 2;
+}
+
+.equiv-route-pin--active {
+  fill: #5eead4;
+  stroke: #081e22;
+  stroke-width: 2;
+  filter: drop-shadow(0 0 5px rgba(94, 234, 212, 0.7));
+}
+
+.equiv-route-city {
+  fill: var(--ink-primary);
+  font-size: 11px;
+  font-weight: 800;
+  font-family: var(--font-sans);
+  letter-spacing: -0.01em;
+  paint-order: stroke;
+  stroke: rgba(6, 22, 26, 0.85);
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+}
+
+.equiv-route-car-g {
+  filter: drop-shadow(0 0 6px rgba(94, 234, 212, 0.75));
+  pointer-events: none;
 }
 
 .equiv-pills {
@@ -3836,7 +3853,7 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  .ambient-orb, .hero-water-svg-full, .water-fish, .hero-tree-svg, .vapor-line, .fx-leaf, .fx-petal, .fx-firefly, .river-current, .river-tip-halo, .river-node--final-done, .equiv-cell--filled-bottle, .equiv-cell--filled-drop, .equiv-route__fill, .equiv-route__car {
+  .ambient-orb, .hero-water-svg-full, .water-fish, .hero-tree-svg, .vapor-line, .fx-leaf, .fx-petal, .fx-firefly, .river-current, .river-tip-halo, .river-node--final-done, .equiv-cell--filled-bottle, .equiv-cell--filled-drop {
     animation: none !important;
   }
 }
