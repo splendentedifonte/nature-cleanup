@@ -49,7 +49,14 @@ const STORAGE_CACHE_KEY = 'natura_pulita_cleanups_cache_v1';
 const STORAGE_REPORTS_CACHE_KEY = 'natura_pulita_reports_cache_v1';
 const STORAGE_FOOTPRINT_CACHE_KEY = 'natura_pulita_footprint_cache_v1';
 const STORAGE_SOUNDS_KEY = 'natura_pulita_sounds_v1';
-const STORAGE_WATER_GOAL_KEY = 'natura_pulita_water_goal_v1';
+const STORAGE_DIFFICULTY_KEY = 'natura_pulita_difficulty_v1';
+
+const DIFFICULTY_META = {
+  easy:     { label: 'Easy',     includes: 'Solo Hobby & Extra',                    fallbackCo2: 65 },
+  medium:   { label: 'Medium',   includes: 'Hobby + Spostamenti',                   fallbackCo2: 900 },
+  hard:     { label: 'Hard',     includes: 'Hobby + Spostamenti + Alimentazione',   fallbackCo2: 2200 },
+  hardcore: { label: 'Hardcore', includes: '100% della tua impronta annuale',       fallbackCo2: 4200 }
+};
 
 // Uniform linear SVG icons for dynamic UI
 const SVG_SPARKLE = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>';
@@ -147,7 +154,7 @@ const state = {
   activeView: 'new', // 'impact' | 'new' | 'map'
   impactScope: 'me', // 'me' | 'community'
   impactTimeFilter: 'all', // 'today' | 'week' | 'month' | 'year' | 'all'
-  trendMetric: 'kg', // 'kg' | 'co2' | 'water' | 'runs'
+  equivTab: 'bottles', // 'bottles' | 'water' | 'car'
   motivationIndex: 0,
   celebratedGoals: new Set(),
   newEntryMode: 'cleanup', // 'cleanup' | 'report'
@@ -192,7 +199,7 @@ const state = {
   isSavingReport: false,
   isLoadingData: false,
   uiSoundsEnabled: true,
-  waterGoalLiters: IMPACT_CONFIG.defaultWaterGoalLiters,
+  difficulty: 'easy', // 'easy' | 'medium' | 'hard' | 'hardcore'
   deferredInstallPrompt: null,
   // Tour guidato interattivo (su richiesta)
   tourActive: false,
@@ -365,16 +372,14 @@ const els = {
   impactKpiCo2Sub: $('impact-kpi-co2-sub'),
   impactMotivationCard: $('impact-motivation-card'),
   impactMotivationText: $('impact-motivation-text'),
-  trendMetricStat: $('trend-metric-stat'),
-  trendChartWrap: $('trend-chart-wrap'),
-  trendSingleNote: $('trend-single-note'),
-  trendMetricPills: $('trend-metric-pills'),
+  equivHeadlineStat: $('equiv-headline-stat'),
+  equivStage: $('equiv-stage'),
+  equivPills: $('equiv-pills'),
   impactAiCallsBadge: $('impact-ai-calls-badge'),
   impactBalAvoided: $('impact-bal-avoided'),
   impactBalAiLabel: $('impact-bal-ai-label'),
   impactBalAiCost: $('impact-bal-ai-cost'),
   impactBalNet: $('impact-bal-net'),
-  impactEquivalencesList: $('impact-equivalences-list'),
   impactMeSlot: $('impact-me-slot'),
   impactCommunitySlot: $('impact-community-slot'),
 
@@ -481,15 +486,14 @@ const els = {
   accountCurrentPinDisplay: $('account-current-pin-display'),
   btnToggleAccountPin: $('btn-toggle-account-pin'),
   changePinForm: $('change-pin-form'),
-  inputOldPin: $('input-old-pin'),
   inputNewPin: $('input-new-pin'),
   inputConfirmNewPin: $('input-confirm-new-pin'),
   changePinFeedback: $('change-pin-feedback'),
   btnSubmitChangePin: $('btn-submit-change-pin'),
   accountGpsSection: $('account-gps-section'),
   toggleUiSounds: $('toggle-ui-sounds'),
-  inputWaterGoal: $('input-water-goal'),
-  btnSaveWaterGoal: $('btn-save-water-goal'),
+  difficultySelector: $('difficulty-selector'),
+  difficultyDesc: $('difficulty-desc'),
   gpsPermissionBadge: $('gps-permission-badge'),
   btnAccountCheckGps: $('btn-account-check-gps'),
   btnAccountLogout: $('btn-account-logout'),
@@ -594,187 +598,113 @@ function getAudioContext() {
 }
 
 const soundFx = {
-  playTone({ freq = 660, endFreq = null, duration = 0.08, type = 'sine', gain = 0.05, delay = 0 } = {}) {
+  // Solo onde sinusoidali filtrate low-pass: calde, morbide, mai metalliche
+  playTone({ freq = 360, endFreq = null, duration = 0.09, gain = 0.04, delay = 0, cutoff = 900, attack = 0.014 } = {}) {
     const ctx = getAudioContext();
     if (!ctx) return;
     try {
       const now = ctx.currentTime + delay;
       const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
       const amp = ctx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, now);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(Math.max(60, freq), now);
       if (endFreq !== null) {
-        osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(55, endFreq), now + duration);
       }
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(cutoff, now);
+      filter.Q.setValueAtTime(0.55, now);
+
       amp.gain.setValueAtTime(0.0001, now);
-      amp.gain.linearRampToValueAtTime(gain, now + 0.01);
+      amp.gain.linearRampToValueAtTime(gain, now + Math.min(attack, duration * 0.4));
       amp.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-      osc.connect(amp);
+
+      osc.connect(filter);
+      filter.connect(amp);
       amp.connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + duration + 0.02);
+      osc.stop(now + duration + 0.03);
     } catch {
       // ignore blocked audio
     }
   },
-  playSaveCleanup() {
-    // Accordo morbido ascendente (C5 - E5 - G5 - D6)
-    this.playTone({ freq: 523.25, duration: 0.24, type: 'sine', gain: 0.052, delay: 0 });
-    this.playTone({ freq: 659.25, duration: 0.26, type: 'triangle', gain: 0.036, delay: 0.06 });
-    this.playTone({ freq: 783.99, duration: 0.3, type: 'sine', gain: 0.044, delay: 0.12 });
-    this.playTone({ freq: 1174.66, duration: 0.34, type: 'sine', gain: 0.022, delay: 0.18 });
-  },
-  playSaveReport() {
-    this.playTone({ freq: 620, endFreq: 880, duration: 0.11, type: 'sine', gain: 0.055 });
-  },
-  playError() {
-    this.playTone({ freq: 220, endFreq: 160, duration: 0.12, type: 'sine', gain: 0.05 });
-  },
   playTick() {
-    // Click tattile caldo e definito
-    this.playTone({ freq: 680, endFreq: 340, duration: 0.032, type: 'triangle', gain: 0.032 });
-    this.playTone({ freq: 1040, duration: 0.018, type: 'sine', gain: 0.014, delay: 0.004 });
+    // Leggero "toc" di legno/goccia basso e discreto
+    this.playTone({ freq: 290, endFreq: 145, duration: 0.048, gain: 0.042, cutoff: 620, attack: 0.006 });
+  },
+  playKalimbaArpeggio() {
+    // Arpeggio caldo e ovattato stile kalimba / gocce d'acqua (F4 - A4 - C5 - G5)
+    this.playTone({ freq: 349.23, duration: 0.34, gain: 0.04, delay: 0, cutoff: 860, attack: 0.016 });
+    this.playTone({ freq: 440.0,  duration: 0.36, gain: 0.036, delay: 0.085, cutoff: 900, attack: 0.016 });
+    this.playTone({ freq: 523.25, duration: 0.4,  gain: 0.034, delay: 0.17, cutoff: 940, attack: 0.018 });
+    this.playTone({ freq: 783.99, duration: 0.48, gain: 0.022, delay: 0.26, cutoff: 1020, attack: 0.02 });
+  },
+  playSaveCleanup() {
+    this.playKalimbaArpeggio();
   },
   playGoalFanfare() {
-    // Micro-fanfara discreta al 100% di un obiettivo
-    this.playTone({ freq: 783.99, duration: 0.16, type: 'triangle', gain: 0.042, delay: 0 });
-    this.playTone({ freq: 987.77, duration: 0.16, type: 'triangle', gain: 0.04, delay: 0.09 });
-    this.playTone({ freq: 1174.66, duration: 0.2, type: 'sine', gain: 0.044, delay: 0.18 });
-    this.playTone({ freq: 1567.98, duration: 0.4, type: 'sine', gain: 0.038, delay: 0.27 });
+    this.playKalimbaArpeggio();
+  },
+  playSaveReport() {
+    this.playTone({ freq: 360, endFreq: 500, duration: 0.14, gain: 0.038, cutoff: 780 });
+  },
+  playError() {
+    this.playTone({ freq: 185, endFreq: 132, duration: 0.14, gain: 0.038, cutoff: 460 });
   },
   playWaterBubbles() {
-    // Micro-bollicine ascendenti leggere e acquatiche
-    this.playTone({ freq: 340, endFreq: 690, duration: 0.085, type: 'sine', gain: 0.036, delay: 0 });
-    this.playTone({ freq: 440, endFreq: 860, duration: 0.075, type: 'sine', gain: 0.03, delay: 0.075 });
-    this.playTone({ freq: 520, endFreq: 1020, duration: 0.07, type: 'sine', gain: 0.024, delay: 0.145 });
-    this.playTone({ freq: 400, endFreq: 780, duration: 0.065, type: 'sine', gain: 0.02, delay: 0.22 });
+    // Gocce d'acqua morbide e arrotondate
+    this.playTone({ freq: 250, endFreq: 450, duration: 0.09, gain: 0.028, delay: 0, cutoff: 760 });
+    this.playTone({ freq: 310, endFreq: 520, duration: 0.085, gain: 0.024, delay: 0.085, cutoff: 800 });
+    this.playTone({ freq: 370, endFreq: 600, duration: 0.08, gain: 0.02, delay: 0.17, cutoff: 820 });
+    this.playTone({ freq: 290, endFreq: 490, duration: 0.08, gain: 0.018, delay: 0.255, cutoff: 760 });
+  },
+  playWaterRustle() {
+    // Leggero fruscio d'acqua morbido (rumore filtrato bandpass con fade soffice)
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    try {
+      const dur = 0.62;
+      const sampleRate = ctx.sampleRate;
+      const buffer = ctx.createBuffer(1, Math.floor(sampleRate * dur), sampleRate);
+      const data = buffer.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < data.length; i++) {
+        const white = Math.random() * 2 - 1;
+        // Leggera integrazione per rumore rosa/marrone più naturale
+        last = (last + 0.08 * white) / 1.08;
+        data[i] = last * 3.2;
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      const now = ctx.currentTime;
+      filter.frequency.setValueAtTime(580, now);
+      filter.frequency.exponentialRampToValueAtTime(340, now + dur);
+      filter.Q.setValueAtTime(0.85, now);
+
+      const amp = ctx.createGain();
+      amp.gain.setValueAtTime(0.0001, now);
+      amp.gain.linearRampToValueAtTime(0.036, now + 0.14);
+      amp.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+      noise.connect(filter);
+      filter.connect(amp);
+      amp.connect(ctx.destination);
+      noise.start(now);
+      noise.stop(now + dur + 0.02);
+    } catch {
+      // ignore
+    }
   },
   playWoodyChime() {
-    // Suono legnoso/fresco leggero per easter egg albero & logo
-    this.playTone({ freq: 440, endFreq: 392, duration: 0.09, type: 'triangle', gain: 0.045, delay: 0 });
-    this.playTone({ freq: 587.33, endFreq: 554.37, duration: 0.12, type: 'sine', gain: 0.036, delay: 0.065 });
-    this.playTone({ freq: 880, duration: 0.16, type: 'sine', gain: 0.02, delay: 0.12 });
+    // Colpetti caldi stile legno / marimba
+    this.playTone({ freq: 300, endFreq: 270, duration: 0.11, gain: 0.038, delay: 0, cutoff: 720 });
+    this.playTone({ freq: 400, endFreq: 380, duration: 0.14, gain: 0.032, delay: 0.08, cutoff: 780 });
+    this.playTone({ freq: 520, duration: 0.18, gain: 0.022, delay: 0.16, cutoff: 840 });
   }
 };
-
-const SVG_FISH_HTML = '<svg viewBox="0 0 28 14" width="22" height="11" fill="currentColor" aria-hidden="true"><path d="M2 7c3.5-4.2 10.5-5.5 16.5-2.6L25 1.8l-1.8 5.2L25 12.2l-6.5-2.6C12.5 12.5 5.5 11.2 2 7Zm5.2-1.1a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Z"/></svg>';
-
-function triggerWaterEasterEgg() {
-  soundFx.playWaterBubbles();
-  if (prefersReducedMotion() || !els.impactWaterFishLayer) return;
-  const layer = els.impactWaterFishLayer;
-  const configs = [
-    { bottom: 6,  w: 19, dur: 2.5, delay: 0,    dir: 'rtl', op: 0.68 },
-    { bottom: 20, w: 22, dur: 2.9, delay: 0.22, dir: 'ltr', op: 0.62 },
-    { bottom: 36, w: 17, dur: 2.4, delay: 0.45, dir: 'rtl', op: 0.72 },
-    { bottom: 52, w: 20, dur: 2.8, delay: 0.68, dir: 'ltr', op: 0.56 }
-  ];
-  for (const cfg of configs) {
-    const fish = document.createElement('span');
-    fish.className = `water-fish water-fish--${cfg.dir}`;
-    fish.innerHTML = SVG_FISH_HTML;
-    fish.style.bottom = `${cfg.bottom}px`;
-    fish.style.setProperty('--fish-w', `${cfg.w}px`);
-    fish.style.setProperty('--fish-dur', `${cfg.dur}s`);
-    fish.style.setProperty('--fish-delay', `${cfg.delay}s`);
-    fish.style.setProperty('--fish-op', String(cfg.op));
-    // Flip icon so mouth points in swimming direction (SVG mouth is on left)
-    const svg = fish.querySelector('svg');
-    if (svg && cfg.dir === 'ltr') {
-      svg.style.transform = 'scaleX(-1)';
-    }
-    if (svg && cfg.dir === 'rtl') {
-      svg.style.transform = 'scaleX(-1)';
-    }
-    layer.appendChild(fish);
-    window.setTimeout(() => fish.remove(), Math.round((cfg.dur + cfg.delay) * 1000) + 120);
-  }
-}
-
-const SVG_LEAF_HTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M17 8C8 10 5.9 16.17 3.82 21.34l1.89.66.95-2.3c.48.17.98.3 1.34.3C19 20 22 3 22 3c-1 2-8 2.25-13 3.25S2 11.5 2 13.5s1.75 3.75 1.75 3.75C7 8 17 8 17 8Z"/></svg>';
-
-function spawnFallingLeaves(originEl, count = 5, mode = 'bloom') {
-  if (prefersReducedMotion() || !els.fxOverlay || !originEl) return;
-  const rect = originEl.getBoundingClientRect();
-  if (rect.width === 0 && rect.height === 0) return;
-  const cx = rect.left + rect.width / 2;
-  const cy = mode === 'fall' ? rect.bottom - 4 : rect.top + rect.height * 0.42;
-  const tints = ['', 'fx-leaf--mint', 'fx-leaf--teal', 'fx-leaf--gold'];
-
-  for (let i = 0; i < count; i++) {
-    const leaf = document.createElement('span');
-    leaf.className = `fx-leaf ${tints[i % tints.length]}`.trim();
-    leaf.innerHTML = SVG_LEAF_HTML;
-    const spread = ((i - (count - 1) / 2) / Math.max(1, count - 1)) * 2;
-    const mx = Math.round(spread * (26 + Math.random() * 18));
-    const dx = Math.round(spread * (48 + Math.random() * 34) + (Math.random() - 0.5) * 20);
-    const my = mode === 'fall' ? Math.round(28 + Math.random() * 24) : Math.round(-28 - Math.random() * 22);
-    const dy = mode === 'fall' ? Math.round(92 + Math.random() * 54) : Math.round(32 + Math.random() * 44);
-    const r0 = Math.round((Math.random() - 0.5) * 80);
-    const r1 = r0 + Math.round((spread >= 0 ? 1 : -1) * (80 + Math.random() * 60));
-    const r2 = r1 + Math.round((spread >= 0 ? 1 : -1) * (90 + Math.random() * 70));
-    const dur = (1.1 + Math.random() * 0.45).toFixed(2);
-    leaf.style.left = `${Math.round(cx + spread * 12)}px`;
-    leaf.style.top = `${Math.round(cy)}px`;
-    leaf.style.setProperty('--mx', `${mx}px`);
-    leaf.style.setProperty('--my', `${my}px`);
-    leaf.style.setProperty('--dx', `${dx}px`);
-    leaf.style.setProperty('--dy', `${dy}px`);
-    leaf.style.setProperty('--r0', `${r0}deg`);
-    leaf.style.setProperty('--r1', `${r1}deg`);
-    leaf.style.setProperty('--r2', `${r2}deg`);
-    leaf.style.setProperty('--dur', `${dur}s`);
-    els.fxOverlay.appendChild(leaf);
-    window.setTimeout(() => leaf.remove(), Math.round(Number(dur) * 1000) + 80);
-  }
-}
-
-function spawnGoalLeaves(cardEl) {
-  if (prefersReducedMotion() || !els.fxOverlay || !cardEl) return;
-  const rect = cardEl.getBoundingClientRect();
-  if (rect.width === 0 && rect.height === 0) return;
-  const tints = ['', 'fx-leaf--mint', 'fx-leaf--gold', 'fx-leaf--teal'];
-  for (let i = 0; i < 6; i++) {
-    const isLeft = i % 2 === 0;
-    const leaf = document.createElement('span');
-    leaf.className = `fx-leaf ${tints[i % tints.length]}`.trim();
-    leaf.innerHTML = SVG_LEAF_HTML;
-    const startX = isLeft ? rect.left + 8 : rect.right - 8;
-    const startY = rect.top + 18 + Math.floor(i / 2) * Math.min(28, rect.height * 0.24);
-    const dir = isLeft ? -1 : 1;
-    leaf.style.left = `${Math.round(startX)}px`;
-    leaf.style.top = `${Math.round(startY)}px`;
-    leaf.style.setProperty('--mx', `${dir * (22 + Math.random() * 14)}px`);
-    leaf.style.setProperty('--my', `${-22 - Math.random() * 18}px`);
-    leaf.style.setProperty('--dx', `${dir * (44 + Math.random() * 26)}px`);
-    leaf.style.setProperty('--dy', `${26 + Math.random() * 34}px`);
-    leaf.style.setProperty('--r0', `${dir * -20}deg`);
-    leaf.style.setProperty('--r1', `${dir * 95}deg`);
-    leaf.style.setProperty('--r2', `${dir * 200}deg`);
-    leaf.style.setProperty('--dur', '1.35s');
-    els.fxOverlay.appendChild(leaf);
-    window.setTimeout(() => leaf.remove(), 1450);
-  }
-}
-
-function triggerGoalCelebrationOnce(goalKey, cardEl) {
-  if (!goalKey || state.celebratedGoals.has(goalKey)) return;
-  if (state.activeView !== 'impact') return;
-  state.celebratedGoals.add(goalKey);
-  soundFx.playGoalFanfare();
-  spawnGoalLeaves(cardEl);
-}
-
-function triggerTreeEasterEgg(originEl, mode = 'bloom') {
-  soundFx.playWoodyChime();
-  if (els.impactCo2Card && mode === 'bloom') {
-    els.impactCo2Card.classList.remove('is-tree-pop');
-    void els.impactCo2Card.offsetWidth;
-    els.impactCo2Card.classList.add('is-tree-pop');
-    window.setTimeout(() => els.impactCo2Card.classList.remove('is-tree-pop'), 460);
-  }
-  spawnFallingLeaves(originEl, mode === 'fall' ? 6 : 5, mode);
-}
 
 function prefersReducedMotion() {
   return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -856,11 +786,11 @@ function loadAppPreferences() {
   try {
     const rawSound = localStorage.getItem(STORAGE_SOUNDS_KEY);
     state.uiSoundsEnabled = rawSound === null ? true : rawSound === 'true';
-    const rawGoal = Number(localStorage.getItem(STORAGE_WATER_GOAL_KEY));
-    state.waterGoalLiters = Number.isFinite(rawGoal) && rawGoal >= 100 ? Math.round(rawGoal) : IMPACT_CONFIG.defaultWaterGoalLiters;
+    const rawDiff = localStorage.getItem(STORAGE_DIFFICULTY_KEY);
+    state.difficulty = DIFFICULTY_META[rawDiff] ? rawDiff : 'easy';
   } catch {
     state.uiSoundsEnabled = true;
-    state.waterGoalLiters = IMPACT_CONFIG.defaultWaterGoalLiters;
+    state.difficulty = 'easy';
   }
 }
 
@@ -876,17 +806,68 @@ function saveUiSoundsPref(enabled) {
   }
 }
 
-function saveWaterGoalPref(liters) {
-  const clean = Math.max(100, Math.min(10000000, Math.round(Number(liters) || IMPACT_CONFIG.defaultWaterGoalLiters)));
-  state.waterGoalLiters = clean;
+function roundReadableLiters(liters) {
+  const n = Math.max(1000, Number(liters) || 1000);
+  if (n < 10000) return Math.round(n / 500) * 500;
+  if (n < 50000) return Math.round(n / 1000) * 1000;
+  return Math.round(n / 5000) * 5000;
+}
+
+function getCompensationTarget(level = state.difficulty) {
+  const key = DIFFICULTY_META[level] ? level : 'easy';
+  const meta = DIFFICULTY_META[key];
+  const fp = state.footprintProfile;
+  const hasProfile = Boolean(fp && fp.profilo && (fp.totaleCO2eKgAnno > 0 || fp.quotaCompensabileKgAnno > 0));
+
+  let co2Kg = meta.fallbackCo2;
+  if (hasProfile) {
+    const hobbyKg = Number(fp.quotaCompensabileKgAnno) || 0;
+    const totalKg = Number(fp.totaleCO2eKgAnno) || 0;
+    const vociBase = Array.isArray(fp.profilo.vociBase) ? fp.profilo.vociBase : [];
+    const findBaseKg = (regex) => vociBase
+      .filter((v) => regex.test(String(v?.nome || '').toLowerCase()))
+      .reduce((s, v) => s + (Number(v?.co2KgAnno) || 0), 0);
+    const commuteKg = findBaseKg(/spostament|trasport|auto|moto/);
+    const dietKg = findBaseKg(/alimentazion|dieta/);
+
+    if (key === 'easy') {
+      co2Kg = hobbyKg > 0 ? hobbyKg : Math.max(50, Math.round(totalKg * 0.1));
+    } else if (key === 'medium') {
+      co2Kg = hobbyKg + commuteKg;
+    } else if (key === 'hard') {
+      co2Kg = hobbyKg + commuteKg + dietKg;
+    } else {
+      co2Kg = totalKg;
+    }
+    if (totalKg > 0) co2Kg = Math.min(totalKg, Math.round(co2Kg));
+    if (co2Kg <= 0) co2Kg = totalKg > 0 ? totalKg : meta.fallbackCo2;
+  }
+
+  const waterLiters = roundReadableLiters(co2Kg * 75);
+  return { key, label: meta.label, includes: meta.includes, co2Kg, waterLiters, hasProfile };
+}
+
+function syncDifficultyUI() {
+  if (!els.difficultySelector) return;
+  els.difficultySelector.querySelectorAll('.difficulty-btn').forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.difficulty === state.difficulty));
+  });
+  if (els.difficultyDesc) {
+    const t = getCompensationTarget();
+    const note = t.hasProfile ? '' : ' (stima media: compila La mia impronta per il tuo valore reale)';
+    els.difficultyDesc.textContent = `${t.includes} · Target: ${formatTonnesOrKgCo2(t.co2Kg)}/anno (~ ${formatLitersFull(t.waterLiters)} acqua)${note}`.replace('~ ', '~');
+  }
+}
+
+function saveDifficultyPref(level) {
+  if (!DIFFICULTY_META[level]) return;
+  state.difficulty = level;
   try {
-    localStorage.setItem(STORAGE_WATER_GOAL_KEY, String(clean));
+    localStorage.setItem(STORAGE_DIFFICULTY_KEY, level);
   } catch {
     // ignore
   }
-  if (els.inputWaterGoal) {
-    els.inputWaterGoal.value = String(clean);
-  }
+  syncDifficultyUI();
   renderActiveDataView();
 }
 
@@ -2685,9 +2666,9 @@ const TOUR_STEPS = [
     page: 'Impatto',
     view: 'impact',
     scope: 'me',
-    selector: '#impact-trend-card',
-    title: 'Grafico Andamento',
-    body: 'Osserva l’andamento nel periodo scelto cambiando metrica in basso tra chili, CO₂e, acqua e uscite.'
+    selector: '#impact-equiv-card',
+    title: 'Equivalenze grafiche',
+    body: 'Trasforma i tuoi numeri in immagini concrete: bottiglie PET, gocce d’acqua protetta e chilometri di viaggio in auto.'
   },
   {
     page: 'Impatto',
@@ -2696,7 +2677,7 @@ const TOUR_STEPS = [
     selector: '#btn-account-settings',
     fixed: true,
     title: 'Impostazioni e suoni',
-    body: 'Tocca il tuo nome in alto a destra per password, GPS, obiettivo acqua e suoni dell’app. Dal tasto "?" accanto puoi riaprire questa guida.'
+    body: 'Tocca il tuo nome in alto a destra per password, GPS, livello di sfida e suoni dell’app. Dal tasto "?" accanto puoi riaprire questa guida.'
   }
 ];
 
@@ -3829,7 +3810,8 @@ function updateHeroTrio({
   countEl.textContent = `${formatInt(stats.totalPieces)} pz · ${recordCount} ${runWord}`;
 
   // Sinistra: Acqua protetta con onda fluida sempre visibile (max 82% così la cresta resta sempre in moto)
-  const baseGoal = Math.max(100, state.waterGoalLiters || IMPACT_CONFIG.defaultWaterGoalLiters);
+  const target = getCompensationTarget();
+  const baseGoal = isCommunity ? 10000 : target.waterLiters;
   const goal = isCommunity ? baseGoal * Math.max(1, participantCount) : baseGoal;
   const waterPct = stats.totalWater > 0
     ? Math.min(84, Math.max(20, Math.round((stats.totalWater / goal) * 84)))
@@ -3847,9 +3829,7 @@ function updateHeroTrio({
   const isNeg = netCo2 < 0;
   const treeGoal = isCommunity
     ? DEFAULT_CO2_TREE_GOAL_KG * Math.max(1, participantCount)
-    : (state.footprintProfile?.quotaCompensabileKgAnno > 0
-      ? state.footprintProfile.quotaCompensabileKgAnno
-      : DEFAULT_CO2_TREE_GOAL_KG);
+    : target.co2Kg;
   const treeRatio = isNeg ? 0 : Math.max(0, Math.min(1, netCo2 / Math.max(1, treeGoal)));
   const treeGrowth = (0.76 + treeRatio * 0.34).toFixed(3);
   if (co2CardEl) {
@@ -3922,12 +3902,11 @@ function buildMotivationQuotes(records, stats, { isCommunity = false, participan
       ]);
     }
   } else {
-    const baseWaterGoal = Math.max(100, state.waterGoalLiters || IMPACT_CONFIG.defaultWaterGoalLiters);
-    const compKg = state.footprintProfile?.quotaCompensabileKgAnno || 0;
+    const target = getCompensationTarget();
     const yearNet = getCurrentYearPersonalNetCo2Kg().netCo2Kg;
-    const bestPct = compKg > 0
-      ? Math.round((yearNet / compKg) * 100)
-      : Math.round((stats.totalWater / baseWaterGoal) * 100);
+    const bestPct = target.hasProfile
+      ? Math.round((yearNet / Math.max(1, target.co2Kg)) * 100)
+      : Math.round((stats.totalWater / Math.max(1, target.waterLiters)) * 100);
     if (bestPct >= 100) {
       quotes.push([
         'Obiettivo annuale superato (',
@@ -4031,227 +4010,280 @@ function renderMotivationCallout(records, stats, opts) {
   els.impactMotivationCard.dataset.quoteCount = String(quotes.length);
 }
 
-const MONTH_SHORT_IT = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
+/* ==========================================================================
+   Interactive Visual Equivalences (Bottiglie PET / Acqua / Distanza in auto)
+   ========================================================================== */
 
-function bucketizeRecordsForTrend(records, period) {
-  const valid = records
-    .map((r) => ({ r, ts: new Date(r.timestamp).getTime() }))
-    .filter((x) => Number.isFinite(x.ts))
-    .sort((a, b) => a.ts - b.ts);
+const SVG_BOTTLE_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.5 2h5v2.2l1.8 2.4c.4.6.7 1.3.7 2v11.1c0 1.3-1 2.3-2.3 2.3H9.3C8 22 7 21 7 19.7V8.6c0-.7.3-1.4.7-2l1.8-2.4V2Z"/></svg>';
+const SVG_DROP_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.2C9.4 6 5.2 10.7 5.2 15a6.8 6.8 0 0 0 13.6 0c0-4.3-4.2-9-6.8-12.8Z"/></svg>';
+const SVG_CAR_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17h14v-5l-2-5H7l-2 5v5Z"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/></svg>';
 
-  if (valid.length === 0) return [];
-
-  const spanDays = (valid[valid.length - 1].ts - valid[0].ts) / 86400000;
-  let mode = 'day';
-  if (period === 'today') mode = 'hour';
-  else if (period === 'year' || spanDays > 100) mode = 'month';
-  else if (spanDays > 21) mode = 'week';
-
-  const buckets = new Map();
-  for (const { r, ts } of valid) {
-    const d = new Date(ts);
-    let key;
-    let label;
-    if (mode === 'hour') {
-      const h = d.getHours();
-      key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${h}`;
-      label = `${String(h).padStart(2, '0')}:00`;
-    } else if (mode === 'month') {
-      key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      label = `${MONTH_SHORT_IT[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`;
-    } else if (mode === 'week') {
-      const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
-      key = `${monday.getFullYear()}-${monday.getMonth() + 1}-${monday.getDate()}`;
-      label = `${monday.getDate()} ${MONTH_SHORT_IT[monday.getMonth()]}`;
-    } else {
-      key = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-      label = `${d.getDate()} ${MONTH_SHORT_IT[d.getMonth()]}`;
-    }
-
-    const prev = buckets.get(key) || { label, kg: 0, co2: 0, water: 0, runs: 0 };
-    const net = calculateNetImpact({ co2Kg: r.co2_kg, waterLiters: r.acqua_litri, aiCalls: r.aiCalls || 0 });
-    prev.kg += r.peso_kg;
-    prev.co2 += net.netCo2Kg;
-    prev.water += r.acqua_litri;
-    prev.runs += 1;
-    buckets.set(key, prev);
+function pickNiceScale(raw) {
+  const steps = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2500, 5000, 10000];
+  for (const s of steps) {
+    if (s >= raw) return s;
   }
-  return [...buckets.values()];
+  return Math.ceil(raw / 10000) * 10000;
 }
 
-function buildSmoothPath(pts) {
-  if (pts.length === 0) return '';
-  if (pts.length === 1) return `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
-  let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[Math.max(0, i - 1)];
-    const p1 = pts[i];
-    const p2 = pts[i + 1];
-    const p3 = pts[Math.min(pts.length - 1, i + 2)];
-    const cp1x = p1.x + (p2.x - p0.x) / 6;
-    const cp1y = p1.y + (p2.y - p0.y) / 6;
-    const cp2x = p2.x - (p3.x - p1.x) / 6;
-    const cp2y = p2.y - (p3.y - p1.y) / 6;
-    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
-  }
-  return d;
+function pickCityRoute(km) {
+  if (km <= 570) return { from: 'Milano', to: 'Roma', dist: 570 };
+  if (km <= 1000) return { from: 'Milano', to: 'Palermo', dist: 1000 };
+  if (km <= 1600) return { from: 'Milano', to: 'Atene', dist: 1600 };
+  if (km <= 3000) return { from: 'Milano', to: 'Reykjavik', dist: 2800 };
+  if (km <= 6900) return { from: 'Roma', to: 'New York', dist: 6900 };
+  return { from: 'Milano', to: 'Tokyo', dist: 9700 };
 }
 
-function renderTrendChart(records, stats) {
-  const metric = state.trendMetric || 'kg';
-  els.trendMetricPills.querySelectorAll('.trend-pill').forEach((btn) => {
-    btn.setAttribute('aria-pressed', String(btn.dataset.metric === metric));
+function renderVisualEquivalences(stats) {
+  if (!els.equivStage || !els.equivPills) return;
+  const tab = state.equivTab || 'bottles';
+  els.equivPills.querySelectorAll('.trend-pill').forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.equiv === tab));
   });
 
-  const net = calculateNetImpact({ co2Kg: stats.totalCo2, waterLiters: stats.totalWater, aiCalls: stats.totalAiCalls });
-  let statText = formatKg(stats.totalKg);
-  let stroke = '#2bb69a';
-  let fillStart = 'rgba(43, 182, 154, 0.34)';
-  let fillEnd = 'rgba(43, 182, 154, 0)';
-  els.trendMetricStat.classList.remove('is-water', 'is-negative', 'is-amber');
+  const stage = els.equivStage;
+  // Riavvia la transizione morbida
+  stage.style.animation = 'none';
+  void stage.offsetWidth;
+  stage.style.animation = '';
 
-  if (metric === 'co2') {
-    statText = formatCo2Delta(net.netCo2Kg, { unit: 'kg CO₂e' });
-    if (net.netCo2Kg < 0) {
-      stroke = '#f59ba5';
-      fillStart = 'rgba(245, 155, 165, 0.32)';
-      fillEnd = 'rgba(245, 155, 165, 0)';
-      els.trendMetricStat.classList.add('is-negative');
-    } else {
-      stroke = '#5eead4';
-      fillStart = 'rgba(94, 234, 212, 0.32)';
-      fillEnd = 'rgba(94, 234, 212, 0)';
-    }
-  } else if (metric === 'water') {
-    statText = `~${formatLiters(stats.totalWater)}`;
-    stroke = '#7dd3fc';
-    fillStart = 'rgba(125, 211, 252, 0.34)';
-    fillEnd = 'rgba(125, 211, 252, 0)';
-    els.trendMetricStat.classList.add('is-water');
-  } else if (metric === 'runs') {
-    statText = `${formatInt(records.length)} ${records.length === 1 ? 'uscita' : 'uscite'}`;
-    stroke = '#5cc8e6';
-    fillStart = 'rgba(92, 200, 230, 0.3)';
-    fillEnd = 'rgba(92, 200, 230, 0)';
-    els.trendMetricStat.classList.add('is-amber');
-  }
-  els.trendMetricStat.textContent = statText;
-
-  const series = bucketizeRecordsForTrend(records, state.impactTimeFilter);
-  els.trendSingleNote.hidden = true;
-
-  if (series.length === 0) {
-    const empty = document.createElement('p');
-    empty.className = 'trend-empty';
-    empty.textContent = 'Nessun dato da mostrare in questo periodo.';
-    els.trendChartWrap.replaceChildren(empty);
-    return;
-  }
-
-  const W = 320;
-  const H = 134;
-  const padL = 12;
-  const padR = 12;
-  const padT = 18;
-  const padB = 24;
-  const plotW = W - padL - padR;
-  const plotH = H - padT - padB;
-  const midY = padT + plotH / 2;
-
-  // Stato 1 solo punto: nessuna riga orizzontale piatta o rettangolo pieno, solo punto centrale con alone morbido
-  if (series.length === 1) {
-    els.trendSingleNote.hidden = false;
-    const only = series[0];
-    const cx = W / 2;
-    const cy = padT + plotH * 0.46;
-    const dotColor = only[metric] < 0 ? '#f59ba5' : stroke;
-    els.trendChartWrap.innerHTML = `
-      <svg class="trend-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Singolo punto grafico ${metric}: ${statText}">
-        <line class="trend-grid-line" x1="${padL}" y1="${cy.toFixed(1)}" x2="${W - padR}" y2="${cy.toFixed(1)}"/>
-        <circle class="trend-halo" cx="${cx}" cy="${cy.toFixed(1)}" r="20" fill="${dotColor}"/>
-        <circle class="trend-dot" cx="${cx}" cy="${cy.toFixed(1)}" r="5.5" fill="${dotColor}" style="opacity:1;animation:none"/>
-        <text class="trend-axis-label" x="${cx}" y="${(cy - 24).toFixed(1)}" text-anchor="middle" fill="#f8fafc">${statText}</text>
-        <text class="trend-axis-label" x="${cx}" y="${H - 6}" text-anchor="middle">${only.label}</text>
-      </svg>
+  if (tab === 'bottles') {
+    const count = Math.max(0, Math.round(stats.eq.bottlesEquivalent || 0));
+    els.equivHeadlineStat.textContent = `${formatInt(count)} bottiglie`;
+    const slots = 24;
+    const scale = count > slots ? pickNiceScale(count / slots) : 1;
+    const filled = count === 0 ? 0 : Math.min(slots, Math.max(1, Math.round(count / scale)));
+    const cells = Array.from({ length: slots }, (_, i) => {
+      const cls = i < filled ? 'equiv-cell equiv-cell--filled-bottle' : 'equiv-cell';
+      const delay = i < filled ? ` style="--eq-delay:${i * 22}ms"` : '';
+      return `<span class="${cls}"${delay}>${SVG_BOTTLE_ICON}</span>`;
+    }).join('');
+    const scaleNote = scale > 1
+      ? `Scala: 1 bottiglia = ${formatInt(scale)} bottiglie PET da 0,5 L`
+      : 'Ogni icona rappresenta 1 bottiglia PET da 0,5 L';
+    stage.innerHTML = `
+      <p class="equiv-headline">Pari a <strong class="tnum nowrap">${formatInt(count)} bottiglie PET</strong> (<span class="nowrap">0,5 L</span>) tolte dalla natura.</p>
+      <div class="equiv-icon-grid" aria-hidden="true">${cells}</div>
+      <p class="equiv-scale-note tnum">${scaleNote}</p>
     `;
     return;
   }
 
-  const values = series.map((b) => b[metric]);
-  let minV = Math.min(0, ...values);
-  let maxV = Math.max(0, ...values);
-  if (minV === maxV) maxV = minV + 1;
-  const range = maxV - minV;
-
-  const yFor = (v) => padT + plotH - ((v - minV) / range) * plotH;
-  const zeroY = yFor(0);
-  const pts = series.map((b, i) => ({
-    x: padL + (i / (series.length - 1)) * plotW,
-    y: yFor(b[metric]),
-    label: b.label,
-    val: b[metric]
-  }));
-
-  const gradId = `trendGrad-${metric}-${Date.now()}`;
-  const linePath = buildSmoothPath(pts);
-  const areaPath = `${linePath} L ${pts[pts.length - 1].x.toFixed(1)} ${zeroY.toFixed(1)} L ${pts[0].x.toFixed(1)} ${zeroY.toFixed(1)} Z`;
-  let approx = 0;
-  for (let i = 1; i < pts.length; i++) {
-    approx += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  if (tab === 'water') {
+    const liters = Math.max(0, Math.round(stats.totalWater || 0));
+    const tubs = Math.max(0, Math.round(stats.eq.bathtubsEquivalent || 0));
+    const showers = Math.max(0, Math.round(stats.eq.showersEquivalent || 0));
+    els.equivHeadlineStat.textContent = `~${formatWaterDisplay(liters)}`;
+    const slots = 12;
+    const useTubs = tubs >= 2;
+    const unitCount = useTubs ? tubs : showers;
+    const unitLabel = useTubs ? 'vasche' : 'docce';
+    const unitSingular = useTubs ? 'vasca' : 'doccia';
+    const scale = unitCount > slots ? pickNiceScale(unitCount / slots) : 1;
+    const filled = liters === 0 ? 0 : Math.min(slots, Math.max(1, Math.round(unitCount / scale)));
+    const cells = Array.from({ length: slots }, (_, i) => {
+      const cls = i < filled ? 'equiv-cell equiv-cell--filled-drop' : 'equiv-cell';
+      const delay = i < filled ? ` style="--eq-delay:${i * 32}ms"` : '';
+      return `<span class="${cls}"${delay}>${SVG_DROP_ICON}</span>`;
+    }).join('');
+    const scaleNote = scale > 1
+      ? `Scala: 1 goccia = ${formatInt(scale)} ${unitLabel}`
+      : `Ogni goccia vale circa 1 ${unitSingular}`;
+    stage.innerHTML = `
+      <p class="equiv-headline"><strong class="tnum nowrap">~${formatWaterDisplay(liters)}</strong> d’acqua protetti · <span class="tnum nowrap">≈ ${formatInt(unitCount)} ${unitLabel}</span>.</p>
+      <div class="equiv-icon-grid equiv-icon-grid--drops" aria-hidden="true">${cells}</div>
+      <p class="equiv-scale-note tnum">${scaleNote}</p>
+    `;
+    return;
   }
-  const pathLen = Math.max(60, Math.ceil(approx * 1.15));
 
-  const labelIndices = pts.length === 2
-    ? [0, 1]
-    : [0, Math.floor((pts.length - 1) / 2), pts.length - 1];
+  // tab === 'car'
+  const net = calculateNetImpact({ co2Kg: stats.totalCo2, waterLiters: stats.totalWater, aiCalls: stats.totalAiCalls });
+  const km = net.netCo2Kg > 0 ? Math.max(0, Math.round(stats.eq.carKmAvoided || 0)) : 0;
+  els.equivHeadlineStat.textContent = `${formatInt(km)} km`;
+  const route = pickCityRoute(km);
+  const rawPct = route.dist > 0 ? Math.round((km / route.dist) * 100) : 0;
+  const clampedPct = Math.max(0, Math.min(100, rawPct));
+  const subText = km > 0
+    ? `${formatInt(km)} km / ${formatInt(route.dist)} km = ${formatInt(rawPct)}% del viaggio`
+    : `Registra rifiuti riciclabili per iniziare il viaggio verso ${route.to}`;
 
-  const xLabels = labelIndices.map((idx, pos) => {
-    const anchor = pos === 1 && labelIndices.length === 3
-      ? 'middle'
-      : pos === 0
-        ? 'start'
-        : 'end';
-    return `<text class="trend-axis-label" x="${pts[idx].x.toFixed(1)}" y="${H - 6}" text-anchor="${anchor}">${series[idx].label}</text>`;
-  }).join('');
-
-  const dots = pts.length <= 16
-    ? pts.map((p) => `<circle class="trend-dot" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.4" fill="${p.val < 0 ? '#f59ba5' : stroke}"/>`).join('')
-    : `<circle class="trend-dot" cx="${pts[pts.length - 1].x.toFixed(1)}" cy="${pts[pts.length - 1].y.toFixed(1)}" r="4" fill="${stroke}"/>`;
-
-  els.trendChartWrap.innerHTML = `
-    <svg class="trend-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Grafico andamento ${metric}">
-      <defs>
-        <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="${fillStart}"/>
-          <stop offset="100%" stop-color="${fillEnd}"/>
-        </linearGradient>
-      </defs>
-      <line class="trend-grid-line" x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}"/>
-      <line class="trend-grid-line" x1="${padL}" y1="${midY.toFixed(1)}" x2="${W - padR}" y2="${midY.toFixed(1)}"/>
-      <line class="trend-zero-line" x1="${padL}" y1="${zeroY.toFixed(1)}" x2="${W - padR}" y2="${zeroY.toFixed(1)}"/>
-      <path class="trend-area" d="${areaPath}" fill="url(#${gradId})"/>
-      <path class="trend-line" d="${linePath}" stroke="${stroke}" stroke-dasharray="${pathLen}" stroke-dashoffset="${pathLen}"/>
-      ${dots}
-      ${xLabels}
-    </svg>
+  stage.innerHTML = `
+    <p class="equiv-headline">Come evitare <strong class="tnum nowrap">${formatInt(km)} km</strong> in auto (<span class="tnum nowrap">${formatCo2Delta(net.netCo2Kg)}</span>).</p>
+    <div class="equiv-route">
+      <div class="equiv-route__cities">
+        <span>${route.from}</span>
+        <span>${route.to}</span>
+      </div>
+      <div class="equiv-route__track" style="--route-pct:${clampedPct}%;">
+        <div class="equiv-route__fill"></div>
+        <span class="equiv-route__car" aria-hidden="true">${SVG_CAR_ICON}</span>
+      </div>
+      <p class="equiv-scale-note tnum">${subText}</p>
+    </div>
   `;
 }
 
-const RIVER_PATH_D = 'M 18 32 C 42 12, 65 12, 89 32 C 113 52, 136 52, 160 32 C 184 12, 207 12, 231 32 C 255 52, 278 52, 302 32';
-const RIVER_MILESTONES = [
-  { pct: 25, x: 89, anchor: 'middle' },
-  { pct: 50, x: 160, anchor: 'middle' },
-  { pct: 75, x: 231, anchor: 'middle' },
-  { pct: 100, x: 300, anchor: 'end' }
-];
+/* ==========================================================================
+   Organic Irregular Winding River + Paper Boat Easter Egg
+   ========================================================================== */
+
+const RIVER_PATH_D = 'M 16 38 C 36 16, 62 12, 86 24 C 110 36, 118 56, 148 52 C 180 48, 194 20, 224 18 C 250 16, 268 44, 286 42 C 294 41, 300 37, 305 34';
+const RIVER_MILESTONES = [25, 50, 75, 100];
+
+function spawnRiverCelebration(containerEl, svgEndPt) {
+  if (prefersReducedMotion() || !els.fxOverlay || !containerEl) return;
+  const svg = containerEl.querySelector('.river-svg');
+  if (!svg) return;
+  const rect = svg.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return;
+  const originX = rect.left + (svgEndPt.x / 320) * rect.width;
+  const originY = rect.top + (svgEndPt.y / 78) * rect.height;
+
+  // Foglioline a ventaglio
+  const leafTints = ['', 'fx-leaf--mint', 'fx-leaf--teal', 'fx-leaf--gold'];
+  for (let i = 0; i < 6; i++) {
+    const leaf = document.createElement('span');
+    leaf.className = `fx-leaf ${leafTints[i % leafTints.length]}`.trim();
+    leaf.innerHTML = SVG_LEAF_HTML;
+    const spread = (i - 2.5) / 2.5;
+    leaf.style.left = `${Math.round(originX)}px`;
+    leaf.style.top = `${Math.round(originY)}px`;
+    leaf.style.setProperty('--mx', `${Math.round(spread * 28 - 10)}px`);
+    leaf.style.setProperty('--my', `${Math.round(-36 - Math.random() * 24)}px`);
+    leaf.style.setProperty('--dx', `${Math.round(spread * 54 - 16)}px`);
+    leaf.style.setProperty('--dy', `${Math.round(-82 - Math.random() * 38)}px`);
+    leaf.style.setProperty('--r0', '0deg');
+    leaf.style.setProperty('--r1', `${Math.round(spread * 110)}deg`);
+    leaf.style.setProperty('--r2', `${Math.round(spread * 220)}deg`);
+    leaf.style.setProperty('--dur', '1.85s');
+    els.fxOverlay.appendChild(leaf);
+    window.setTimeout(() => leaf.remove(), 1950);
+  }
+
+  // Petali chiari e piccole lucciole calde
+  const petalColors = ['#f8fafc', '#e0f2fe', '#ccfbf1', '#fef3c7'];
+  for (let i = 0; i < 8; i++) {
+    const isFirefly = i % 2 === 1;
+    const el = document.createElement('span');
+    el.className = isFirefly ? 'fx-firefly' : 'fx-petal';
+    if (!isFirefly) {
+      el.style.setProperty('--pt-c', petalColors[i % petalColors.length]);
+      el.style.setProperty('--pt-s', `${8 + Math.round(Math.random() * 5)}px`);
+    }
+    const spread = (i - 3.5) / 3.5;
+    el.style.left = `${Math.round(originX + spread * 4)}px`;
+    el.style.top = `${Math.round(originY)}px`;
+    el.style.setProperty('--mx', `${Math.round(spread * 34 - 12)}px`);
+    el.style.setProperty('--my', `${Math.round(-44 - Math.random() * 30)}px`);
+    el.style.setProperty('--dx', `${Math.round(spread * 64 - 18)}px`);
+    el.style.setProperty('--dy', `${Math.round(-98 - Math.random() * 44)}px`);
+    el.style.setProperty('--dur', `${(1.55 + Math.random() * 0.55).toFixed(2)}s`);
+    els.fxOverlay.appendChild(el);
+    window.setTimeout(() => el.remove(), 2200);
+  }
+}
+
+function launchPaperBoat(containerEl) {
+  soundFx.playWaterRustle();
+  if (prefersReducedMotion() || !containerEl) return;
+  const svg = containerEl.querySelector('.river-svg');
+  const maskPath = containerEl.querySelector('.river-mask-path');
+  if (!svg || !maskPath || typeof maskPath.getTotalLength !== 'function') return;
+
+  const prevBoat = svg.querySelector('.river-boat');
+  if (prevBoat) prevBoat.remove();
+
+  const len = maskPath.getTotalLength();
+  if (len <= 0) return;
+  const pct = Number(containerEl.dataset.riverPct) || 0;
+  const visualRatio = Math.max(0.07, Math.min(1, pct / 100));
+  const isComplete = pct >= 100;
+  const targetDist = len * (isComplete ? 1 : visualRatio);
+
+  const ns = 'http://www.w3.org/2000/svg';
+  const boat = document.createElementNS(ns, 'g');
+  boat.setAttribute('class', 'river-boat');
+  boat.innerHTML = '<path d="M-8 0 L8 0 L5 4.2 L-5 4.2 Z" fill="#f8fafc"/><path d="M-5.5 0 L0 -7.5 L5.5 0 Z" fill="#e0f2fe"/><path d="M0 -7.5 L0 0 L5.5 0 Z" fill="#bae6fd"/>';
+  svg.appendChild(boat);
+
+  const sailMs = Math.max(700, Math.round(targetDist * 6.8));
+  const startTime = performance.now();
+
+  const tickSail = (now) => {
+    if (!boat.isConnected) return;
+    const t = Math.min(1, (now - startTime) / sailMs);
+    const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    const dist = targetDist * ease;
+    const p = maskPath.getPointAtLength(dist);
+    const d1 = Math.max(0, Math.min(len - 1.5, dist));
+    const p1 = maskPath.getPointAtLength(d1);
+    const p2 = maskPath.getPointAtLength(Math.min(len, d1 + 1.5));
+    const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x) * (180 / Math.PI);
+    const bob = Math.sin(now * 0.012) * 1.1;
+    boat.setAttribute('transform', `translate(${p.x.toFixed(1)} ${(p.y - 4 + bob).toFixed(1)}) rotate(${(angle * 0.7).toFixed(1)})`);
+
+    if (t < 1) {
+      window.requestAnimationFrame(tickSail);
+      return;
+    }
+
+    if (isComplete) {
+      soundFx.playKalimbaArpeggio();
+      spawnRiverCelebration(containerEl, p);
+      const fadeStart = performance.now();
+      const tickEnd = (tn) => {
+        if (!boat.isConnected) return;
+        const ft = Math.min(1, (tn - fadeStart) / 900);
+        boat.style.opacity = String(1 - ft);
+        if (ft < 1) window.requestAnimationFrame(tickEnd);
+        else boat.remove();
+      };
+      window.setTimeout(() => window.requestAnimationFrame(tickEnd), 350);
+    } else {
+      // Dondola mezzo secondo poi si dissolve dolcemente
+      const wobbleStart = performance.now();
+      const tickWobble = (tn) => {
+        if (!boat.isConnected) return;
+        const elapsed = tn - wobbleStart;
+        if (elapsed < 520) {
+          const rock = Math.sin(elapsed * 0.024) * 11;
+          boat.setAttribute('transform', `translate(${p.x.toFixed(1)} ${(p.y - 3.5).toFixed(1)}) rotate(${rock.toFixed(1)})`);
+          window.requestAnimationFrame(tickWobble);
+        } else {
+          const ft = Math.min(1, (elapsed - 520) / 520);
+          boat.style.opacity = String(1 - ft);
+          boat.setAttribute('transform', `translate(${p.x.toFixed(1)} ${(p.y - 3.5 + ft * 3).toFixed(1)}) scale(${(1 - ft * 0.18).toFixed(2)})`);
+          if (ft < 1) window.requestAnimationFrame(tickWobble);
+          else boat.remove();
+        }
+      };
+      window.requestAnimationFrame(tickWobble);
+    }
+  };
+  window.requestAnimationFrame(tickSail);
+}
 
 function renderRiverProgress(containerEl, rawPct, { idPrefix = 'fp', tone = 'teal' } = {}) {
   if (!containerEl) return;
   const pct = Number.isFinite(Number(rawPct)) ? Math.max(0, Number(rawPct)) : 0;
   const clamped = Math.min(100, Math.round(pct));
-  // Minimo visibile 7% allo 0% cosi il fiume non appare mai completamente secco
   const visualRatio = Math.max(0.07, Math.min(1, pct / 100));
   containerEl.setAttribute('aria-valuenow', String(clamped));
+  containerEl.dataset.riverPct = String(pct);
+  containerEl.tabIndex = 0;
+
+  if (!containerEl.dataset.boatBound) {
+    containerEl.dataset.boatBound = '1';
+    containerEl.addEventListener('click', () => launchPaperBoat(containerEl));
+    containerEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        launchPaperBoat(containerEl);
+      }
+    });
+  }
 
   const gradId = `riverGrad-${idPrefix}`;
   const maskId = `riverMask-${idPrefix}`;
@@ -4260,28 +4292,30 @@ function renderRiverProgress(containerEl, rawPct, { idPrefix = 'fp', tone = 'tea
     : '<stop offset="0%" stop-color="#1f927b"/><stop offset="50%" stop-color="#2bb69a"/><stop offset="100%" stop-color="#5eead4"/>';
   const doneCls = tone === 'water' ? 'river-node--done-water' : 'river-node--done';
 
-  // Lunghezza approssimata iniziale (poi raffinata con getTotalLength sul DOM reale)
-  const approxLen = 315;
+  const approxLen = 320.3;
   const dashOffset = (approxLen * (1 - visualRatio)).toFixed(2);
+  const fallbackX = (16 + 289 * visualRatio).toFixed(1);
 
-  const nodesMarkup = RIVER_MILESTONES.map((m) => {
-    const done = pct >= m.pct;
-    const isFinal = m.pct === 100;
+  const nodesMarkup = RIVER_MILESTONES.map((mPct) => {
+    const done = pct >= mPct;
+    const isFinal = mPct === 100;
     const cls = done ? `${doneCls}${isFinal ? ' river-node--final-done' : ''}` : 'river-node--todo';
     const r = isFinal && done ? 5.2 : 4.2;
+    const fx = Math.round(16 + 289 * (mPct / 100));
+    const anchor = isFinal ? 'end' : 'middle';
     return `
-      <circle class="${cls}" data-milestone="${m.pct}" cx="${m.x}" cy="32" r="${r}"/>
-      <text class="river-label ${done ? 'river-label--done' : ''}" x="${m.x}" y="60" text-anchor="${m.anchor}">${m.pct}%</text>
+      <circle class="${cls}" data-milestone="${mPct}" cx="${fx}" cy="34" r="${r}"/>
+      <text class="river-label ${done ? 'river-label--done' : ''}" data-milestone-label="${mPct}" x="${fx}" y="68" text-anchor="${anchor}">${mPct}%</text>
     `;
   }).join('');
 
   containerEl.innerHTML = `
-    <svg class="river-svg" viewBox="0 0 320 68" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+    <svg class="river-svg" viewBox="0 0 320 78" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
       <defs>
         <linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="0%">
           ${stops}
         </linearGradient>
-        <mask id="${maskId}" maskUnits="userSpaceOnUse" x="0" y="0" width="320" height="68">
+        <mask id="${maskId}" maskUnits="userSpaceOnUse" x="0" y="0" width="320" height="78">
           <path class="river-mask-path" d="${RIVER_PATH_D}" stroke-dasharray="${approxLen}" stroke-dashoffset="${dashOffset}"/>
         </mask>
       </defs>
@@ -4292,12 +4326,11 @@ function renderRiverProgress(containerEl, rawPct, { idPrefix = 'fp', tone = 'tea
         <path class="river-current" d="${RIVER_PATH_D}"/>
       </g>
       ${nodesMarkup}
-      <circle class="river-tip-halo" cx="${(18 + 284 * visualRatio).toFixed(1)}" cy="32" r="7.5"/>
-      <circle class="river-tip" cx="${(18 + 284 * visualRatio).toFixed(1)}" cy="32" r="3.4"/>
+      <circle class="river-tip-halo" cx="${fallbackX}" cy="34" r="7.5"/>
+      <circle class="river-tip" cx="${fallbackX}" cy="34" r="3.4"/>
     </svg>
   `;
 
-  // Calcola lunghezza reale e posizione esatta della punta e dei 4 nodi sulla curva
   const maskPath = containerEl.querySelector('.river-mask-path');
   const tip = containerEl.querySelector('.river-tip');
   const halo = containerEl.querySelector('.river-tip-halo');
@@ -4307,19 +4340,19 @@ function renderRiverProgress(containerEl, rawPct, { idPrefix = 'fp', tone = 'tea
       maskPath.setAttribute('stroke-dasharray', len.toFixed(2));
       maskPath.setAttribute('stroke-dashoffset', (len * (1 - visualRatio)).toFixed(2));
       const pt = maskPath.getPointAtLength(len * visualRatio);
-      if (tip) {
-        tip.setAttribute('cx', pt.x.toFixed(2));
-        tip.setAttribute('cy', pt.y.toFixed(2));
-      }
-      if (halo) {
-        halo.setAttribute('cx', pt.x.toFixed(2));
-        halo.setAttribute('cy', pt.y.toFixed(2));
-      }
+      if (tip) { tip.setAttribute('cx', pt.x.toFixed(2)); tip.setAttribute('cy', pt.y.toFixed(2)); }
+      if (halo) { halo.setAttribute('cx', pt.x.toFixed(2)); halo.setAttribute('cy', pt.y.toFixed(2)); }
       containerEl.querySelectorAll('[data-milestone]').forEach((nodeEl) => {
         const mPct = Number(nodeEl.dataset.milestone) || 0;
         const mPt = maskPath.getPointAtLength(len * (mPct / 100));
         nodeEl.setAttribute('cx', mPt.x.toFixed(2));
         nodeEl.setAttribute('cy', mPt.y.toFixed(2));
+        const lbl = containerEl.querySelector(`[data-milestone-label="${mPct}"]`);
+        if (lbl) {
+          lbl.setAttribute('x', (mPct === 100 ? Math.min(312, mPt.x + 2) : mPt.x).toFixed(1));
+          const ly = mPt.y > 40 ? mPt.y - 12 : mPt.y + 16;
+          lbl.setAttribute('y', Math.max(11, Math.min(73, ly)).toFixed(1));
+        }
       });
     }
   }
@@ -4332,7 +4365,7 @@ function renderCommunityGoalsCard(stats) {
   const kgRawPct = (stats.totalKg / groupKgGoal) * 100;
   const kgClamped = Math.max(0, Math.min(100, Math.round(kgRawPct)));
 
-  const singleWater = Math.max(100, state.waterGoalLiters || IMPACT_CONFIG.defaultWaterGoalLiters);
+  const singleWater = 10000;
   const groupWaterGoal = activeN * singleWater;
   const waterRawPct = (stats.totalWater / groupWaterGoal) * 100;
   const waterClamped = Math.max(0, Math.min(100, Math.round(waterRawPct)));
@@ -4389,7 +4422,7 @@ function renderImpactView() {
   });
 
   renderMotivationCallout(records, stats, { isCommunity, participantCount });
-  renderTrendChart(records, stats);
+  renderVisualEquivalences(stats);
 
   renderNetBalancePanel({
     co2Kg: stats.totalCo2,
@@ -4402,7 +4435,6 @@ function renderImpactView() {
     badgeEl: els.impactAiCallsBadge
   });
 
-  renderEquivalencesInto(els.impactEquivalencesList, stats);
 
   if (els.personalFootprintCard) {
     els.personalFootprintCard.hidden = isCommunity;
@@ -4999,80 +5031,6 @@ function appendEquivSegments(container, segments) {
   }
 }
 
-function renderEquivalencesInto(listEl, { eq, totalWater, totalCo2, totalMozziconi }) {
-  const iconBottle = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4"/><path d="M10 2v4l-2 3v11a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V9l-2-3V2"/></svg>';
-  const iconDrop = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg>';
-  const iconWind = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/><path d="M9.6 4.6A2 2 0 1 1 11 8H2"/><path d="M12.6 19.4A2 2 0 1 0 14 16H2"/></svg>';
-  const iconCig = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 12H2v4h16"/><path d="M22 12v4"/><path d="M7 12v4"/></svg>';
-
-  const items = [
-    {
-      icon: iconBottle,
-      segments: [
-        { strong: `${formatInt(eq.bottlesEquivalent)} bottiglie PET`, nowrap: true },
-        ' (',
-        { nowrap: '0,5 L' },
-        ') rimosse'
-      ]
-    },
-    {
-      icon: iconDrop,
-      segments: [
-        { strong: `~${formatLitersFull(totalWater)}`, nowrap: true },
-        ' protetti · ',
-        { nowrap: `≈ ${formatInt(eq.showersEquivalent)} docce` }
-      ]
-    },
-    totalCo2 < 0
-      ? {
-          icon: iconWind,
-          segments: [
-            { strong: formatCo2Delta(totalCo2), nowrap: true },
-            ' emessi (prevale indifferenziata)'
-          ]
-        }
-      : {
-          icon: iconWind,
-          segments: [
-            { strong: `${formatInt(eq.carKmAvoided)} km`, nowrap: true },
-            ' in auto evitati · ',
-            { nowrap: `~${eq.treesYear} alberi/anno` }
-          ]
-        }
-  ];
-
-  if (totalMozziconi > 0) {
-    items.push({
-      icon: iconCig,
-      segments: [
-        { strong: `${formatInt(totalMozziconi)} mozziconi`, nowrap: true },
-        ' · ',
-        { nowrap: `~${formatLitersFull(totalMozziconi * 500)}` },
-        ' protetti'
-      ]
-    });
-  }
-
-  listEl.replaceChildren(
-    ...items.map((item) => {
-      const li = document.createElement('li');
-      li.className = 'equiv-item';
-
-      const icon = document.createElement('span');
-      icon.className = 'equiv-item__icon';
-      icon.setAttribute('aria-hidden', 'true');
-      icon.innerHTML = item.icon;
-
-      const text = document.createElement('span');
-      text.className = 'equiv-item__text';
-      appendEquivSegments(text, item.segments);
-
-      li.append(icon, text);
-      return li;
-    })
-  );
-}
-
 function renderContributorsList(allCleanups, communityTotalKg) {
   const map = new Map();
   for (const c of allCleanups) {
@@ -5436,26 +5394,19 @@ function renderPersonalFootprintCard() {
   els.footprintTotalVal.textContent = `~${formatTonnesOrKgCo2(totalKg)} / anno`;
   els.footprintCompVal.textContent = `${formatInt(compKg)} kg CO₂e / anno`;
 
-  if (compKg > 0) {
-    const rawPct = (yearStats.netCo2Kg / compKg) * 100;
-    const clampedPct = Math.max(0, Math.min(100, Math.round(rawPct)));
-    els.footprintProgressLabel.textContent = `Compensazione quota hobby & extra (${yearNow})`;
-    els.footprintProgressPct.textContent = `${rawPct >= 100 ? Math.round(rawPct) : clampedPct}%`;
-    renderRiverProgress(els.footprintProgressBar, rawPct, { idPrefix: 'fp', tone: 'teal' });
-    els.footprintProgressDetail.textContent =
-      rawPct >= 100
-        ? `Obiettivo hobby & extra superato! ${formatCo2Delta(yearStats.netCo2Kg, { smart: true })} netti nel ${yearNow} su ${formatInt(compKg)} kg CO₂e.`
-        : `${formatCo2Delta(yearStats.netCo2Kg, { smart: true })} netti dalle raccolte ${yearNow} su ${formatInt(compKg)} kg CO₂e di quota hobby & extra.`;
-    if (rawPct >= 100) {
-      triggerGoalCelebrationOnce(`personal-footprint-${yearNow}`, els.personalFootprintCard);
-    }
-  } else {
-    const totalPct = totalKg > 0 ? Math.min(100, Math.round((yearStats.netCo2Kg / totalKg) * 100)) : 0;
-    els.footprintProgressLabel.textContent = `Raccolte ${yearNow} vs impronta totale`;
-    els.footprintProgressPct.textContent = `${totalPct}%`;
-    renderRiverProgress(els.footprintProgressBar, totalKg > 0 ? (yearStats.netCo2Kg / totalKg) * 100 : 0, { idPrefix: 'fp', tone: 'teal' });
-    els.footprintProgressDetail.textContent =
-      `Nessuna quota hobby/extra separata: bilancio raccolte ${formatCo2Delta(yearStats.netCo2Kg, { smart: true })} nel ${yearNow}. Aggiungi i tuoi hobby per tracciare la quota compensabile.`;
+  const target = getCompensationTarget();
+  const targetKg = Math.max(1, target.co2Kg);
+  const rawPct = (yearStats.netCo2Kg / targetKg) * 100;
+  const clampedPct = Math.max(0, Math.min(100, Math.round(rawPct)));
+  els.footprintProgressLabel.textContent = `Compensazione ${target.label} · ${yearNow}`;
+  els.footprintProgressPct.textContent = `${rawPct >= 100 ? Math.round(rawPct) : clampedPct}%`;
+  renderRiverProgress(els.footprintProgressBar, rawPct, { idPrefix: 'fp', tone: 'teal' });
+  els.footprintProgressDetail.textContent =
+    rawPct >= 100
+      ? `Obiettivo ${target.label} superato! ${formatCo2Delta(yearStats.netCo2Kg, { smart: true })} netti nel ${yearNow} su ${formatTonnesOrKgCo2(targetKg)} (${target.includes.toLowerCase()}).`
+      : `${formatCo2Delta(yearStats.netCo2Kg, { smart: true })} netti nel ${yearNow} su ${formatTonnesOrKgCo2(targetKg)} · ${target.includes}.`;
+  if (rawPct >= 100) {
+    triggerGoalCelebrationOnce(`personal-footprint-${target.key}-${yearNow}`, els.personalFootprintCard);
   }
 
   const aiFootprint = calculateAiFootprint(fp.chiamateIA || 0);
@@ -5791,9 +5742,7 @@ function openAccountDialog({ focusGps = false } = {}) {
   if (els.toggleUiSounds) {
     els.toggleUiSounds.setAttribute('aria-checked', String(state.uiSoundsEnabled));
   }
-  if (els.inputWaterGoal) {
-    els.inputWaterGoal.value = String(state.waterGoalLiters);
-  }
+  syncDifficultyUI();
   refreshGpsPermissionStatus();
 
   if (!els.accountDialog.open) {
@@ -5812,15 +5761,9 @@ async function handleChangePinSubmit(event) {
   if (!state.auth) return;
 
   els.changePinFeedback.hidden = true;
-  const oldPin = els.inputOldPin.value.trim();
+  const oldPin = state.auth.password;
   const newPin = els.inputNewPin.value.trim();
   const confirmPin = els.inputConfirmNewPin.value.trim();
-
-  if (!oldPin) {
-    showAiFeedback(els.changePinFeedback, 'Inserisci il PIN / password attuale.', 'error');
-    els.inputOldPin.focus();
-    return;
-  }
   if (newPin.length < 4 || newPin.length > 64) {
     showAiFeedback(els.changePinFeedback, 'Il nuovo PIN / password deve avere almeno 4 caratteri.', 'error');
     els.inputNewPin.focus();
@@ -6032,17 +5975,17 @@ function bindEvents() {
     if (next) soundFx.playTick();
   });
 
-  els.btnSaveWaterGoal.addEventListener('click', () => {
-    const val = parseIntInput(els.inputWaterGoal.value);
-    if (val < 100) {
-      showToast('Inserisci un obiettivo di almeno 100 litri.', 'error');
-      els.inputWaterGoal.focus();
-      return;
-    }
-    saveWaterGoalPref(val);
-    soundFx.playTick();
-    showToast(`Obiettivo acqua aggiornato a ${formatInt(val)} L/anno.`, 'success');
-  });
+  if (els.difficultySelector) {
+    els.difficultySelector.querySelectorAll('.difficulty-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const lvl = btn.dataset.difficulty;
+        if (!lvl || lvl === state.difficulty) return;
+        soundFx.playTick();
+        saveDifficultyPref(lvl);
+        showToast(`Livello sfida impostato su ${DIFFICULTY_META[lvl].label}.`, 'success');
+      });
+    });
+  }
 
   els.btnAccountCheckGps.addEventListener('click', async () => {
     const idleHtml = `${SVG_COMPASS}<span>Verifica GPS</span>`;
@@ -6388,18 +6331,18 @@ function bindEvents() {
     });
   }
 
-  // Card Andamento: selettori metrica pillola
-  if (els.trendMetricPills) {
-    els.trendMetricPills.querySelectorAll('.trend-pill').forEach((pill) => {
+  // Card Equivalenze grafiche: 3 pillole selettore
+  if (els.equivPills) {
+    els.equivPills.querySelectorAll('.trend-pill').forEach((pill) => {
       pill.addEventListener('click', (e) => {
-        const nextMetric = pill.dataset.metric || 'kg';
-        if (nextMetric === state.trendMetric) return;
-        state.trendMetric = nextMetric;
+        const nextTab = pill.dataset.equiv || 'bottles';
+        if (nextTab === state.equivTab) return;
+        state.equivTab = nextTab;
         soundFx.playTick();
-        spawnTouchParticles(e, nextMetric === 'water' ? 'water' : 'emerald', 4);
+        spawnTouchParticles(e, nextTab === 'water' ? 'water' : 'emerald', 4);
         const isCommunity = state.impactScope === 'community';
         const records = isCommunity ? getFilteredCommunityCleanups() : getFilteredPersonalCleanups();
-        renderTrendChart(records, computeSummaryStats(records));
+        renderVisualEquivalences(computeSummaryStats(records));
       });
     });
   }

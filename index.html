@@ -34,7 +34,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=19">
+  <link rel="stylesheet" href="./styles.css?v=20">
 </head>
 <body>
   <!-- Sfondo atmosferico botanico/lagunare -->
@@ -855,19 +855,17 @@
           </span>
         </button>
 
-        <!-- Card Andamento: grafico SVG animato con selettori -->
-        <div id="impact-trend-card" class="card" aria-label="Andamento nel periodo">
-          <div class="trend-card__head">
-            <h2 class="card__title">Andamento</h2>
-            <span id="trend-metric-stat" class="trend-card__stat tnum">0 kg</span>
+        <!-- Card Equivalenze Grafiche interattiva (sostituisce Andamento e lista testuale) -->
+        <div id="impact-equiv-card" class="card" aria-label="Equivalenze grafiche">
+          <div class="card__header">
+            <h2 class="card__title">Equivalenze</h2>
+            <span id="equiv-headline-stat" class="card__badge tnum">0 bottiglie</span>
           </div>
-          <div id="trend-chart-wrap" class="trend-chart-wrap"></div>
-          <p id="trend-single-note" class="trend-single-note" hidden>Registra un'altra uscita per vedere la curva.</p>
-          <div id="trend-metric-pills" class="trend-pills" role="group" aria-label="Metrica andamento">
-            <button type="button" class="trend-pill" data-metric="kg" aria-pressed="true">Kg rimossi</button>
-            <button type="button" class="trend-pill" data-metric="co2" aria-pressed="false">CO₂e evitata</button>
-            <button type="button" class="trend-pill" data-metric="water" aria-pressed="false">Acqua protetta</button>
-            <button type="button" class="trend-pill" data-metric="runs" aria-pressed="false">Uscite / Ritmo</button>
+          <div id="equiv-stage" class="equiv-stage"></div>
+          <div id="equiv-pills" class="equiv-pills" role="group" aria-label="Tipo di equivalenza">
+            <button type="button" class="trend-pill" data-equiv="bottles" aria-pressed="true">Bottiglie PET</button>
+            <button type="button" class="trend-pill" data-equiv="water" aria-pressed="false">Acqua protetta</button>
+            <button type="button" class="trend-pill" data-equiv="car" aria-pressed="false">Distanza in auto</button>
           </div>
         </div>
 
@@ -891,14 +889,6 @@
               <strong id="impact-bal-net" class="ai-balance-val tnum">0 g CO₂ · 0 L</strong>
             </div>
           </div>
-        </div>
-
-        <!-- Equivalenze condivise -->
-        <div class="card">
-          <div class="card__header">
-            <h2 class="card__title">Equivalenze</h2>
-          </div>
-          <ul id="impact-equivalences-list" class="equiv-list"></ul>
         </div>
 
         <!-- Slot specifico: IO (privato) -->
@@ -1125,10 +1115,6 @@
       <h3 class="account-section__title">Cambia PIN / Password</h3>
       <form id="change-pin-form" novalidate>
         <div class="field">
-          <label for="input-old-pin">PIN / Password attuale</label>
-          <input type="password" id="input-old-pin" class="input" required minlength="3" maxlength="64" autocomplete="current-password" placeholder="Inserisci il PIN attuale">
-        </div>
-        <div class="field">
           <label for="input-new-pin">Nuovo PIN / Password</label>
           <input type="password" id="input-new-pin" class="input" required minlength="4" maxlength="64" autocomplete="new-password" placeholder="Almeno 4 caratteri">
         </div>
@@ -1148,19 +1134,21 @@
       <div class="pref-row">
         <div>
           <strong class="pref-row__label">Suoni UI</strong>
-          <span class="pref-row__hint">Feedback audio leggero su conferme e click</span>
+          <span class="pref-row__hint">Feedback audio naturale su conferme e click</span>
         </div>
         <button type="button" id="toggle-ui-sounds" class="pref-switch" role="switch" aria-checked="true" aria-label="Attiva o disattiva suoni UI">
           <span class="pref-switch__thumb"></span>
         </button>
       </div>
-      <div class="field" style="margin-top: 0.75rem;">
-        <label for="input-water-goal">Obiettivo acqua annuale (litri)</label>
-        <div class="pref-goal-row">
-          <input type="text" id="input-water-goal" class="input tnum" inputmode="numeric" value="10000" placeholder="Es. 10000">
-          <button type="button" id="btn-save-water-goal" class="btn btn--secondary btn--sm">Salva</button>
+      <div class="field" style="margin-top: 0.85rem;">
+        <label>Livello di sfida (compensazione annuale)</label>
+        <div id="difficulty-selector" class="difficulty-grid" role="group" aria-label="Livello di sfida">
+          <button type="button" class="difficulty-btn" data-difficulty="easy" aria-pressed="true">Easy</button>
+          <button type="button" class="difficulty-btn" data-difficulty="medium" aria-pressed="false">Medium</button>
+          <button type="button" class="difficulty-btn" data-difficulty="hard" aria-pressed="false">Hard</button>
+          <button type="button" class="difficulty-btn" data-difficulty="hardcore" aria-pressed="false">Hardcore</button>
         </div>
-        <p class="field__hint">Regola il livello dell'onda nella scheda Acqua.</p>
+        <p id="difficulty-desc" class="field__hint difficulty-desc tnum"></p>
       </div>
     </div>
 
@@ -1442,6 +1430,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=19"></script>
+  <script type="module" src="./app.js?v=20"></script>
 </body>
 </html>
