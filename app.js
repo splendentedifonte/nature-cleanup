@@ -351,7 +351,9 @@ const els = {
   // Scheda Impatto unificata (Sinistra — Io | Community)
   tabImpactMe: $('tab-impact-me'),
   tabImpactCommunity: $('tab-impact-community'),
+  impactWaterCard: $('impact-water-card'),
   impactWaterFill: $('impact-water-fill'),
+  impactWaterFishLayer: $('impact-water-fish-layer'),
   impactCo2Card: $('impact-co2-card'),
   impactCo2Tree: $('impact-co2-tree'),
   impactCo2Label: $('impact-co2-label'),
@@ -504,6 +506,9 @@ const els = {
   btnCancelLogout: $('btn-cancel-logout'),
   btnConfirmLogout: $('btn-confirm-logout'),
 
+  tourIntroDialog: $('tour-intro-dialog'),
+  btnCloseTourIntro: $('btn-close-tour-intro'),
+  btnBeginTour: $('btn-begin-tour'),
   tourOverlay: $('tour-overlay'),
   tourBackdrop: $('tour-backdrop'),
   tourSpotlight: $('tour-spotlight'),
@@ -523,6 +528,19 @@ const els = {
 /* ==========================================================================
    Utilities & Safe HTML
    ========================================================================== */
+
+// Convenzione fisica/contabile CO2e:
+//   savedKg > 0 (evitata/risparmiata) -> segno MENO "−" (verde/positivo per l'ambiente)
+//   savedKg < 0 (emessa/malus)        -> segno PIU "+"  (corallo/ambra)
+function formatCo2Delta(savedKg, { unit = 'kg CO₂e', smart = false } = {}) {
+  const n = Number(savedKg) || 0;
+  if (Math.abs(n) < 1e-6) return smart ? '0 kg CO₂e' : `0 ${unit}`;
+  const sign = n > 0 ? '−' : '+';
+  const raw = smart
+    ? formatCo2Smart(Math.abs(n), { signed: false })
+    : formatCo2(Math.abs(n), { signed: false, unit });
+  return `${sign}${raw}`;
+}
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -619,6 +637,13 @@ const soundFx = {
     this.playTone({ freq: 1174.66, duration: 0.2, type: 'sine', gain: 0.044, delay: 0.18 });
     this.playTone({ freq: 1567.98, duration: 0.4, type: 'sine', gain: 0.038, delay: 0.27 });
   },
+  playWaterBubbles() {
+    // Micro-bollicine ascendenti leggere e acquatiche
+    this.playTone({ freq: 340, endFreq: 690, duration: 0.085, type: 'sine', gain: 0.036, delay: 0 });
+    this.playTone({ freq: 440, endFreq: 860, duration: 0.075, type: 'sine', gain: 0.03, delay: 0.075 });
+    this.playTone({ freq: 520, endFreq: 1020, duration: 0.07, type: 'sine', gain: 0.024, delay: 0.145 });
+    this.playTone({ freq: 400, endFreq: 780, duration: 0.065, type: 'sine', gain: 0.02, delay: 0.22 });
+  },
   playWoodyChime() {
     // Suono legnoso/fresco leggero per easter egg albero & logo
     this.playTone({ freq: 440, endFreq: 392, duration: 0.09, type: 'triangle', gain: 0.045, delay: 0 });
@@ -626,6 +651,40 @@ const soundFx = {
     this.playTone({ freq: 880, duration: 0.16, type: 'sine', gain: 0.02, delay: 0.12 });
   }
 };
+
+const SVG_FISH_HTML = '<svg viewBox="0 0 28 14" width="22" height="11" fill="currentColor" aria-hidden="true"><path d="M2 7c3.5-4.2 10.5-5.5 16.5-2.6L25 1.8l-1.8 5.2L25 12.2l-6.5-2.6C12.5 12.5 5.5 11.2 2 7Zm5.2-1.1a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Z"/></svg>';
+
+function triggerWaterEasterEgg() {
+  soundFx.playWaterBubbles();
+  if (prefersReducedMotion() || !els.impactWaterFishLayer) return;
+  const layer = els.impactWaterFishLayer;
+  const configs = [
+    { bottom: 6,  w: 19, dur: 2.5, delay: 0,    dir: 'rtl', op: 0.68 },
+    { bottom: 20, w: 22, dur: 2.9, delay: 0.22, dir: 'ltr', op: 0.62 },
+    { bottom: 36, w: 17, dur: 2.4, delay: 0.45, dir: 'rtl', op: 0.72 },
+    { bottom: 52, w: 20, dur: 2.8, delay: 0.68, dir: 'ltr', op: 0.56 }
+  ];
+  for (const cfg of configs) {
+    const fish = document.createElement('span');
+    fish.className = `water-fish water-fish--${cfg.dir}`;
+    fish.innerHTML = SVG_FISH_HTML;
+    fish.style.bottom = `${cfg.bottom}px`;
+    fish.style.setProperty('--fish-w', `${cfg.w}px`);
+    fish.style.setProperty('--fish-dur', `${cfg.dur}s`);
+    fish.style.setProperty('--fish-delay', `${cfg.delay}s`);
+    fish.style.setProperty('--fish-op', String(cfg.op));
+    // Flip icon so mouth points in swimming direction (SVG mouth is on left)
+    const svg = fish.querySelector('svg');
+    if (svg && cfg.dir === 'ltr') {
+      svg.style.transform = 'scaleX(-1)';
+    }
+    if (svg && cfg.dir === 'rtl') {
+      svg.style.transform = 'scaleX(-1)';
+    }
+    layer.appendChild(fish);
+    window.setTimeout(() => fish.remove(), Math.round((cfg.dur + cfg.delay) * 1000) + 120);
+  }
+}
 
 const SVG_LEAF_HTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M17 8C8 10 5.9 16.17 3.82 21.34l1.89.66.95-2.3c.48.17.98.3 1.34.3C19 20 22 3 22 3c-1 2-8 2.25-13 3.25S2 11.5 2 13.5s1.75 3.75 1.75 3.75C7 8 17 8 17 8Z"/></svg>';
 
@@ -1108,6 +1167,7 @@ function setAuthMode(mode) {
 
 function showAuthScreen(errorMessage = '') {
   stopGuidedTour();
+  if (els.tourIntroDialog?.open) els.tourIntroDialog.close();
   document.body.classList.remove('is-map-view');
   els.appShell.hidden = true;
   els.authScreen.hidden = false;
@@ -2756,6 +2816,19 @@ function goToTourStep(index) {
   }, 80));
 }
 
+function openTourIntro() {
+  if (!state.auth || state.tourActive || !els.tourIntroDialog) return;
+  if (!els.tourIntroDialog.open) {
+    els.tourIntroDialog.showModal();
+  }
+}
+
+function closeTourIntro() {
+  if (els.tourIntroDialog?.open) {
+    els.tourIntroDialog.close();
+  }
+}
+
 function startGuidedTour() {
   if (!state.auth || state.tourActive) return;
   state.tourActive = true;
@@ -2802,8 +2875,8 @@ function renderNetBalancePanel({
     badgeEl.textContent = `${formatInt(calls)} analisi`;
   }
 
-  avoidedEl.textContent = `${formatCo2Smart(net.avoidedCo2Kg, { signed: true })} · ~+${formatWaterSmart(net.avoidedWaterLiters)}`;
-  avoidedEl.classList.toggle('ai-balance-val--positive', net.avoidedCo2Kg >= 0);
+  avoidedEl.textContent = `${formatCo2Delta(net.avoidedCo2Kg, { smart: true })} · ~+${formatWaterSmart(net.avoidedWaterLiters)}`;
+  avoidedEl.classList.toggle('ai-balance-val--positive', net.avoidedCo2Kg > 0);
   avoidedEl.classList.toggle('ai-balance-val--negative', net.avoidedCo2Kg < 0);
 
   if (calls === 0) {
@@ -2811,10 +2884,11 @@ function renderNetBalancePanel({
     aiCostEl.textContent = '0 g CO₂e · 0 mL';
   } else {
     aiLabelEl.textContent = `Costo IA (${formatInt(calls)})`;
-    aiCostEl.textContent = `−${formatCo2Grams(net.ai.co2Grams)} · −${formatWaterMl(net.ai.waterMl)}`;
+    aiCostEl.textContent = `+${formatCo2Grams(net.ai.co2Grams)} · −${formatWaterMl(net.ai.waterMl)}`;
   }
 
-  netEl.textContent = `${formatCo2Smart(net.netCo2Kg, { signed: true })} · ~${formatWaterSmart(net.netWaterLiters, { signed: true })}`;
+  netEl.textContent = `${formatCo2Delta(net.netCo2Kg, { smart: true })} · ~${formatWaterSmart(net.netWaterLiters, { signed: true })}`;
+  netEl.classList.toggle('ai-balance-val--positive', net.netCo2Kg > 0);
   netEl.classList.toggle('ai-balance-val--negative', net.netCo2Kg < 0);
 }
 
@@ -2859,7 +2933,7 @@ function updateLiveImpactPreview() {
   if (els.previewCo2Label) {
     els.previewCo2Label.textContent = impact.co2_kg < 0 ? 'CO₂e emessa' : 'CO₂e evitata';
   }
-  els.previewCo2.textContent = formatCo2(impact.co2_kg, { signed: false });
+  els.previewCo2.textContent = formatCo2Delta(impact.co2_kg);
   els.previewCo2.classList.toggle('is-negative', impact.co2_kg < 0);
   els.previewCo2Eq.textContent =
     impact.co2_kg < 0
@@ -2874,7 +2948,7 @@ function updateLiveImpactPreview() {
   // Totali sempre visibili sotto la lista accordion mista (sacchi + sfusi)
   els.entriesLiveWeight.textContent = formatKg(vals.peso_kg);
   els.entriesLivePieces.textContent = `${formatInt(impact.totalPieces)} pz`;
-  els.entriesLiveImpact.textContent = `${formatCo2(impact.co2_kg, { signed: false })} · ~${formatLiters(impact.acqua_litri)}`;
+  els.entriesLiveImpact.textContent = `${formatCo2Delta(impact.co2_kg)} · ~${formatLiters(impact.acqua_litri)}`;
   els.entriesLiveAi.textContent = `${formatInt(totalAiCalls)} IA`;
 
   renderNetBalancePanel({
@@ -3780,7 +3854,7 @@ function updateHeroTrio({
   if (co2LabelEl) {
     co2LabelEl.textContent = isNeg ? 'CO₂e emessa' : 'CO₂e evitata';
   }
-  co2El.textContent = formatCo2(netCo2, { signed: false, unit: 'kg' });
+  co2El.textContent = formatCo2Delta(netCo2, { unit: 'kg' });
   co2SubEl.textContent = isNeg
     ? 'malus netto'
     : `${formatInt(stats.eq.carKmAvoided)} km auto`;
@@ -4032,7 +4106,7 @@ function renderTrendChart(records, stats) {
   els.trendMetricStat.classList.remove('is-water', 'is-negative', 'is-amber');
 
   if (metric === 'co2') {
-    statText = formatCo2(net.netCo2Kg, { signed: false, unit: 'kg CO₂e' });
+    statText = formatCo2Delta(net.netCo2Kg, { unit: 'kg CO₂e' });
     if (net.netCo2Kg < 0) {
       stroke = '#f59ba5';
       fillStart = 'rgba(245, 155, 165, 0.32)';
@@ -4327,7 +4401,7 @@ function showCleanupMapDetail(detailEl, c, { privacyMode = false } = {}) {
   };
   addChip(formatKg(c.peso_kg));
   addChip(`~${formatLiters(c.acqua_litri)} acqua`, 'mini-chip--water');
-  addChip(formatCo2(c.co2_kg, { signed: false }), `mini-chip--co2 ${c.co2_kg < 0 ? 'is-negative' : ''}`.trim());
+  addChip(formatCo2Delta(c.co2_kg), `mini-chip--co2 ${c.co2_kg < 0 ? 'is-negative' : ''}`.trim());
   if (c.plastica) addChip(`Plastica ${c.plastica}`);
   if (c.metallo) addChip(`Metallo ${c.metallo}`);
   if (c.vetro) addChip(`Vetro ${c.vetro}`);
@@ -4859,7 +4933,7 @@ function renderEquivalencesInto(listEl, { eq, totalWater, totalCo2, totalMozzico
       ? {
           icon: iconWind,
           segments: [
-            { strong: formatCo2(totalCo2, { signed: false }), nowrap: true },
+            { strong: formatCo2Delta(totalCo2), nowrap: true },
             ' emessi (prevale indifferenziata)'
           ]
         }
@@ -5071,7 +5145,7 @@ function renderHistoryInto({
 
       const co2Span = document.createElement('span');
       co2Span.className = `history-item__co2 tnum ${c.co2_kg < 0 ? 'is-negative' : ''}`.trim();
-      co2Span.textContent = formatCo2(c.co2_kg, { signed: false });
+      co2Span.textContent = formatCo2Delta(c.co2_kg);
 
       right.append(weight, co2Span);
       top.append(place, right);
@@ -5277,8 +5351,8 @@ function renderPersonalFootprintCard() {
     els.footprintProgressFill.style.width = `${clampedPct}%`;
     els.footprintProgressDetail.textContent =
       rawPct >= 100
-        ? `Obiettivo hobby & extra superato! ${formatCo2Smart(yearStats.netCo2Kg, { signed: false })} netti evitati nel ${yearNow} su ${formatInt(compKg)} kg CO₂e.`
-        : `${formatCo2Smart(yearStats.netCo2Kg, { signed: false })} netti evitati dalle raccolte ${yearNow} su ${formatInt(compKg)} kg CO₂e di quota hobby & extra.`;
+        ? `Obiettivo hobby & extra superato! ${formatCo2Delta(yearStats.netCo2Kg, { smart: true })} netti nel ${yearNow} su ${formatInt(compKg)} kg CO₂e.`
+        : `${formatCo2Delta(yearStats.netCo2Kg, { smart: true })} netti dalle raccolte ${yearNow} su ${formatInt(compKg)} kg CO₂e di quota hobby & extra.`;
     if (rawPct >= 100) {
       triggerGoalCelebrationOnce(`personal-footprint-${yearNow}`, els.personalFootprintCard);
     }
@@ -5289,7 +5363,7 @@ function renderPersonalFootprintCard() {
     els.footprintProgressBar.setAttribute('aria-valuenow', String(totalPct));
     els.footprintProgressFill.style.width = `${totalPct}%`;
     els.footprintProgressDetail.textContent =
-      `Nessuna quota hobby/extra separata: hai evitato ${formatCo2Smart(yearStats.netCo2Kg)} netti nel ${yearNow}. Aggiungi i tuoi hobby per tracciare la quota compensabile.`;
+      `Nessuna quota hobby/extra separata: bilancio raccolte ${formatCo2Delta(yearStats.netCo2Kg, { smart: true })} nel ${yearNow}. Aggiungi i tuoi hobby per tracciare la quota compensabile.`;
   }
 
   const aiFootprint = calculateAiFootprint(fp.chiamateIA || 0);
@@ -5298,7 +5372,7 @@ function renderPersonalFootprintCard() {
     metaParts.push(`Aggiornata il ${formatDateTime(fp.dataAggiornamento)}`);
   }
   if (fp.chiamateIA > 0) {
-    metaParts.push(`IA impronta: ${fp.chiamateIA} ${fp.chiamateIA === 1 ? 'chiamata' : 'chiamate'} (−${formatCo2Grams(aiFootprint.co2Grams)} · −${formatWaterMl(aiFootprint.waterMl)})`);
+    metaParts.push(`IA impronta: ${fp.chiamateIA} ${fp.chiamateIA === 1 ? 'chiamata' : 'chiamate'} (+${formatCo2Grams(aiFootprint.co2Grams)} · −${formatWaterMl(aiFootprint.waterMl)})`);
   }
   if (fp.profilo.riepilogoModifiche) {
     metaParts.push(fp.profilo.riepilogoModifiche);
@@ -5967,6 +6041,16 @@ function bindEvents() {
     els.btnStartTour.addEventListener('click', (e) => {
       soundFx.playTick();
       spawnTouchParticles(e, 'water', 5);
+      openTourIntro();
+    });
+  }
+  if (els.btnCloseTourIntro) {
+    els.btnCloseTourIntro.addEventListener('click', closeTourIntro);
+  }
+  if (els.btnBeginTour) {
+    els.btnBeginTour.addEventListener('click', () => {
+      soundFx.playTick();
+      closeTourIntro();
       startGuidedTour();
     });
   }
@@ -6157,6 +6241,18 @@ function bindEvents() {
       els.footprintDetailsPanel.hidden = !willOpen;
       els.btnToggleFootprintDetails.setAttribute('aria-expanded', String(willOpen));
       soundFx.playTick();
+    });
+  }
+
+  // Easter egg 0: tocco sulla card Acqua (pesciolini sotto l'onda + bollicine)
+  if (els.impactWaterCard) {
+    const onWaterTap = () => triggerWaterEasterEgg();
+    els.impactWaterCard.addEventListener('click', onWaterTap);
+    els.impactWaterCard.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        onWaterTap();
+      }
     });
   }
 

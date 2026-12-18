@@ -1121,6 +1121,7 @@ input[type="datetime-local"] {
 .hero-tile--water {
   border-color: var(--sem-water-border);
   background: rgba(14, 46, 58, 0.72);
+  cursor: pointer;
 }
 
 .hero-tile--water .hero-tile__value { color: var(--sem-water); }
@@ -1149,6 +1150,56 @@ input[type="datetime-local"] {
   display: block;
   will-change: transform;
   animation: waveSeamless 4.4s linear infinite;
+}
+
+/* Easter egg: pesciolini confinati rigorosamente sotto il cavo dell'onda (top >= 18%) */
+.hero-water-fish-layer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: 18%;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.water-fish {
+  position: absolute;
+  width: var(--fish-w, 22px);
+  height: auto;
+  color: rgba(224, 242, 254, 0.68);
+  pointer-events: none;
+  will-change: transform, opacity;
+  filter: drop-shadow(0 1px 2px rgba(8, 30, 34, 0.35));
+}
+
+.water-fish--ltr {
+  left: -28px;
+  animation: fishSwimLtr var(--fish-dur, 2.6s) ease-in-out var(--fish-delay, 0s) forwards;
+}
+
+.water-fish--rtl {
+  right: -28px;
+  animation: fishSwimRtl var(--fish-dur, 2.6s) ease-in-out var(--fish-delay, 0s) forwards;
+}
+
+@keyframes fishSwimLtr {
+  0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+  12%  { opacity: var(--fish-op, 0.68); }
+  30%  { transform: translate3d(42px, -4px, 0) rotate(-6deg); }
+  60%  { transform: translate3d(96px, 4px, 0) rotate(6deg); }
+  88%  { opacity: var(--fish-op, 0.68); }
+  100% { transform: translate3d(165px, -2px, 0) rotate(-4deg); opacity: 0; }
+}
+
+@keyframes fishSwimRtl {
+  0%   { transform: translate3d(0, 0, 0) scaleX(-1) rotate(0deg); opacity: 0; }
+  12%  { opacity: var(--fish-op, 0.68); }
+  30%  { transform: translate3d(-42px, 4px, 0) scaleX(-1) rotate(-6deg); }
+  60%  { transform: translate3d(-96px, -4px, 0) scaleX(-1) rotate(6deg); }
+  88%  { opacity: var(--fish-op, 0.68); }
+  100% { transform: translate3d(-165px, 2px, 0) scaleX(-1) rotate(-4deg); opacity: 0; }
 }
 
 @keyframes waveSeamless {
@@ -3239,6 +3290,82 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
   flex-shrink: 0;
 }
 
+/* Tour Intro Welcome Modal */
+.modal--tour-intro {
+  max-width: 400px;
+  gap: 0.85rem;
+}
+
+.tour-intro__mission {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+.tour-intro__legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  border-top: 1px solid var(--divider);
+  border-bottom: 1px solid var(--divider);
+  padding-block: 0.8rem;
+}
+
+.tour-intro__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.68rem;
+}
+
+.tour-intro__item strong {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+  margin-bottom: 0.1rem;
+}
+
+.tour-intro__item p {
+  margin: 0;
+  font-size: 0.77rem;
+  line-height: 1.42;
+  color: var(--ink-muted);
+}
+
+.tour-intro__icon {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 0.08rem;
+}
+
+.tour-intro__icon--waste {
+  background: rgba(248, 250, 252, 0.1);
+  color: var(--ink-primary);
+}
+
+.tour-intro__icon--co2 {
+  background: rgba(43, 182, 154, 0.2);
+  color: var(--brand-bright);
+}
+
+.tour-intro__icon--water {
+  background: rgba(92, 200, 230, 0.2);
+  color: var(--sem-water);
+}
+
+.tour-intro__actions {
+  margin-top: 0.1rem;
+}
+
 /* Interactive Spotlight Guided Tour */
 .tour-overlay {
   position: fixed;
@@ -3359,7 +3486,7 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  .ambient-orb, .hero-water-svg-full, .hero-tree-svg, .vapor-line, .trend-line, .trend-area, .trend-dot, .trend-halo, .fx-leaf {
+  .ambient-orb, .hero-water-svg-full, .water-fish, .hero-tree-svg, .vapor-line, .trend-line, .trend-area, .trend-dot, .trend-halo, .fx-leaf {
     animation: none !important;
   }
 }
