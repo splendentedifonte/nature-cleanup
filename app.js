@@ -3987,8 +3987,8 @@ function updateHeroTrio({
 
   // Sinistra: Acqua protetta con onda fluida sempre visibile (max 82% così la cresta resta sempre in moto)
   const target = getCompensationTarget();
-  const baseGoal = isCommunity ? 10000 : target.waterLiters;
-  const goal = isCommunity ? baseGoal * Math.max(1, participantCount) : baseGoal;
+  const communityGoals = isCommunity ? getCommunityMediumGoals() : null;
+  const goal = isCommunity ? communityGoals.waterLiters : target.waterLiters;
   const waterPct = stats.totalWater > 0
     ? Math.min(84, Math.max(20, Math.round((stats.totalWater / goal) * 84)))
     : 12;
@@ -4004,7 +4004,7 @@ function updateHeroTrio({
   // Destra: Albero CO2e dinamico (nessun '+' quando evitata; '−' solo se emessa)
   const isNeg = netCo2 < 0;
   const treeGoal = isCommunity
-    ? DEFAULT_CO2_TREE_GOAL_KG * Math.max(1, participantCount)
+    ? communityGoals.co2Kg
     : target.co2Kg;
   const treeRatio = isNeg ? 0 : Math.max(0, Math.min(1, netCo2 / Math.max(1, treeGoal)));
   const treeGrowth = (0.76 + treeRatio * 0.34).toFixed(3);
@@ -4021,14 +4021,34 @@ function updateHeroTrio({
     : `${formatInt(stats.eq.carKmAvoided)} km auto`;
 }
 
-function getCommunityScaleParticipants(stats) {
-  const inPeriod = Number(stats?.participantCount) || 0;
-  if (inPeriod > 0) return inPeriod;
+function getCommunityRegisteredCount() {
   const allUsers = new Set();
   for (const c of state.cleanups) {
     if (c.nome) allUsers.add(c.nome.trim().toLowerCase());
   }
+  for (const r of state.reports) {
+    if (r.utente) allUsers.add(r.utente.trim().toLowerCase());
+  }
+  if (state.auth?.nome) {
+    allUsers.add(state.auth.nome.trim().toLowerCase());
+  }
   return Math.max(1, allUsers.size);
+}
+
+function getCommunityMediumGoals() {
+  const memberCount = getCommunityRegisteredCount();
+  const fallbackMedium = DIFFICULTY_META.medium.fallbackCo2;
+  const myMedium = getCompensationTarget('medium');
+  const myShare = state.auth?.nome && myMedium.hasProfile ? myMedium.co2Kg : fallbackMedium;
+  const co2Kg = Math.max(fallbackMedium, Math.round(myShare + (memberCount - 1) * fallbackMedium));
+  const waterLiters = roundReadableLiters(co2Kg * 75);
+  return { memberCount, co2Kg, waterLiters };
+}
+
+function getCommunityScaleParticipants(stats) {
+  const inPeriod = Number(stats?.participantCount) || 0;
+  if (inPeriod > 0) return inPeriod;
+  return getCommunityRegisteredCount();
 }
 
 function formatGlobalCleanupDuration(days) {
@@ -4062,8 +4082,9 @@ function buildMotivationQuotes(records, stats, { isCommunity = false, participan
 
   // 1. Traguardo / Community (quando si supera il 50% o il 100% dell'obiettivo annuale)
   if (isCommunity) {
-    const groupKgGoal = Math.max(1, participantCount) * SINGLE_KG_GOAL_ANNUAL;
-    const pct = Math.round((stats.totalKg / groupKgGoal) * 100);
+    const groupGoals = getCommunityMediumGoals();
+    const netCo2 = calculateNetImpact({ co2Kg: stats.totalCo2, waterLiters: stats.totalWater, aiCalls: stats.totalAiCalls }).netCo2Kg;
+    const pct = Math.round((Math.max(0, netCo2) / Math.max(1, groupGoals.co2Kg)) * 100);
     if (pct >= 100) {
       quotes.push([
         'Traguardo del gruppo centrato: ',
@@ -4202,71 +4223,85 @@ function pickNiceScale(raw) {
   return Math.ceil(raw / 10000) * 10000;
 }
 
-function pickCityRoute(km) {
-  // Tracciati stilizzati che seguono la curva geografica reale in viewBox 320x124
-  if (km <= 570) {
-    return {
-      from: 'Milano',
-      to: 'Roma',
-      dist: 570,
-      // Dorsale A1: da Milano verso est (Bologna/Firenze) poi giù a Roma
-      path: 'M 64 26 C 122 20, 174 28, 204 48 C 224 62, 232 82, 254 98',
-      fromLbl: { x: 54, y: 29, anchor: 'end' },
-      toLbl: { x: 264, y: 102, anchor: 'start' }
-    };
+const JOURNEY_STOPS = [
+  { name: 'Milano',    km: 0 },
+  { name: 'Roma',      km: 570 },
+  { name: 'Palermo',   km: 1000 },
+  { name: 'Atene',     km: 1600 },
+  { name: 'Reykjavik', km: 2800 },
+  { name: 'New York',  km: 6900 }
+];
+
+const JOURNEY_LAYOUTS = {
+  // 2 tappe: Milano -> Roma (Dorsale A1)
+  2: {
+    path: 'M 48 30 C 114 20, 174 28, 212 54 C 236 70, 250 86, 272 96',
+    ratios: [0, 1],
+    labelSides: [1, -1]
+  },
+  // 3 tappe: Milano -> Roma -> Palermo (dorsale italiana)
+  3: {
+    path: 'M 38 30 C 98 20, 148 32, 184 58 C 222 84, 248 96, 282 92',
+    ratios: [0, 0.52, 1],
+    labelSides: [1, -1, 1]
+  },
+  // 4 tappe: Milano -> Roma -> Palermo -> Atene
+  4: {
+    path: 'M 32 34 C 86 18, 118 88, 172 82 C 224 76, 244 26, 288 42',
+    ratios: [0, 0.34, 0.67, 1],
+    labelSides: [1, -1, 1, -1]
+  },
+  // 5 tappe: Milano -> ... -> Reykjavik
+  5: {
+    path: 'M 30 76 C 68 24, 112 24, 148 68 C 184 108, 228 96, 290 38',
+    ratios: [0, 0.25, 0.50, 0.75, 1],
+    labelSides: [1, -1, 1, 1, -1]
+  },
+  // 6 tappe: Milano -> ... -> New York
+  6: {
+    path: 'M 28 78 C 58 24, 94 24, 126 72 C 158 110, 194 100, 226 54 C 250 24, 272 28, 292 64',
+    ratios: [0, 0.20, 0.40, 0.60, 0.80, 1],
+    labelSides: [1, -1, 1, 1, -1, 1]
   }
-  if (km <= 1000) {
-    return {
-      from: 'Milano',
-      to: 'Palermo',
-      dist: 1000,
-      // A1 + A2 lungo la dorsale appenninica fino in Calabria, poi verso Palermo
-      path: 'M 62 20 C 124 18, 176 28, 208 48 C 244 70, 258 92, 236 102 C 216 110, 190 106, 168 100',
-      fromLbl: { x: 52, y: 24, anchor: 'end' },
-      toLbl: { x: 158, y: 104, anchor: 'end' }
-    };
+};
+
+function getProgressiveJourney(km) {
+  const safeKm = Math.max(0, Number(km) || 0);
+  let nextIdx = JOURNEY_STOPS.findIndex((s) => s.km > safeKm);
+  if (nextIdx === -1) nextIdx = JOURNEY_STOPS.length - 1;
+  if (nextIdx < 1) nextIdx = 1;
+
+  const stops = JOURNEY_STOPS.slice(0, nextIdx + 1);
+  const layout = JOURNEY_LAYOUTS[stops.length];
+  const ratios = layout.ratios;
+
+  // Interpola la posizione dell'auto nel segmento corrente lungo la curva
+  let progressRatio = 1;
+  if (safeKm < stops[stops.length - 1].km) {
+    for (let i = 0; i < stops.length - 1; i++) {
+      const a = stops[i];
+      const b = stops[i + 1];
+      if (safeKm >= a.km && safeKm <= b.km) {
+        const span = Math.max(1, b.km - a.km);
+        const t = (safeKm - a.km) / span;
+        progressRatio = ratios[i] + t * (ratios[i + 1] - ratios[i]);
+        break;
+      }
+    }
   }
-  if (km <= 1600) {
-    return {
-      from: 'Milano',
-      to: 'Atene',
-      dist: 1600,
-      // Da Milano lungo l'arco adriatico/balcanico verso Atene
-      path: 'M 52 24 C 108 20, 158 34, 198 54 C 234 72, 256 84, 272 96',
-      fromLbl: { x: 44, y: 28, anchor: 'end' },
-      toLbl: { x: 272, y: 115, anchor: 'middle' }
-    };
-  }
-  if (km <= 3000) {
-    return {
-      from: 'Milano',
-      to: 'Reykjavik',
-      dist: 2800,
-      // Da sud-est (Milano) ad arco verso nord-ovest (Reykjavik)
-      path: 'M 258 98 C 210 88, 162 72, 120 52 C 90 38, 72 30, 56 28',
-      fromLbl: { x: 258, y: 116, anchor: 'middle' },
-      toLbl: { x: 56, y: 15, anchor: 'start' }
-    };
-  }
-  if (km <= 6900) {
-    return {
-      from: 'Roma',
-      to: 'New York',
-      dist: 6900,
-      // Rotta atlantica verso ovest
-      path: 'M 268 78 C 214 28, 118 24, 52 72',
-      fromLbl: { x: 268, y: 98, anchor: 'middle' },
-      toLbl: { x: 52, y: 92, anchor: 'middle' }
-    };
-  }
+
   return {
-    from: 'Milano',
-    to: 'Tokyo',
-    dist: 9700,
-    // Rotta trans-eurasiatica verso est
-    path: 'M 52 74 C 118 24, 214 24, 268 72',
-    fromLbl: { x: 52, y: 94, anchor: 'middle' },
-    toLbl: { x: 268, y: 92, anchor: 'middle' }
+    path: layout.path,
+    ratios,
+    labelSides: layout.labelSides,
+    progressRatio: Math.max(0, Math.min(1, progressRatio)),
+    stops: stops.map((s, idx) => ({
+      ...s,
+      ratio: ratios[idx],
+      reached: safeKm >= s.km,
+      isFirst: idx === 0,
+      isLast: idx === stops.length - 1
+    }))
   };
 }
 
@@ -4333,18 +4368,30 @@ function renderVisualEquivalences(stats) {
     return;
   }
 
-  // tab === 'car'
+  // tab === 'car' — unico viaggio progressivo a tappe cumulative da Milano
   const net = calculateNetImpact({ co2Kg: stats.totalCo2, waterLiters: stats.totalWater, aiCalls: stats.totalAiCalls });
   const km = net.netCo2Kg > 0 ? Math.max(0, Math.round(stats.eq.carKmAvoided || 0)) : 0;
   els.equivHeadlineStat.textContent = `${formatInt(km)} km`;
-  const route = pickCityRoute(km);
-  const ratio = route.dist > 0 ? Math.max(0, Math.min(1, km / route.dist)) : 0;
-  const reachedEnd = ratio >= 0.999;
+  const journey = getProgressiveJourney(km);
+  const ratio = journey.progressRatio;
+  const compactCls = journey.stops.length >= 5 ? ' equiv-route-city--compact' : '';
+  const ariaStops = journey.stops.map((s) => s.name).join(' – ');
+
+  const stopsMarkup = journey.stops.map((s, idx) => {
+    const pinCls = s.reached ? 'equiv-route-pin equiv-route-pin--active' : 'equiv-route-pin';
+    const r = s.reached ? 4.8 : 4.2;
+    const lblCls = `equiv-route-city${compactCls} ${s.reached ? 'equiv-route-city--done' : 'equiv-route-city--todo'}`;
+    const anchor = s.isFirst ? 'start' : (s.isLast ? 'end' : 'middle');
+    return `
+      <circle class="${pinCls}" data-stop-pin="${idx}" cx="0" cy="0" r="${r}"/>
+      <text class="${lblCls}" data-stop-lbl="${idx}" x="0" y="0" text-anchor="${anchor}">${s.name}</text>
+    `;
+  }).join('');
 
   stage.innerHTML = `
     <p class="equiv-headline">Come evitare <strong class="tnum nowrap">${formatInt(km)} km</strong> in auto (<span class="tnum nowrap">${formatCo2Delta(net.netCo2Kg)}</span>).</p>
     <div class="equiv-route">
-      <svg class="equiv-route-svg" viewBox="0 0 320 124" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Tratta ${route.from} – ${route.to}">
+      <svg class="equiv-route-svg" viewBox="0 0 320 124" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Viaggio progressivo: ${ariaStops}">
         <defs>
           <linearGradient id="equivRouteGrad" x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stop-color="#1f927b"/>
@@ -4352,16 +4399,13 @@ function renderVisualEquivalences(stats) {
             <stop offset="100%" stop-color="#5eead4"/>
           </linearGradient>
         </defs>
-        <path class="equiv-route-bed" d="${route.path}"/>
-        <path class="equiv-route-bg-line" d="${route.path}"/>
-        <path class="equiv-route-fill" d="${route.path}"/>
-        <circle class="equiv-route-pin equiv-route-pin--active" data-route-start cx="0" cy="0" r="4.5"/>
-        <circle class="equiv-route-pin ${reachedEnd ? 'equiv-route-pin--active' : ''}" data-route-end cx="0" cy="0" r="4.5"/>
-        <text class="equiv-route-city" x="${route.fromLbl.x}" y="${route.fromLbl.y}" text-anchor="${route.fromLbl.anchor}">${route.from}</text>
-        <text class="equiv-route-city" x="${route.toLbl.x}" y="${route.toLbl.y}" text-anchor="${route.toLbl.anchor}">${route.to}</text>
+        <path class="equiv-route-bed" d="${journey.path}"/>
+        <path class="equiv-route-bg-line" d="${journey.path}"/>
+        <path class="equiv-route-fill" d="${journey.path}"/>
+        ${stopsMarkup}
         <g class="equiv-route-car-g" data-route-car>
-          <circle cx="0" cy="0" r="10.5" fill="#5eead4" stroke="#081e22" stroke-width="2"/>
-          <g class="equiv-route-car-icon" transform="translate(-7 -7) scale(0.583)" fill="none" stroke="#051c1d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="0" cy="0" r="10" fill="#5eead4" stroke="#081e22" stroke-width="2"/>
+          <g class="equiv-route-car-icon" transform="translate(-6.5 -6.5) scale(0.54)" fill="none" stroke="#051c1d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
             <path d="M5 17h14v-5l-2-5H7l-2 5v5Z"/>
             <circle cx="7.5" cy="17.5" r="1.6"/>
             <circle cx="16.5" cy="17.5" r="1.6"/>
@@ -4372,16 +4416,27 @@ function renderVisualEquivalences(stats) {
   `;
 
   const fillPath = stage.querySelector('.equiv-route-fill');
-  const startPin = stage.querySelector('[data-route-start]');
-  const endPin = stage.querySelector('[data-route-end]');
   const carG = stage.querySelector('[data-route-car]');
   if (fillPath && typeof fillPath.getTotalLength === 'function') {
     const len = fillPath.getTotalLength();
     if (len > 0) {
-      const pStart = fillPath.getPointAtLength(0);
-      const pEnd = fillPath.getPointAtLength(len);
-      if (startPin) { startPin.setAttribute('cx', pStart.x.toFixed(1)); startPin.setAttribute('cy', pStart.y.toFixed(1)); }
-      if (endPin) { endPin.setAttribute('cx', pEnd.x.toFixed(1)); endPin.setAttribute('cy', pEnd.y.toFixed(1)); }
+      journey.stops.forEach((s, idx) => {
+        const pt = fillPath.getPointAtLength(len * s.ratio);
+        const pin = stage.querySelector(`[data-stop-pin="${idx}"]`);
+        const lbl = stage.querySelector(`[data-stop-lbl="${idx}"]`);
+        if (pin) {
+          pin.setAttribute('cx', pt.x.toFixed(1));
+          pin.setAttribute('cy', pt.y.toFixed(1));
+        }
+        if (lbl) {
+          const side = journey.labelSides[idx] || 1;
+          const lx = s.isFirst ? Math.max(8, pt.x - 4) : (s.isLast ? Math.min(312, pt.x + 4) : pt.x);
+          const rawLy = side > 0 ? pt.y + 18 : pt.y - 12;
+          const ly = Math.max(13, Math.min(116, rawLy));
+          lbl.setAttribute('x', lx.toFixed(1));
+          lbl.setAttribute('y', ly.toFixed(1));
+        }
+      });
 
       const placeAt = (r) => {
         const dist = len * r;
@@ -4393,11 +4448,11 @@ function renderVisualEquivalences(stats) {
         const p1 = fillPath.getPointAtLength(d1);
         const p2 = fillPath.getPointAtLength(Math.min(len, d1 + 1.5));
         let angle = Math.atan2(p2.y - p1.y, p2.x - p1.x) * (180 / Math.PI);
-        const flipY = angle > 90 || angle < -90 ? -1 : 1;
-        if (flipY === -1) angle += 180;
+        const flipX = angle > 90 || angle < -90;
+        if (flipX) angle += 180;
         const iconG = carG.querySelector('.equiv-route-car-icon');
         if (iconG) {
-          iconG.setAttribute('transform', flipY === -1 ? 'scale(-1 1) translate(-7 -7) scale(0.583)' : 'translate(-7 -7) scale(0.583)');
+          iconG.setAttribute('transform', flipX ? 'scale(-1 1) translate(-6.5 -6.5) scale(0.54)' : 'translate(-6.5 -6.5) scale(0.54)');
         }
         carG.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${angle.toFixed(1)})`);
       };
@@ -4526,7 +4581,6 @@ function launchPaperBoat(containerEl) {
     }
 
     if (isComplete) {
-      soundFx.playKalimbaArpeggio();
       spawnRiverCelebration(containerEl, p);
       const fadeStart = performance.now();
       const tickEnd = (tn) => {
@@ -4654,32 +4708,45 @@ function renderRiverProgress(containerEl, rawPct, { idPrefix = 'fp', tone = 'tea
   }
 }
 
-function renderCommunityGoalsCard(stats) {
-  const activeN = getCommunityScaleParticipants(stats);
-  const singleKg = SINGLE_KG_GOAL_ANNUAL;
-  const groupKgGoal = activeN * singleKg;
-  const kgRawPct = (stats.totalKg / groupKgGoal) * 100;
-  const kgClamped = Math.max(0, Math.min(100, Math.round(kgRawPct)));
+function setLinearProgressBar(barEl, rawPct) {
+  if (!barEl) return;
+  const clamped = Math.max(0, Math.min(100, Number(rawPct) || 0));
+  barEl.setAttribute('aria-valuenow', String(Math.round(clamped)));
+  const fill = barEl.querySelector('.linear-progress__fill');
+  if (fill) {
+    fill.style.width = `${clamped.toFixed(1)}%`;
+  }
+}
 
-  const singleWater = 10000;
-  const groupWaterGoal = activeN * singleWater;
-  const waterRawPct = (stats.totalWater / groupWaterGoal) * 100;
+function renderCommunityGoalsCard(stats) {
+  const { memberCount, co2Kg: groupCo2Goal, waterLiters: groupWaterGoal } = getCommunityMediumGoals();
+  const netCo2 = calculateNetImpact({
+    co2Kg: stats.totalCo2,
+    waterLiters: stats.totalWater,
+    aiCalls: stats.totalAiCalls
+  }).netCo2Kg;
+
+  const co2RawPct = (Math.max(0, netCo2) / Math.max(1, groupCo2Goal)) * 100;
+  const co2Clamped = Math.max(0, Math.min(100, Math.round(co2RawPct)));
+
+  const waterRawPct = (stats.totalWater / Math.max(1, groupWaterGoal)) * 100;
   const waterClamped = Math.max(0, Math.min(100, Math.round(waterRawPct)));
 
-  els.communityGoalsScaleBadge.textContent = `${activeN} ${activeN === 1 ? 'attivo' : 'attivi'}`;
+  const membersWord = memberCount === 1 ? 'iscritto' : 'iscritti';
+  els.communityGoalsScaleBadge.textContent = `${memberCount} ${membersWord}`;
 
-  els.communityGoalKgPct.textContent = `${kgRawPct >= 100 ? Math.round(kgRawPct) : kgClamped}%`;
-  renderRiverProgress(els.communityGoalKgBar, kgRawPct, { idPrefix: 'comm-kg', tone: 'teal' });
+  els.communityGoalKgPct.textContent = `${co2RawPct >= 100 ? Math.round(co2RawPct) : co2Clamped}%`;
+  setLinearProgressBar(els.communityGoalKgBar, co2RawPct);
   els.communityGoalKgSub.textContent =
-    `${formatKg(stats.totalKg)} raccolti · Obiettivo gruppo: ${activeN} × ${formatInt(singleKg)} kg = ${formatInt(groupKgGoal)} kg`;
+    `${formatCo2Delta(netCo2, { smart: true })} · Obiettivo gruppo: somma modalità Medium di ${memberCount} ${membersWord} (${formatTonnesOrKgCo2(groupCo2Goal)})`;
 
   els.communityGoalWaterPct.textContent = `${waterRawPct >= 100 ? Math.round(waterRawPct) : waterClamped}%`;
-  renderRiverProgress(els.communityGoalWaterBar, waterRawPct, { idPrefix: 'comm-water', tone: 'water' });
+  setLinearProgressBar(els.communityGoalWaterBar, waterRawPct);
   els.communityGoalWaterSub.textContent =
-    `~${formatLiters(stats.totalWater)} protetti · Obiettivo gruppo: ${activeN} × ${formatLitersFull(singleWater)} = ${formatLitersFull(groupWaterGoal)}`;
+    `~${formatWaterDisplay(stats.totalWater)} protetti · Obiettivo gruppo: ~${formatWaterDisplay(groupWaterGoal)} (somma modalità Medium di ${memberCount} ${membersWord})`;
 
-  if (kgRawPct >= 100) {
-    triggerGoalCelebrationOnce(`community-kg-${state.impactTimeFilter}`, els.communityGoalsCard);
+  if (co2RawPct >= 100) {
+    triggerGoalCelebrationOnce(`community-co2-${state.impactTimeFilter}`, els.communityGoalsCard);
   }
   if (waterRawPct >= 100) {
     triggerGoalCelebrationOnce(`community-water-${state.impactTimeFilter}`, els.communityGoalsCard);

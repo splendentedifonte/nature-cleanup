@@ -34,7 +34,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=21">
+  <link rel="stylesheet" href="./styles.css?v=22">
 </head>
 <body>
   <!-- Sfondo atmosferico botanico/lagunare -->
@@ -941,10 +941,12 @@
             <div class="group-goals-stack">
               <div class="group-goal-item">
                 <div class="group-goal-item__head">
-                  <span class="group-goal-item__label">Rifiuti rimossi</span>
+                  <span class="group-goal-item__label">Compensazione CO₂e</span>
                   <strong id="community-goal-kg-pct" class="footprint-progress-pct tnum">0%</strong>
                 </div>
-                <div class="river-progress" role="progressbar" id="community-goal-kg-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Obiettivo rifiuti gruppo"></div>
+                <div class="linear-progress" role="progressbar" id="community-goal-kg-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Obiettivo CO₂e gruppo">
+                  <div class="linear-progress__fill linear-progress__fill--teal" style="width: 0%;"></div>
+                </div>
                 <p id="community-goal-kg-sub" class="group-goal-item__sub tnum"></p>
               </div>
 
@@ -953,7 +955,9 @@
                   <span class="group-goal-item__label">Acqua protetta</span>
                   <strong id="community-goal-water-pct" class="footprint-progress-pct tnum">0%</strong>
                 </div>
-                <div class="river-progress" role="progressbar" id="community-goal-water-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Obiettivo acqua gruppo"></div>
+                <div class="linear-progress" role="progressbar" id="community-goal-water-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Obiettivo acqua gruppo">
+                  <div class="linear-progress__fill linear-progress__fill--water" style="width: 0%;"></div>
+                </div>
                 <p id="community-goal-water-sub" class="group-goal-item__sub tnum"></p>
               </div>
             </div>
@@ -987,7 +991,7 @@
            ================================================================== -->
       <section id="view-map" class="map-view" aria-label="Mappa completa" hidden>
         <div id="map-floating-filters" class="map-floating-filters" role="group" aria-label="Filtri mappa">
-          <button type="button" id="map-filter-cleanups" class="map-filter-pill" aria-pressed="true">
+          <button type="button" id="map-filter-cleanups" class="map-filter-pill map-filter-pill--cleanups" aria-pressed="true">
             <span class="map-filter-dot map-filter-dot--cleanup" aria-hidden="true"></span>
             <span>Raccolte</span>
           </button>
@@ -995,7 +999,7 @@
             <span class="map-filter-dot map-filter-dot--open" aria-hidden="true"></span>
             <span>Segnalazioni aperte</span>
           </button>
-          <button type="button" id="map-filter-resolved" class="map-filter-pill" aria-pressed="true">
+          <button type="button" id="map-filter-resolved" class="map-filter-pill map-filter-pill--resolved" aria-pressed="true">
             <span class="map-filter-dot map-filter-dot--resolved" aria-hidden="true"></span>
             <span>Risolte</span>
           </button>
@@ -1434,6 +1438,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=21"></script>
+  <script type="module" src="./app.js?v=22"></script>
 </body>
 </html>
