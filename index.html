@@ -34,7 +34,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=18">
+  <link rel="stylesheet" href="./styles.css?v=19">
 </head>
 <body>
   <!-- Sfondo atmosferico botanico/lagunare -->
@@ -789,6 +789,61 @@
           </div>
         </div>
 
+        <!-- La mia impronta annuale (subito sotto la Hero Card nella vista Io) -->
+        <div id="personal-footprint-card" class="card card--footprint">
+          <div class="card__header">
+            <h2 class="card__title">La mia impronta</h2>
+          </div>
+
+          <div id="footprint-empty-state" class="footprint-empty">
+            <p class="footprint-empty__text">
+              Stima la tua impronta annuale in 1 minuto e confronta la quota hobby/extra con la CO₂e evitata quest'anno.
+            </p>
+            <button type="button" id="btn-open-footprint-start" class="btn btn--primary btn--sm btn--full">
+              Calcola la mia impronta
+            </button>
+          </div>
+
+          <div id="footprint-filled-state" hidden>
+            <div class="footprint-kpis">
+              <div class="footprint-kpi footprint-kpi--total">
+                <span class="footprint-kpi__label">Impronta totale</span>
+                <strong id="footprint-total-val" class="footprint-kpi__value tnum">0 kg CO₂e / anno</strong>
+                <span class="footprint-kpi__sub">Contesto annuale</span>
+              </div>
+              <div class="footprint-kpi footprint-kpi--comp">
+                <span class="footprint-kpi__label">Quota hobby &amp; extra</span>
+                <strong id="footprint-comp-val" class="footprint-kpi__value tnum">0 kg CO₂e / anno</strong>
+                <span class="footprint-kpi__sub">Compensabile</span>
+              </div>
+            </div>
+
+            <div class="footprint-progress-box">
+              <div class="footprint-progress-head">
+                <span id="footprint-progress-label" class="footprint-progress-label">Compensazione anno corrente</span>
+                <strong id="footprint-progress-pct" class="footprint-progress-pct tnum">0%</strong>
+              </div>
+              <div class="river-progress" role="progressbar" id="footprint-progress-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="footprint-progress-label"></div>
+              <p id="footprint-progress-detail" class="footprint-progress-detail tnum"></p>
+            </div>
+
+            <button type="button" id="btn-toggle-footprint-details" class="footprint-details-toggle" aria-expanded="false" aria-controls="footprint-details-panel">
+              <span>Vedi dettaglio voci</span>
+              <svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+            <div id="footprint-details-panel" class="footprint-details-panel" hidden>
+              <p id="footprint-meta-line" class="footprint-meta-line"></p>
+              <div id="footprint-breakdown-list" class="footprint-breakdown"></div>
+            </div>
+
+            <div class="footprint-card-actions">
+              <button type="button" id="btn-open-footprint-update" class="btn btn--secondary btn--sm btn--full">
+                Aggiorna impronta
+              </button>
+            </div>
+          </div>
+        </div>
+
         <!-- Frase motivazionale dinamica sui dati reali -->
         <button type="button" id="impact-motivation-card" class="motivation-card" aria-label="Frase motivazionale, tocca per leggere la successiva">
           <span class="motivation-card__icon" aria-hidden="true">
@@ -848,63 +903,6 @@
 
         <!-- Slot specifico: IO (privato) -->
         <div id="impact-me-slot">
-          <!-- La mia impronta annuale (privata, senza badge ridondanti né cornici annidate) -->
-          <div id="personal-footprint-card" class="card card--footprint">
-            <div class="card__header">
-              <h2 class="card__title">La mia impronta</h2>
-            </div>
-
-            <div id="footprint-empty-state" class="footprint-empty">
-              <p class="footprint-empty__text">
-                Stima la tua impronta annuale in 1 minuto e confronta la quota hobby/extra con la CO₂e evitata quest'anno.
-              </p>
-              <button type="button" id="btn-open-footprint-start" class="btn btn--primary btn--sm btn--full">
-                Calcola la mia impronta
-              </button>
-            </div>
-
-            <div id="footprint-filled-state" hidden>
-              <div class="footprint-kpis">
-                <div class="footprint-kpi footprint-kpi--total">
-                  <span class="footprint-kpi__label">Impronta totale</span>
-                  <strong id="footprint-total-val" class="footprint-kpi__value tnum">0 kg CO₂e / anno</strong>
-                  <span class="footprint-kpi__sub">Contesto annuale</span>
-                </div>
-                <div class="footprint-kpi footprint-kpi--comp">
-                  <span class="footprint-kpi__label">Quota hobby &amp; extra</span>
-                  <strong id="footprint-comp-val" class="footprint-kpi__value tnum">0 kg CO₂e / anno</strong>
-                  <span class="footprint-kpi__sub">Compensabile</span>
-                </div>
-              </div>
-
-              <div class="footprint-progress-box">
-                <div class="footprint-progress-head">
-                  <span id="footprint-progress-label" class="footprint-progress-label">Compensazione anno corrente</span>
-                  <strong id="footprint-progress-pct" class="footprint-progress-pct tnum">0%</strong>
-                </div>
-                <div class="footprint-progress-bar" role="progressbar" id="footprint-progress-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="footprint-progress-label">
-                  <div id="footprint-progress-fill" class="footprint-progress-bar__fill" style="width: 0%;"></div>
-                </div>
-                <p id="footprint-progress-detail" class="footprint-progress-detail tnum"></p>
-              </div>
-
-              <button type="button" id="btn-toggle-footprint-details" class="footprint-details-toggle" aria-expanded="false" aria-controls="footprint-details-panel">
-                <span>Vedi dettaglio voci</span>
-                <svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
-              <div id="footprint-details-panel" class="footprint-details-panel" hidden>
-                <p id="footprint-meta-line" class="footprint-meta-line"></p>
-                <div id="footprint-breakdown-list" class="footprint-breakdown"></div>
-              </div>
-
-              <div class="footprint-card-actions">
-                <button type="button" id="btn-open-footprint-update" class="btn btn--secondary btn--sm btn--full">
-                  Aggiorna impronta
-                </button>
-              </div>
-            </div>
-          </div>
-
           <!-- Storico Personale -->
           <div class="card">
             <div class="card__header">
@@ -956,9 +954,7 @@
                   <span class="group-goal-item__label">Rifiuti rimossi</span>
                   <strong id="community-goal-kg-pct" class="footprint-progress-pct tnum">0%</strong>
                 </div>
-                <div class="footprint-progress-bar" role="progressbar" id="community-goal-kg-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Obiettivo rifiuti gruppo">
-                  <div id="community-goal-kg-fill" class="footprint-progress-bar__fill" style="width: 0%;"></div>
-                </div>
+                <div class="river-progress" role="progressbar" id="community-goal-kg-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Obiettivo rifiuti gruppo"></div>
                 <p id="community-goal-kg-sub" class="group-goal-item__sub tnum"></p>
               </div>
 
@@ -967,9 +963,7 @@
                   <span class="group-goal-item__label">Acqua protetta</span>
                   <strong id="community-goal-water-pct" class="footprint-progress-pct tnum">0%</strong>
                 </div>
-                <div class="footprint-progress-bar" role="progressbar" id="community-goal-water-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Obiettivo acqua gruppo">
-                  <div id="community-goal-water-fill" class="footprint-progress-bar__fill footprint-progress-bar__fill--water" style="width: 0%;"></div>
-                </div>
+                <div class="river-progress" role="progressbar" id="community-goal-water-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Obiettivo acqua gruppo"></div>
                 <p id="community-goal-water-sub" class="group-goal-item__sub tnum"></p>
               </div>
             </div>
@@ -1448,6 +1442,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=18"></script>
+  <script type="module" src="./app.js?v=19"></script>
 </body>
 </html>

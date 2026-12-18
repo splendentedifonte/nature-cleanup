@@ -400,7 +400,6 @@ const els = {
   footprintProgressLabel: $('footprint-progress-label'),
   footprintProgressPct: $('footprint-progress-pct'),
   footprintProgressBar: $('footprint-progress-bar'),
-  footprintProgressFill: $('footprint-progress-fill'),
   footprintProgressDetail: $('footprint-progress-detail'),
   btnToggleFootprintDetails: $('btn-toggle-footprint-details'),
   footprintDetailsPanel: $('footprint-details-panel'),
@@ -442,11 +441,9 @@ const els = {
   communityGoalsScaleBadge: $('community-goals-scale-badge'),
   communityGoalKgPct: $('community-goal-kg-pct'),
   communityGoalKgBar: $('community-goal-kg-bar'),
-  communityGoalKgFill: $('community-goal-kg-fill'),
   communityGoalKgSub: $('community-goal-kg-sub'),
   communityGoalWaterPct: $('community-goal-water-pct'),
   communityGoalWaterBar: $('community-goal-water-bar'),
-  communityGoalWaterFill: $('community-goal-water-fill'),
   communityGoalWaterSub: $('community-goal-water-sub'),
   communityMembersCount: $('community-members-count'),
   communityContributorsList: $('community-contributors-list'),
@@ -540,6 +537,14 @@ function formatCo2Delta(savedKg, { unit = 'kg CO₂e', smart = false } = {}) {
     ? formatCo2Smart(Math.abs(n), { signed: false })
     : formatCo2(Math.abs(n), { signed: false, unit });
   return `${sign}${raw}`;
+}
+
+// Formatta l'acqua con punto delle migliaia (es. "4.393 L") e senza "+" senza doppio segno
+function formatWaterDisplay(litersValue) {
+  const n = Number(litersValue) || 0;
+  const raw = formatWaterSmart(Math.abs(n), { signed: false });
+  const grouped = raw.replace(/^(\d{4,})(?=\s|,|$)/, (m) => m.replace(/\B(?=(\d{3})+(?!\d))/g, '.'));
+  return n < -1e-6 ? `−${grouped}` : grouped;
 }
 
 function escapeHtml(str) {
@@ -2672,17 +2677,17 @@ const TOUR_STEPS = [
     page: 'Impatto',
     view: 'impact',
     scope: 'me',
-    selector: '#impact-trend-card',
-    title: 'Grafico Andamento',
-    body: 'Osserva l’andamento nel periodo scelto cambiando metrica in basso tra chili, CO₂e, acqua e uscite.'
+    selector: '#personal-footprint-card',
+    title: 'Impronta e partecipanti',
+    body: 'Qui aggiorni la tua impronta annuale privata; nella vista Community trovi invece gli obiettivi e i partecipanti del gruppo.'
   },
   {
     page: 'Impatto',
     view: 'impact',
     scope: 'me',
-    selector: '#personal-footprint-card',
-    title: 'Impronta e partecipanti',
-    body: 'Qui aggiorni la tua impronta annuale privata; nella vista Community trovi invece gli obiettivi e i partecipanti del gruppo.'
+    selector: '#impact-trend-card',
+    title: 'Grafico Andamento',
+    body: 'Osserva l’andamento nel periodo scelto cambiando metrica in basso tra chili, CO₂e, acqua e uscite.'
   },
   {
     page: 'Impatto',
@@ -2875,7 +2880,7 @@ function renderNetBalancePanel({
     badgeEl.textContent = `${formatInt(calls)} analisi`;
   }
 
-  avoidedEl.textContent = `${formatCo2Delta(net.avoidedCo2Kg, { smart: true })} · ~+${formatWaterSmart(net.avoidedWaterLiters)}`;
+  avoidedEl.textContent = `${formatCo2Delta(net.avoidedCo2Kg, { smart: true })} · ~${formatWaterDisplay(net.avoidedWaterLiters)}`;
   avoidedEl.classList.toggle('ai-balance-val--positive', net.avoidedCo2Kg > 0);
   avoidedEl.classList.toggle('ai-balance-val--negative', net.avoidedCo2Kg < 0);
 
@@ -2887,7 +2892,7 @@ function renderNetBalancePanel({
     aiCostEl.textContent = `+${formatCo2Grams(net.ai.co2Grams)} · −${formatWaterMl(net.ai.waterMl)}`;
   }
 
-  netEl.textContent = `${formatCo2Delta(net.netCo2Kg, { smart: true })} · ~${formatWaterSmart(net.netWaterLiters, { signed: true })}`;
+  netEl.textContent = `${formatCo2Delta(net.netCo2Kg, { smart: true })} · ~${formatWaterDisplay(net.netWaterLiters)}`;
   netEl.classList.toggle('ai-balance-val--positive', net.netCo2Kg > 0);
   netEl.classList.toggle('ai-balance-val--negative', net.netCo2Kg < 0);
 }
@@ -4232,6 +4237,94 @@ function renderTrendChart(records, stats) {
   `;
 }
 
+const RIVER_PATH_D = 'M 18 32 C 42 12, 65 12, 89 32 C 113 52, 136 52, 160 32 C 184 12, 207 12, 231 32 C 255 52, 278 52, 302 32';
+const RIVER_MILESTONES = [
+  { pct: 25, x: 89, anchor: 'middle' },
+  { pct: 50, x: 160, anchor: 'middle' },
+  { pct: 75, x: 231, anchor: 'middle' },
+  { pct: 100, x: 300, anchor: 'end' }
+];
+
+function renderRiverProgress(containerEl, rawPct, { idPrefix = 'fp', tone = 'teal' } = {}) {
+  if (!containerEl) return;
+  const pct = Number.isFinite(Number(rawPct)) ? Math.max(0, Number(rawPct)) : 0;
+  const clamped = Math.min(100, Math.round(pct));
+  // Minimo visibile 7% allo 0% cosi il fiume non appare mai completamente secco
+  const visualRatio = Math.max(0.07, Math.min(1, pct / 100));
+  containerEl.setAttribute('aria-valuenow', String(clamped));
+
+  const gradId = `riverGrad-${idPrefix}`;
+  const maskId = `riverMask-${idPrefix}`;
+  const stops = tone === 'water'
+    ? '<stop offset="0%" stop-color="#2b82a3"/><stop offset="55%" stop-color="#5cc8e6"/><stop offset="100%" stop-color="#bae6fd"/>'
+    : '<stop offset="0%" stop-color="#1f927b"/><stop offset="50%" stop-color="#2bb69a"/><stop offset="100%" stop-color="#5eead4"/>';
+  const doneCls = tone === 'water' ? 'river-node--done-water' : 'river-node--done';
+
+  // Lunghezza approssimata iniziale (poi raffinata con getTotalLength sul DOM reale)
+  const approxLen = 315;
+  const dashOffset = (approxLen * (1 - visualRatio)).toFixed(2);
+
+  const nodesMarkup = RIVER_MILESTONES.map((m) => {
+    const done = pct >= m.pct;
+    const isFinal = m.pct === 100;
+    const cls = done ? `${doneCls}${isFinal ? ' river-node--final-done' : ''}` : 'river-node--todo';
+    const r = isFinal && done ? 5.2 : 4.2;
+    return `
+      <circle class="${cls}" data-milestone="${m.pct}" cx="${m.x}" cy="32" r="${r}"/>
+      <text class="river-label ${done ? 'river-label--done' : ''}" x="${m.x}" y="60" text-anchor="${m.anchor}">${m.pct}%</text>
+    `;
+  }).join('');
+
+  containerEl.innerHTML = `
+    <svg class="river-svg" viewBox="0 0 320 68" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <defs>
+        <linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="0%">
+          ${stops}
+        </linearGradient>
+        <mask id="${maskId}" maskUnits="userSpaceOnUse" x="0" y="0" width="320" height="68">
+          <path class="river-mask-path" d="${RIVER_PATH_D}" stroke-dasharray="${approxLen}" stroke-dashoffset="${dashOffset}"/>
+        </mask>
+      </defs>
+      <path class="river-bed-rim" d="${RIVER_PATH_D}"/>
+      <path class="river-bed" d="${RIVER_PATH_D}"/>
+      <g mask="url(#${maskId})">
+        <path class="river-fill" d="${RIVER_PATH_D}" stroke="url(#${gradId})"/>
+        <path class="river-current" d="${RIVER_PATH_D}"/>
+      </g>
+      ${nodesMarkup}
+      <circle class="river-tip-halo" cx="${(18 + 284 * visualRatio).toFixed(1)}" cy="32" r="7.5"/>
+      <circle class="river-tip" cx="${(18 + 284 * visualRatio).toFixed(1)}" cy="32" r="3.4"/>
+    </svg>
+  `;
+
+  // Calcola lunghezza reale e posizione esatta della punta e dei 4 nodi sulla curva
+  const maskPath = containerEl.querySelector('.river-mask-path');
+  const tip = containerEl.querySelector('.river-tip');
+  const halo = containerEl.querySelector('.river-tip-halo');
+  if (maskPath && typeof maskPath.getTotalLength === 'function') {
+    const len = maskPath.getTotalLength();
+    if (len > 0) {
+      maskPath.setAttribute('stroke-dasharray', len.toFixed(2));
+      maskPath.setAttribute('stroke-dashoffset', (len * (1 - visualRatio)).toFixed(2));
+      const pt = maskPath.getPointAtLength(len * visualRatio);
+      if (tip) {
+        tip.setAttribute('cx', pt.x.toFixed(2));
+        tip.setAttribute('cy', pt.y.toFixed(2));
+      }
+      if (halo) {
+        halo.setAttribute('cx', pt.x.toFixed(2));
+        halo.setAttribute('cy', pt.y.toFixed(2));
+      }
+      containerEl.querySelectorAll('[data-milestone]').forEach((nodeEl) => {
+        const mPct = Number(nodeEl.dataset.milestone) || 0;
+        const mPt = maskPath.getPointAtLength(len * (mPct / 100));
+        nodeEl.setAttribute('cx', mPt.x.toFixed(2));
+        nodeEl.setAttribute('cy', mPt.y.toFixed(2));
+      });
+    }
+  }
+}
+
 function renderCommunityGoalsCard(stats) {
   const activeN = getCommunityScaleParticipants(stats);
   const singleKg = SINGLE_KG_GOAL_ANNUAL;
@@ -4247,14 +4340,12 @@ function renderCommunityGoalsCard(stats) {
   els.communityGoalsScaleBadge.textContent = `${activeN} ${activeN === 1 ? 'attivo' : 'attivi'}`;
 
   els.communityGoalKgPct.textContent = `${kgRawPct >= 100 ? Math.round(kgRawPct) : kgClamped}%`;
-  els.communityGoalKgBar.setAttribute('aria-valuenow', String(kgClamped));
-  els.communityGoalKgFill.style.width = `${kgClamped}%`;
+  renderRiverProgress(els.communityGoalKgBar, kgRawPct, { idPrefix: 'comm-kg', tone: 'teal' });
   els.communityGoalKgSub.textContent =
     `${formatKg(stats.totalKg)} raccolti · Obiettivo gruppo: ${activeN} × ${formatInt(singleKg)} kg = ${formatInt(groupKgGoal)} kg`;
 
   els.communityGoalWaterPct.textContent = `${waterRawPct >= 100 ? Math.round(waterRawPct) : waterClamped}%`;
-  els.communityGoalWaterBar.setAttribute('aria-valuenow', String(waterClamped));
-  els.communityGoalWaterFill.style.width = `${waterClamped}%`;
+  renderRiverProgress(els.communityGoalWaterBar, waterRawPct, { idPrefix: 'comm-water', tone: 'water' });
   els.communityGoalWaterSub.textContent =
     `~${formatLiters(stats.totalWater)} protetti · Obiettivo gruppo: ${activeN} × ${formatLitersFull(singleWater)} = ${formatLitersFull(groupWaterGoal)}`;
 
@@ -4313,6 +4404,9 @@ function renderImpactView() {
 
   renderEquivalencesInto(els.impactEquivalencesList, stats);
 
+  if (els.personalFootprintCard) {
+    els.personalFootprintCard.hidden = isCommunity;
+  }
   els.impactMeSlot.hidden = isCommunity;
   els.impactCommunitySlot.hidden = !isCommunity;
 
@@ -5347,8 +5441,7 @@ function renderPersonalFootprintCard() {
     const clampedPct = Math.max(0, Math.min(100, Math.round(rawPct)));
     els.footprintProgressLabel.textContent = `Compensazione quota hobby & extra (${yearNow})`;
     els.footprintProgressPct.textContent = `${rawPct >= 100 ? Math.round(rawPct) : clampedPct}%`;
-    els.footprintProgressBar.setAttribute('aria-valuenow', String(clampedPct));
-    els.footprintProgressFill.style.width = `${clampedPct}%`;
+    renderRiverProgress(els.footprintProgressBar, rawPct, { idPrefix: 'fp', tone: 'teal' });
     els.footprintProgressDetail.textContent =
       rawPct >= 100
         ? `Obiettivo hobby & extra superato! ${formatCo2Delta(yearStats.netCo2Kg, { smart: true })} netti nel ${yearNow} su ${formatInt(compKg)} kg CO₂e.`
@@ -5360,8 +5453,7 @@ function renderPersonalFootprintCard() {
     const totalPct = totalKg > 0 ? Math.min(100, Math.round((yearStats.netCo2Kg / totalKg) * 100)) : 0;
     els.footprintProgressLabel.textContent = `Raccolte ${yearNow} vs impronta totale`;
     els.footprintProgressPct.textContent = `${totalPct}%`;
-    els.footprintProgressBar.setAttribute('aria-valuenow', String(totalPct));
-    els.footprintProgressFill.style.width = `${totalPct}%`;
+    renderRiverProgress(els.footprintProgressBar, totalKg > 0 ? (yearStats.netCo2Kg / totalKg) * 100 : 0, { idPrefix: 'fp', tone: 'teal' });
     els.footprintProgressDetail.textContent =
       `Nessuna quota hobby/extra separata: bilancio raccolte ${formatCo2Delta(yearStats.netCo2Kg, { smart: true })} nel ${yearNow}. Aggiungi i tuoi hobby per tracciare la quota compensabile.`;
   }
