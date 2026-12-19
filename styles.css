@@ -3207,11 +3207,13 @@ input[type="datetime-local"] {
 .env-fieldset { border: none; padding: 0; margin: 0; }
 .env-fieldset legend { font-size: 0.92rem; font-weight: 800; color: var(--ink-primary); margin-bottom: 0.6rem; padding: 0; }
 .env-option__label {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 8px;
   min-height: 44px;
-  padding: 0.5rem 0.7rem;
+  padding: 0.5rem 0.72rem;
   border-radius: var(--radius-md);
   border: 1px solid var(--glass-border);
   background: rgba(255, 255, 255, 0.04);
@@ -3219,12 +3221,31 @@ input[type="datetime-local"] {
   font-weight: 700;
   color: var(--ink-secondary);
   cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
+
+.env-option__icon {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+  color: currentColor;
+}
+
+.env-option__wm {
+  position: absolute;
+  right: -4px;
+  bottom: -6px;
+  width: 38px;
+  height: 38px;
+  color: currentColor;
+  opacity: 0.08;
+  pointer-events: none;
+}
+
 .env-option input:checked + .env-option__label {
-  background: rgba(43, 182, 154, 0.22);
-  border-color: var(--brand-border);
-  color: #ffffff;
-  box-shadow: var(--glow-emerald);
+  background: rgba(43, 182, 154, 0.18);
+  border-color: var(--brand-bright);
+  color: var(--brand-bright);
 }
 
 .impact-preview {
@@ -3594,6 +3615,10 @@ dialog.modal.modal--quick-float.is-closing {
 }
 
 .quick-env-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   min-height: 42px;
   padding: 0.45rem 0.75rem;
   border-radius: var(--radius-md);
@@ -5939,9 +5964,9 @@ dialog.modal.modal--tour-preview {
 }
 
 :root[data-theme="light"] .env-option input:checked + .env-option__label {
-  background: rgba(22, 143, 114, 0.14);
+  background: rgba(22, 143, 114, 0.12);
   border-color: #168F72;
-  color: #10231E;
+  color: #12785F;
 }
 
 :root[data-theme="light"] .photo-preview-box,
