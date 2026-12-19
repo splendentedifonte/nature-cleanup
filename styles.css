@@ -3975,95 +3975,206 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
   line-height: 1.4;
 }
 
-/* Species SVG Idle Micro-Animations */
+/* Articulated Species SVG Animations (joint-pinned via transform-box: view-box) */
 .sp-svg { display: block; overflow: visible; }
-.sp-gills-t { transform-box: fill-box; transform-origin: 20% 80%; animation: spGillsT 2.8s ease-in-out infinite; }
-.sp-gills-b { transform-box: fill-box; transform-origin: 20% 20%; animation: spGillsB 2.8s ease-in-out infinite; }
-.sp-tail { transform-box: fill-box; transform-origin: 95% 50%; animation: spTailWave 3s ease-in-out infinite; }
-.sp-vaquita-body { transform-box: fill-box; transform-origin: 50% 50%; animation: spVaquitaSwim 3.4s ease-in-out infinite; }
-.sp-bubble-1 { animation: spBubbleFloat 2.9s ease-in-out infinite; }
-.sp-bubble-2 { animation: spBubbleFloat 2.9s ease-in-out 1.2s infinite; }
-.sp-ibis-body { transform-box: fill-box; transform-origin: 50% 50%; animation: spIbisGlide 3.6s ease-in-out infinite; }
-.sp-ibis-wing { transform-box: fill-box; transform-origin: 45% 80%; animation: spIbisWing 3.6s ease-in-out infinite; }
-.sp-pangolin-body { transform-box: fill-box; transform-origin: 50% 70%; animation: spPangolinBreathe 3.8s ease-in-out infinite; }
-.sp-pangolin-head { transform-box: fill-box; transform-origin: 15% 50%; animation: spPangolinHead 3.8s ease-in-out infinite; }
+.sp-part { transform-box: view-box; }
 
-@keyframes spGillsT { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(8deg); } }
-@keyframes spGillsB { 0%, 100% { transform: rotate(4deg); } 50% { transform: rotate(-8deg); } }
-@keyframes spTailWave { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(5deg); } }
-@keyframes spVaquitaSwim { 0%, 100% { transform: translateY(1px) rotate(-1.8deg); } 50% { transform: translateY(-2px) rotate(1.8deg); } }
-@keyframes spBubbleFloat { 0% { transform: translateY(2px) scale(0.7); opacity: 0; } 35% { opacity: 0.85; } 100% { transform: translateY(-8px) scale(1.05); opacity: 0; } }
-@keyframes spIbisGlide { 0%, 100% { transform: translateY(1.5px) rotate(-2deg); } 50% { transform: translateY(-2px) rotate(1.5deg); } }
-@keyframes spIbisWing { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(4deg); } }
-@keyframes spPangolinBreathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.045); } }
-@keyframes spPangolinHead { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(4deg); } }
+/* 1. Axolotl: swaying gills, flexing tail, gentle tilted legs */
+.sp-axo-gills-l { transform-origin: 58px 20px; animation: spAxoGillsL 2.4s ease-in-out infinite; }
+.sp-axo-gills-r { transform-origin: 58px 34px; animation: spAxoGillsR 2.4s ease-in-out infinite; }
+.sp-axo-tail    { transform-origin: 33px 27px; animation: spAxoTail 2.2s ease-in-out infinite; }
+.sp-axo-leg-f   { transform-origin: 51px 32px; animation: spAxoLegF 2.2s ease-in-out infinite; }
+.sp-axo-leg-b   { transform-origin: 39px 32px; animation: spAxoLegB 2.2s ease-in-out infinite; }
 
-/* One-shot Greeting Animations on Selection */
-.species-card.is-greet[data-difficulty="easy"] .species-card__art { animation: spGreetAxolotl 0.62s cubic-bezier(0.34, 1.56, 0.64, 1); }
-.species-card.is-greet[data-difficulty="medium"] .species-card__art { animation: spGreetVaquita 0.65s cubic-bezier(0.22, 1, 0.36, 1); }
-.species-card.is-greet[data-difficulty="hard"] .species-card__art { animation: spGreetIbis 0.65s ease-in-out; }
-.species-card.is-greet[data-difficulty="hardcore"] .species-card__art { animation: spGreetPangolin 0.68s ease-in-out; }
+@keyframes spAxoGillsL { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(12deg); } }
+@keyframes spAxoGillsR { 0%, 100% { transform: rotate(6deg); }  50% { transform: rotate(-12deg); } }
+@keyframes spAxoTail   { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(10deg); } }
+@keyframes spAxoLegF   { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(10deg); } }
+@keyframes spAxoLegB   { 0%, 100% { transform: rotate(9deg); }  50% { transform: rotate(-9deg); } }
 
-@keyframes spGreetAxolotl {
-  0% { transform: scale(1) translateY(0); }
-  30% { transform: scale(1.12) translateY(-5px) rotate(-5deg); }
-  62% { transform: scale(1.06) translateY(-2px) rotate(5deg); }
-  100% { transform: scale(1) translateY(0) rotate(0); }
+/* 2. Vaquita: rhythmic caudal fluke propulsion + stabilizing pectoral fins */
+.sp-vaq-tail  { transform-origin: 27px 30px; animation: spVaqTail 1.45s ease-in-out infinite; }
+.sp-vaq-pec-f { transform-origin: 50px 33px; animation: spVaqPecF 2.1s ease-in-out infinite; }
+.sp-vaq-pec-b { transform-origin: 54px 32px; animation: spVaqPecB 2.1s ease-in-out infinite; }
+.sp-bubble-1  { animation: spBubbleFloat 2.8s ease-in-out infinite; }
+.sp-bubble-2  { animation: spBubbleFloat 2.8s ease-in-out 1.2s infinite; }
+
+@keyframes spVaqTail { 0%, 100% { transform: rotate(-13deg); } 50% { transform: rotate(14deg); } }
+@keyframes spVaqPecF { 0%, 100% { transform: rotate(-7deg); }  50% { transform: rotate(9deg); } }
+@keyframes spVaqPecB { 0%, 100% { transform: rotate(7deg); }   50% { transform: rotate(-8deg); } }
+@keyframes spBubbleFloat { 0% { transform: translateY(2px) scale(0.7); opacity: 0; } 35% { opacity: 0.85; } 100% { transform: translateY(-9px) scale(1.05); opacity: 0; } }
+
+/* 3. Ibis eremita: soft wingbeat alternating with calm glide + head stabilization */
+.sp-ibis-wing-f { transform-origin: 45px 26px; animation: spIbisWingF 2.8s ease-in-out infinite; }
+.sp-ibis-wing-b { transform-origin: 42px 25px; animation: spIbisWingB 2.8s ease-in-out infinite; }
+.sp-ibis-head   { transform-origin: 55px 27px; animation: spIbisHead 2.8s ease-in-out infinite; }
+
+@keyframes spIbisWingF {
+  0%   { transform: rotate(0deg) scaleY(1); }
+  16%  { transform: rotate(-22deg) scaleY(0.95); }
+  32%  { transform: rotate(24deg) scaleY(0.72); }
+  48%  { transform: rotate(-16deg) scaleY(0.98); }
+  62%  { transform: rotate(6deg) scaleY(0.96); }
+  85%  { transform: rotate(-4deg) scaleY(1); }
+  100% { transform: rotate(0deg) scaleY(1); }
 }
-@keyframes spGreetVaquita {
-  0% { transform: translate(0, 0) rotate(0); }
-  35% { transform: translate(5px, -6px) rotate(-11deg); }
-  70% { transform: translate(2px, 2px) rotate(7deg); }
-  100% { transform: translate(0, 0) rotate(0); }
+@keyframes spIbisWingB {
+  0%   { transform: rotate(2deg) scaleY(1); }
+  16%  { transform: rotate(-16deg) scaleY(0.92); }
+  32%  { transform: rotate(18deg) scaleY(0.76); }
+  48%  { transform: rotate(-12deg) scaleY(0.95); }
+  62%  { transform: rotate(4deg) scaleY(0.96); }
+  85%  { transform: rotate(-2deg) scaleY(1); }
+  100% { transform: rotate(2deg) scaleY(1); }
 }
-@keyframes spGreetIbis {
-  0% { transform: translateY(0) rotate(0); }
-  30% { transform: translateY(-6px) rotate(-8deg) scale(1.08); }
-  65% { transform: translateY(-2px) rotate(5deg) scale(1.03); }
-  100% { transform: translateY(0) rotate(0) scale(1); }
-}
-@keyframes spGreetPangolin {
-  0% { transform: scale(1) rotate(0); }
-  40% { transform: scale(0.84, 0.94) rotate(-18deg); }
-  75% { transform: scale(1.06) rotate(8deg); }
-  100% { transform: scale(1) rotate(0); }
+@keyframes spIbisHead {
+  0%, 100% { transform: rotate(0deg); }
+  32%      { transform: rotate(-4deg); }
+  65%      { transform: rotate(3deg); }
 }
 
-/* Species Badge inside "La mia impronta" (fills dynamically 0% -> 100%) */
-.footprint-species-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
+/* 4. Pangolino: true alternating 4-leg walk cycle + tail counterbalance + gentle breath */
+.sp-pan-leg-fr { transform-origin: 60px 34px; animation: spPanStepA 1.05s ease-in-out infinite; }
+.sp-pan-leg-bl { transform-origin: 39px 34px; animation: spPanStepA 1.05s ease-in-out infinite; }
+.sp-pan-leg-fl { transform-origin: 56px 34px; animation: spPanStepB 1.05s ease-in-out infinite; }
+.sp-pan-leg-br { transform-origin: 43px 34px; animation: spPanStepB 1.05s ease-in-out infinite; }
+.sp-pan-tail   { transform-origin: 34px 34px; animation: spPanTail 2.1s ease-in-out infinite; }
+.sp-pan-torso  { transform-origin: 50px 34px; animation: spPanBreath 2.6s ease-in-out infinite; }
+.sp-pan-head   { transform-origin: 64px 29px; animation: spPanHead 2.6s ease-in-out infinite; }
+
+@keyframes spPanStepA  { 0%, 100% { transform: rotate(22deg); } 50% { transform: rotate(-20deg); } }
+@keyframes spPanStepB  { 0%, 100% { transform: rotate(-20deg); } 50% { transform: rotate(22deg); } }
+@keyframes spPanTail   { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(7deg); } }
+@keyframes spPanBreath { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.03); } }
+@keyframes spPanHead   { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(4deg); } }
+
+/* One-shot Greeting Moves inside 2x2 Settings Cards (articulated boost!) */
+.species-card.is-greet[data-difficulty="easy"] .sp-axo-gills-l,
+.species-card.is-greet[data-difficulty="easy"] .sp-axo-gills-r { animation-duration: 0.24s; }
+.species-card.is-greet[data-difficulty="easy"] .sp-axo-tail    { animation-duration: 0.28s; }
+.species-card.is-greet[data-difficulty="easy"] .species-card__art { animation: spCardAxoDart 0.75s cubic-bezier(0.22, 1, 0.36, 1); }
+
+.species-card.is-greet[data-difficulty="medium"] .sp-vaq-tail { animation-duration: 0.32s; }
+.species-card.is-greet[data-difficulty="medium"] .species-card__art { animation: spCardVaqArc 0.82s cubic-bezier(0.22, 0.61, 0.36, 1); }
+
+.species-card.is-greet[data-difficulty="hard"] .sp-ibis-wing-f,
+.species-card.is-greet[data-difficulty="hard"] .sp-ibis-wing-b { animation-duration: 0.42s; }
+.species-card.is-greet[data-difficulty="hard"] .species-card__art { animation: spCardIbisLift 0.85s ease-in-out; }
+
+.species-card.is-greet[data-difficulty="hardcore"] .species-card__art { animation: spCardPanTuck 0.9s cubic-bezier(0.42, 0, 0.58, 1); }
+
+@keyframes spCardAxoDart {
+  0%   { transform: translateY(0); }
+  35%  { transform: translateY(-7px); }
+  70%  { transform: translateY(-3px); }
+  100% { transform: translateY(0); }
+}
+@keyframes spCardVaqArc {
+  0%   { transform: translate(0, 0) rotate(0deg); }
+  38%  { transform: translate(4px, -9px) rotate(-14deg); }
+  74%  { transform: translate(2px, 1px) rotate(10deg); }
+  100% { transform: translate(0, 0) rotate(0deg); }
+}
+@keyframes spCardIbisLift {
+  0%   { transform: translateY(0); }
+  35%  { transform: translateY(-8px); }
+  68%  { transform: translateY(-5px); }
+  100% { transform: translateY(0); }
+}
+@keyframes spCardPanTuck {
+  0%   { transform: scale(1) rotate(0deg); }
+  25%  { transform: scale(0.78) rotate(90deg); }
+  65%  { transform: scale(0.78) rotate(360deg); }
+  100% { transform: scale(1) rotate(360deg); }
+}
+
+/* Living Companion Habitat Trail inside "La mia impronta" (unclipped!) */
+.habitat-trail {
+  position: relative;
+  display: block;
   width: 100%;
-  margin: -0.25rem 0 0.72rem;
-  padding: 0.36rem 0.62rem;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(6, 22, 26, 0.45);
-  color: var(--ink-secondary);
+  height: 64px;
+  margin: -0.2rem 0 0.78rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow: visible;
   cursor: pointer;
   text-align: left;
-  transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.14s ease;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
 }
 
-.footprint-species-bar:active { transform: scale(0.985); }
+.habitat-trail__bg {
+  position: absolute;
+  inset: 0;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: linear-gradient(180deg, rgba(6, 22, 26, 0.42) 0%, rgba(12, 42, 48, 0.62) 100%);
+  overflow: hidden;
+  transition: border-color 0.2s ease, background 0.25s ease;
+}
 
-.footprint-species-bar:hover {
+.habitat-trail:hover .habitat-trail__bg {
   border-color: rgba(94, 234, 212, 0.34);
-  background: rgba(15, 48, 52, 0.6);
 }
 
-.footprint-species-bar.is-pangolin-rolling .species-meter {
-  opacity: 0;
+/* Discreet habitat lane line tailored by species */
+.habitat-trail__bg::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 9px;
+  height: 1.5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, rgba(94, 234, 212, 0.28), transparent);
+}
+
+.habitat-trail[data-species="easy"] .habitat-trail__bg,
+.habitat-trail[data-species="medium"] .habitat-trail__bg {
+  background: linear-gradient(180deg, rgba(6, 24, 32, 0.4) 0%, rgba(18, 66, 84, 0.56) 100%);
+}
+
+.habitat-trail[data-species="medium"] .habitat-trail__bg::after {
+  background: linear-gradient(90deg, transparent, rgba(125, 211, 252, 0.36), transparent);
+}
+
+.habitat-trail[data-species="hard"] .habitat-trail__bg::after {
+  bottom: 18px;
+  opacity: 0.35;
+}
+
+.habitat-trail__label {
+  position: absolute;
+  top: 6px;
+  left: 10px;
+  z-index: 2;
+  font-size: 0.67rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: rgba(226, 232, 240, 0.72);
+  pointer-events: none;
+}
+
+.habitat-walker {
+  position: absolute;
+  left: 0;
+  bottom: 5px;
+  z-index: 4;
+  width: 56px;
+  height: 34px;
+  pointer-events: none;
+  will-change: transform;
 }
 
 .species-meter {
   position: relative;
-  display: inline-block;
-  width: 48px;
-  height: 29px;
-  flex-shrink: 0;
-  transition: opacity 0.15s ease;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: opacity 0.14s ease, transform 0.18s ease;
 }
 
 .species-meter__base,
@@ -4076,7 +4187,7 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
 }
 
 .species-meter__base {
-  color: rgba(226, 232, 240, 0.24);
+  color: rgba(226, 232, 240, 0.28);
 }
 
 .species-meter__fill {
@@ -4101,100 +4212,116 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
   height: 100%;
 }
 
-.footprint-species-bar__label {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--ink-secondary);
-  letter-spacing: 0.01em;
-}
-
-/* Species-Specific Silent Easter Eggs (rendered on unclipped #fx-overlay) */
-.fx-species-el {
-  position: fixed;
+/* Curled armored Pangolin ball inside walker during special move */
+.habitat-pangolin-ball {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34px;
+  height: 34px;
+  margin-left: -17px;
+  margin-top: -17px;
+  color: #5eead4;
+  opacity: 0;
   pointer-events: none;
-  z-index: 1810;
-  will-change: transform, opacity;
+  filter: drop-shadow(0 0 8px rgba(94, 234, 212, 0.55));
 }
 
-.fx-species-axolotl {
-  width: 58px;
-  height: 35px;
-  color: #7dd3fc;
-  filter: drop-shadow(0 3px 8px rgba(4, 18, 22, 0.55));
-  animation: fxAxolotlPeek 2.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.habitat-pangolin-ball svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
-@keyframes fxAxolotlPeek {
-  0%   { transform: translate(-50%, 14px) scale(0.75) rotate(-6deg); opacity: 0; }
-  22%  { transform: translate(-50%, -22px) scale(1.04) rotate(4deg); opacity: 1; }
-  45%  { transform: translate(-50%, -25px) scale(1.04) rotate(-6deg); opacity: 1; }
-  68%  { transform: translate(-50%, -22px) scale(1.02) rotate(5deg); opacity: 1; }
-  100% { transform: translate(-50%, 14px) scale(0.8) rotate(0deg); opacity: 0; }
+/* On-trail Special Moves (applied to .habitat-walker — zero overflow clipping!) */
+.habitat-walker.is-special-pangolin .species-meter {
+  animation: habitatPanHide 1.35s ease-in-out forwards;
 }
 
-.fx-species-vaquita {
-  width: 60px;
-  height: 36px;
-  color: #bae6fd;
-  filter: drop-shadow(0 4px 10px rgba(8, 30, 34, 0.5));
-  animation: fxVaquitaLeap 1.55s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+.habitat-walker.is-special-pangolin .habitat-pangolin-ball {
+  animation: habitatPanBallRoll 1.35s cubic-bezier(0.42, 0, 0.58, 1) forwards;
 }
 
-@keyframes fxVaquitaLeap {
-  0%   { transform: translate(-75%, 8px) rotate(-26deg) scale(0.75); opacity: 0; }
-  20%  { opacity: 1; }
-  48%  { transform: translate(-10%, -32px) rotate(-2deg) scale(1.05); opacity: 1; }
-  80%  { transform: translate(55%, 4px) rotate(24deg) scale(0.92); opacity: 0.9; }
-  100% { transform: translate(78%, 16px) rotate(32deg) scale(0.7); opacity: 0; }
+@keyframes habitatPanHide {
+  0%   { opacity: 1; transform: scale(1); }
+  12%  { opacity: 0; transform: scale(0.65); }
+  84%  { opacity: 0; transform: scale(0.65); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes habitatPanBallRoll {
+  0%   { opacity: 0; transform: scale(0.6) rotate(0deg); }
+  14%  { opacity: 1; transform: scale(1.06) rotate(35deg); }
+  54%  { opacity: 1; transform: scale(1) rotate(360deg); }
+  84%  { opacity: 1; transform: scale(1.04) rotate(360deg); }
+  100% { opacity: 0; transform: scale(0.6) rotate(360deg); }
+}
+
+.habitat-walker.is-special-axolotl .species-meter {
+  animation: habitatAxoDart 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.habitat-walker.is-special-axolotl .sp-axo-gills-l,
+.habitat-walker.is-special-axolotl .sp-axo-gills-r {
+  animation-duration: 0.2s;
+}
+.habitat-walker.is-special-axolotl .sp-axo-tail {
+  animation-duration: 0.26s;
+}
+
+@keyframes habitatAxoDart {
+  0%   { transform: translateY(0) rotate(0deg); }
+  28%  { transform: translateY(-20px) rotate(-10deg) scale(1.06); }
+  58%  { transform: translateY(-16px) rotate(6deg) scale(1.04); }
+  100% { transform: translateY(0) rotate(0deg) scale(1); }
+}
+
+.habitat-walker.is-special-vaquita .species-meter {
+  animation: habitatVaqLeap 1.2s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+}
+.habitat-walker.is-special-vaquita .sp-vaq-tail {
+  animation-duration: 0.28s;
+}
+
+@keyframes habitatVaqLeap {
+  0%   { transform: translateY(0) rotate(0deg); }
+  28%  { transform: translateY(-26px) rotate(-22deg) scale(1.06); }
+  56%  { transform: translateY(-30px) rotate(4deg) scale(1.06); }
+  82%  { transform: translateY(-6px) rotate(20deg) scale(0.98); }
+  100% { transform: translateY(0) rotate(0deg) scale(1); }
+}
+
+.habitat-walker.is-special-ibis .species-meter {
+  animation: habitatIbisClimb 1.35s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+}
+.habitat-walker.is-special-ibis .sp-ibis-wing-f,
+.habitat-walker.is-special-ibis .sp-ibis-wing-b {
+  animation-duration: 0.36s;
+}
+
+@keyframes habitatIbisClimb {
+  0%   { transform: translateY(0) rotate(0deg); }
+  28%  { transform: translateY(-22px) rotate(-14deg) scale(1.05); }
+  54%  { transform: translateY(-38px) rotate(-8deg) scale(1.08); }
+  78%  { transform: translateY(-22px) rotate(6deg) scale(1.03); }
+  100% { transform: translateY(0) rotate(0deg) scale(1); }
 }
 
 .fx-species-bubble {
   position: fixed;
   pointer-events: none;
+  z-index: 1810;
   width: var(--b-s, 7px);
   height: var(--b-s, 7px);
   border-radius: 50%;
   border: 1.5px solid rgba(186, 230, 253, 0.85);
-  background: rgba(125, 211, 252, 0.25);
-  animation: fxBubbleRise 1.2s ease-out var(--b-d, 0s) forwards;
+  background: rgba(125, 211, 252, 0.28);
+  animation: fxBubbleRise 1.15s ease-out var(--b-d, 0s) forwards;
 }
 
 @keyframes fxBubbleRise {
   0%   { transform: translate(-50%, 0) scale(0.5); opacity: 0; }
-  25%  { opacity: 0.9; }
-  100% { transform: translate(calc(-50% + var(--b-x, 8px)), -38px) scale(1.15); opacity: 0; }
-}
-
-.fx-species-ibis {
-  width: 62px;
-  height: 36px;
-  color: #99f6e4;
-  filter: drop-shadow(0 4px 10px rgba(4, 18, 22, 0.5));
-  animation: fxIbisSoar 1.55s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
-}
-
-@keyframes fxIbisSoar {
-  0%   { transform: translate(-90px, 28px) rotate(-14deg) scale(0.8); opacity: 0; }
-  18%  { opacity: 0.96; }
-  55%  { transform: translate(0px, -18px) rotate(-5deg) scale(1.06); opacity: 1; }
-  85%  { opacity: 0.88; }
-  100% { transform: translate(96px, -46px) rotate(-12deg) scale(0.84); opacity: 0; }
-}
-
-.fx-species-pangolin-roll {
-  width: 44px;
-  height: 44px;
-  color: #5eead4;
-  filter: drop-shadow(0 3px 10px rgba(94, 234, 212, 0.5));
-  animation: fxPangolinRoll 1.45s cubic-bezier(0.42, 0, 0.58, 1) forwards;
-}
-
-@keyframes fxPangolinRoll {
-  0%   { transform: translate(-50%, -50%) scale(0.82) rotate(0deg); opacity: 0.4; }
-  18%  { transform: translate(-50%, -50%) scale(1.06) rotate(45deg); opacity: 1; }
-  52%  { transform: translate(-38%, -50%) scale(1) rotate(360deg); opacity: 1; }
-  82%  { transform: translate(-50%, -50%) scale(1.02) rotate(720deg); opacity: 0.95; }
-  100% { transform: translate(-50%, -50%) scale(0.82) rotate(720deg); opacity: 0; }
+  25%  { opacity: 0.95; }
+  100% { transform: translate(calc(-50% + var(--b-x, 8px)), -36px) scale(1.15); opacity: 0; }
 }
 
 /* Tour Intro Welcome Modal */
@@ -4456,7 +4583,7 @@ dialog.modal.modal--tour-preview {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  .ambient-orb, .hero-water-svg-full, .water-fish, .hero-tree-svg, .vapor-line, .fx-leaf, .fx-petal, .fx-firefly, .river-glint, .river-tip-halo, .river-node--final-done, .equiv-cell--filled-bottle, .equiv-cell--filled-drop, .sp-gills-t, .sp-gills-b, .sp-tail, .sp-vaquita-body, .sp-bubble-1, .sp-bubble-2, .sp-ibis-body, .sp-ibis-wing, .sp-pangolin-body, .sp-pangolin-head, .fx-species-axolotl, .fx-species-vaquita, .fx-species-bubble, .fx-species-ibis, .fx-species-pangolin-roll {
+  .ambient-orb, .hero-water-svg-full, .water-fish, .hero-tree-svg, .vapor-line, .fx-leaf, .fx-petal, .fx-firefly, .river-glint, .river-tip-halo, .river-node--final-done, .equiv-cell--filled-bottle, .equiv-cell--filled-drop, .sp-part, .sp-bubble-1, .sp-bubble-2, .fx-species-bubble {
     animation: none !important;
   }
 }

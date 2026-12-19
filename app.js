@@ -90,63 +90,92 @@ const DIFFICULTY_META = {
   }
 };
 
-// Silhouette SVG minimali e animate delle 4 specie a rischio (viewBox 88x52)
+// Silhouette SVG articolate con parti mobili in gruppi <g> distinti sui giunti anatomici (viewBox 88x52)
 const SPECIES_SVGS = {
-  // Easy — Axolotl (testa tondeggiante + branchie a ciuffo laterali + coda a pinna)
+  // Easy — Axolotl: branchie a ciuffo (L/R), coda flessibile e zampette articolate
   easy: `<svg class="sp-svg" viewBox="0 0 88 52" fill="none" aria-hidden="true">
-    <g class="sp-tail">
-      <path d="M 8 27 C 16 19, 27 21, 34 26 C 27 33, 16 34, 8 27 Z" fill="currentColor" opacity="0.48"/>
-      <path d="M 10 27 Q 22 25 34 27" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+    <g class="sp-part sp-axo-tail">
+      <path d="M 6 27 C 14 17, 26 19, 34 25 L 34 29 C 26 35, 14 36, 6 27 Z" fill="currentColor" opacity="0.48"/>
+      <path d="M 9 27 Q 21 25.5 34 27" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
     </g>
-    <path d="M 30 27 C 35 20, 48 20, 56 24 C 60 26, 60 32, 55 34 C 48 36, 36 35, 30 27 Z" fill="currentColor"/>
-    <path d="M 38 33 L 35 40 M 49 33 L 52 40 M 38 22 L 35 17" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
-    <g class="sp-gills-t" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
-      <path d="M 55 21 L 49 12 M 58 20 L 55 10 M 61 20 L 62 11"/>
+    <g class="sp-part sp-axo-leg-b" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" opacity="0.82">
+      <path d="M 39 32 L 35 41 M 35 41 L 32 42 M 35 41 L 37 43"/>
     </g>
-    <g class="sp-gills-b" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
-      <path d="M 55 33 L 49 42 M 58 34 L 56 44 M 61 34 L 62 43"/>
+    <path d="M 31 27 C 36 20, 49 20, 57 24 C 61 26, 61 32, 56 34 C 49 36, 36 35, 31 27 Z" fill="currentColor"/>
+    <g class="sp-part sp-axo-leg-f" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
+      <path d="M 51 32 L 54 41 M 54 41 L 57 42 M 54 41 L 52 43"/>
     </g>
-    <ellipse cx="66" cy="27" rx="11.5" ry="9" fill="currentColor"/>
-    <circle cx="71.5" cy="24.5" r="1.6" fill="#081e22"/>
-    <path d="M 68.5 30 Q 73 32 76 29.5" stroke="#081e22" stroke-width="1.5" stroke-linecap="round"/>
+    <g class="sp-part sp-axo-gills-l" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+      <path d="M 56 21 L 49 11 M 59 19 L 55 9 M 62 19 L 63 10"/>
+    </g>
+    <g class="sp-part sp-axo-gills-r" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+      <path d="M 56 33 L 49 43 M 59 35 L 56 45 M 62 35 L 63 44"/>
+    </g>
+    <ellipse cx="67" cy="27" rx="11.5" ry="9" fill="currentColor"/>
+    <circle cx="72.5" cy="24.5" r="1.6" fill="#081e22"/>
+    <path d="M 69.5 30 Q 74 32 77 29.5" stroke="#081e22" stroke-width="1.5" stroke-linecap="round"/>
   </svg>`,
 
-  // Medium — Vaquita (cetaceo compatto, muso arrotondato, pinna dorsale alta e bolle)
+  // Medium — Vaquita: pinna caudale propulsiva + pinne pettorali stabilizzatrici + bolle
   medium: `<svg class="sp-svg" viewBox="0 0 88 52" fill="none" aria-hidden="true">
-    <circle class="sp-bubble-1" cx="73" cy="14" r="2.2" stroke="currentColor" stroke-width="1.4" opacity="0.75"/>
-    <circle class="sp-bubble-2" cx="79" cy="20" r="1.4" fill="currentColor" opacity="0.65"/>
-    <g class="sp-vaquita-body">
-      <path d="M 14 31 C 19 29, 24 27, 30 25 C 36 22, 41 19, 44 12 C 47 16, 48 20, 51 21 C 61 21, 71 24, 74 29 C 75 32, 72 35, 66 36 C 55 38, 40 37, 29 33 C 23 32, 18 33, 14 31 Z" fill="currentColor"/>
-      <path d="M 15 30 L 8 24 C 10 28, 10 31, 8 36 L 15 32 Z" fill="currentColor"/>
-      <path d="M 52 33 C 49 38, 45 41, 43 40 C 44 37, 46 34, 48 33 Z" fill="currentColor" opacity="0.82"/>
-      <circle cx="67.5" cy="28.5" r="2.6" fill="#081e22" opacity="0.55"/>
-      <circle cx="67.8" cy="28.3" r="1.1" fill="#f8fafc"/>
+    <circle class="sp-bubble-1" cx="74" cy="13" r="2.2" stroke="currentColor" stroke-width="1.4" opacity="0.75"/>
+    <circle class="sp-bubble-2" cx="80" cy="19" r="1.4" fill="currentColor" opacity="0.65"/>
+    <g class="sp-part sp-vaq-tail">
+      <path d="M 28 28 C 22 28, 17 29, 14 30 L 6 23 C 9 28, 9 32, 6 38 L 15 32 C 19 32, 24 33, 28 32 Z" fill="currentColor"/>
     </g>
+    <g class="sp-part sp-vaq-pec-b">
+      <path d="M 54 32 C 52 37, 48 40, 46 39 C 47 36, 49 33, 52 32 Z" fill="currentColor" opacity="0.56"/>
+    </g>
+    <path d="M 25 28 C 32 24, 39 20, 44 11 C 47 16, 49 20, 53 21 C 63 21, 73 24, 76 29 C 77 32, 74 36, 67 37 C 55 39, 39 36, 25 32 Z" fill="currentColor"/>
+    <g class="sp-part sp-vaq-pec-f">
+      <path d="M 51 33 C 48 39, 43 43, 40 42 C 42 38, 45 34, 48 33 Z" fill="currentColor"/>
+    </g>
+    <circle cx="69" cy="28.5" r="2.6" fill="#081e22" opacity="0.55"/>
+    <circle cx="69.3" cy="28.3" r="1.1" fill="#f8fafc"/>
   </svg>`,
 
-  // Hard — Ibis eremita (becco lungo ricurvo verso il basso + cresta dietro la nuca + planata)
+  // Hard — Ibis eremita: ala anteriore, ala posteriore e testa/collo con cresta e becco curvo
   hard: `<svg class="sp-svg" viewBox="0 0 88 52" fill="none" aria-hidden="true">
-    <g class="sp-ibis-body">
-      <g class="sp-ibis-wing">
-        <path d="M 27 28 C 34 15, 48 10, 58 14 C 52 21, 45 26, 38 29 Z" fill="currentColor" opacity="0.72"/>
-      </g>
-      <path d="M 12 31 L 26 27 C 34 24, 46 24, 56 26 C 60 25, 63 23, 66 23 C 69 23, 70 26, 68 28 C 63 32, 50 35, 36 34 L 16 36 Z" fill="currentColor"/>
-      <path d="M 67 25 C 74 26, 79 30, 82 37" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
-      <path d="M 62 23 L 57 17 M 64 22 L 60 15 M 66 22 L 64 16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-      <circle cx="66" cy="25.2" r="1.2" fill="#081e22"/>
+    <g class="sp-part sp-ibis-wing-b">
+      <path d="M 42 25 C 36 16, 28 11, 21 14 C 27 20, 33 25, 40 28 Z" fill="currentColor" opacity="0.6"/>
+    </g>
+    <path d="M 12 31 L 27 26 C 35 24, 47 24, 57 26 L 56 31 C 47 33, 35 34, 24 33 L 15 36 Z" fill="currentColor"/>
+    <g class="sp-part sp-ibis-wing-f">
+      <path d="M 46 26 C 42 13, 31 6, 19 9 C 26 17, 34 24, 42 29 Z" fill="currentColor" opacity="0.9"/>
+    </g>
+    <g class="sp-part sp-ibis-head">
+      <path d="M 54 26 C 59 24, 63 22, 67 23 C 70 23.5, 71 26, 68 28.5 C 64 31, 59 31, 54 30.5 Z" fill="currentColor"/>
+      <path d="M 68 25 C 75 26, 80 30, 83 38" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+      <path d="M 62 23 L 56 17 M 64 22 L 59 15 M 66 22 L 64 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="66.5" cy="25.2" r="1.2" fill="#081e22"/>
     </g>
   </svg>`,
 
-  // Hardcore — Pangolino (muso affusolato, coda lunga, dorso arcuato a scaglie geometriche)
+  // Hardcore — Pangolino: 4 zampe articolate con passo alternato, coda bilanciere, corpo a scaglie e testa
   hardcore: `<svg class="sp-svg" viewBox="0 0 88 52" fill="none" aria-hidden="true">
-    <g class="sp-pangolin-body">
-      <path d="M 10 38 C 18 39, 27 36, 33 32 C 38 22, 52 17, 63 23 C 68 26, 70 31, 68 35 L 36 37 C 26 40, 17 41, 10 38 Z" fill="currentColor"/>
+    <g class="sp-part sp-pan-tail">
+      <path d="M 35 32 C 26 35, 17 37, 8 36 C 14 40, 25 40, 36 37 Z" fill="currentColor"/>
+      <path d="M 27 36 L 30 37.5 L 27 39 M 19 37 L 22 38.2 L 19 39.2" stroke="#081e22" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.65"/>
+    </g>
+    <g class="sp-part sp-pan-leg-bl" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.62">
+      <path d="M 39 34 L 37 43 L 40 43"/>
+    </g>
+    <g class="sp-part sp-pan-leg-fl" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.62">
+      <path d="M 56 34 L 55 43 L 58 43"/>
+    </g>
+    <g class="sp-part sp-pan-torso">
+      <path d="M 32 33 C 37 21, 51 16, 63 23 C 68 26, 70 32, 66 36 L 35 37 Z" fill="currentColor"/>
       <path d="M 41 24 L 45 27 L 41 30 M 49 22 L 53 26 L 49 30 M 57 23 L 61 27 L 57 31 M 45 28 L 49 32 L 45 35 M 53 28 L 57 32 L 53 35" stroke="#081e22" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.72"/>
-      <path d="M 43 36 L 41 42 M 58 35 L 59 42" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>
-      <g class="sp-pangolin-head">
-        <path d="M 65 26 C 72 27, 77 31, 80 35 C 76 37, 70 36, 65 34 Z" fill="currentColor"/>
-        <circle cx="72" cy="31" r="1.15" fill="#081e22"/>
-      </g>
+    </g>
+    <g class="sp-part sp-pan-head">
+      <path d="M 64 26 C 72 27, 78 31, 82 35 C 77 37, 70 36, 64 34 Z" fill="currentColor"/>
+      <circle cx="72" cy="31" r="1.15" fill="#081e22"/>
+    </g>
+    <g class="sp-part sp-pan-leg-br" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 43 34 L 41 43 L 44 43"/>
+    </g>
+    <g class="sp-part sp-pan-leg-fr" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 60 34 L 59 43 L 62 43"/>
     </g>
   </svg>`
 };
@@ -498,7 +527,9 @@ const els = {
   // La mia impronta annuale (Slot Io + Dialog)
   personalFootprintCard: $('personal-footprint-card'),
   footprintSpeciesBtn: $('footprint-species-btn'),
+  footprintSpeciesWalker: $('footprint-species-walker'),
   footprintSpeciesMeter: $('footprint-species-meter'),
+  footprintPangolinBall: $('footprint-pangolin-ball'),
   footprintSpeciesLabel: $('footprint-species-label'),
   footprintEmptyState: $('footprint-empty-state'),
   footprintFilledState: $('footprint-filled-state'),
@@ -822,9 +853,6 @@ const SVG_FISH_HTML = '<svg viewBox="0 0 28 14" width="22" height="11" fill="cur
 
 function triggerWaterEasterEgg() {
   soundFx.playWaterBubbles();
-  if (state.difficulty === 'easy') {
-    triggerAxolotlEasterEgg(els.impactWaterCard);
-  }
   if (prefersReducedMotion() || !els.impactWaterFishLayer) return;
   const layer = els.impactWaterFishLayer;
   const configs = [
@@ -928,9 +956,6 @@ function triggerGoalCelebrationOnce(goalKey, cardEl) {
 
 function triggerTreeEasterEgg(originEl, mode = 'bloom') {
   soundFx.playWoodyChime();
-  if (mode === 'bloom' && state.difficulty === 'hard') {
-    triggerIbisEasterEgg(els.impactCo2Card);
-  }
   if (els.impactCo2Card && mode === 'bloom') {
     els.impactCo2Card.classList.remove('is-tree-pop');
     void els.impactCo2Card.offsetWidth;
@@ -941,101 +966,144 @@ function triggerTreeEasterEgg(originEl, mode = 'bloom') {
 }
 
 /* ==========================================================================
-   Species-Specific Silent Easter Eggs (Axolotl, Vaquita, Ibis, Pangolino)
+   Living Companion Habitat Trail + On-Trail Special Moves (La mia impronta)
    ========================================================================== */
 
-function triggerAxolotlEasterEgg(anchorEl = null) {
-  if (state.difficulty !== 'easy' || prefersReducedMotion() || !els.fxOverlay) return;
-  const target = anchorEl || els.impactWaterCard || els.footprintSpeciesBtn;
-  if (!target) return;
-  const r = target.getBoundingClientRect();
+const HABITAT_SPEEDS = {
+  easy: 26,     // Axolotl: nuoto dolce
+  medium: 42,   // Vaquita: nuoto fluido
+  hard: 48,     // Ibis eremita: planata scorrevole
+  hardcore: 22  // Pangolino: zampettio pacato
+};
+
+const habitatTrailState = {
+  x: 12,
+  dir: 1,
+  lastTs: 0,
+  rafId: 0,
+  pausedUntil: 0,
+  specialTimer: 0
+};
+
+function spawnHabitatBubbles(walkerEl, count = 3) {
+  if (prefersReducedMotion() || !els.fxOverlay || !walkerEl) return;
+  const r = walkerEl.getBoundingClientRect();
   if (r.width === 0 || r.height === 0) return;
-
-  const axo = document.createElement('span');
-  axo.className = 'fx-species-el fx-species-axolotl';
-  axo.innerHTML = SPECIES_SVGS.easy;
-  const x = Math.min(window.innerWidth - 36, Math.max(36, r.left + r.width * 0.5));
-  const y = Math.min(window.innerHeight - 36, Math.max(40, r.bottom - r.height * 0.28));
-  axo.style.left = `${Math.round(x)}px`;
-  axo.style.top = `${Math.round(y)}px`;
-  els.fxOverlay.appendChild(axo);
-  window.setTimeout(() => axo.remove(), 2200);
-}
-
-function triggerVaquitaEasterEgg(anchorEl = null) {
-  if (state.difficulty !== 'medium' || prefersReducedMotion() || !els.fxOverlay) return;
-  const riverVisible = els.footprintProgressBar && els.footprintProgressBar.getBoundingClientRect().width > 0;
-  const target = anchorEl || (riverVisible ? els.footprintProgressBar : els.footprintSpeciesBtn);
-  if (!target) return;
-  const r = target.getBoundingClientRect();
-  if (r.width === 0 || r.height === 0) return;
-
-  const cx = Math.min(window.innerWidth - 48, Math.max(48, r.left + r.width * 0.52));
-  const cy = Math.min(window.innerHeight - 40, Math.max(48, r.top + r.height * 0.48));
-
-  const vaq = document.createElement('span');
-  vaq.className = 'fx-species-el fx-species-vaquita';
-  vaq.innerHTML = SPECIES_SVGS.medium;
-  vaq.style.left = `${Math.round(cx)}px`;
-  vaq.style.top = `${Math.round(cy)}px`;
-  els.fxOverlay.appendChild(vaq);
-  window.setTimeout(() => vaq.remove(), 1650);
-
-  for (let i = 0; i < 3; i++) {
+  const baseX = r.left + r.width * (habitatTrailState.dir > 0 ? 0.72 : 0.28);
+  const baseY = r.top + r.height * 0.35;
+  for (let i = 0; i < count; i++) {
     const b = document.createElement('span');
     b.className = 'fx-species-bubble';
-    b.style.left = `${Math.round(cx + (i - 1) * 16)}px`;
-    b.style.top = `${Math.round(cy + 4)}px`;
+    b.style.left = `${Math.round(baseX + (i - 1) * 9)}px`;
+    b.style.top = `${Math.round(baseY)}px`;
     b.style.setProperty('--b-s', `${5 + i * 2}px`);
-    b.style.setProperty('--b-x', `${(i - 1) * 12}px`);
-    b.style.setProperty('--b-d', `${(0.15 + i * 0.14).toFixed(2)}s`);
+    b.style.setProperty('--b-x', `${(i - 1) * 10}px`);
+    b.style.setProperty('--b-d', `${(i * 0.12).toFixed(2)}s`);
     els.fxOverlay.appendChild(b);
-    window.setTimeout(() => b.remove(), 1650);
+    window.setTimeout(() => b.remove(), 1450);
   }
 }
 
-function triggerIbisEasterEgg(anchorEl = null) {
-  if (state.difficulty !== 'hard' || prefersReducedMotion() || !els.fxOverlay) return;
-  const target = anchorEl || els.impactCo2Card || els.personalFootprintCard;
-  if (!target) return;
-  const r = target.getBoundingClientRect();
-  if (r.width === 0 || r.height === 0) return;
-
-  const ibis = document.createElement('span');
-  ibis.className = 'fx-species-el fx-species-ibis';
-  ibis.innerHTML = SPECIES_SVGS.hard;
-  const cx = Math.min(window.innerWidth - 40, Math.max(40, r.left + r.width * 0.5));
-  const cy = Math.min(window.innerHeight - 40, Math.max(54, r.top + 28));
-  ibis.style.left = `${Math.round(cx)}px`;
-  ibis.style.top = `${Math.round(cy)}px`;
-  els.fxOverlay.appendChild(ibis);
-  window.setTimeout(() => ibis.remove(), 1650);
+function applyHabitatWalkerTransform() {
+  if (!els.footprintSpeciesWalker) return;
+  els.footprintSpeciesWalker.style.transform =
+    `translate3d(${habitatTrailState.x.toFixed(1)}px, 0, 0) scaleX(${habitatTrailState.dir})`;
 }
 
-function triggerPangolinEasterEgg() {
-  if (state.difficulty !== 'hardcore' || prefersReducedMotion() || !els.fxOverlay || !els.footprintSpeciesMeter) return;
-  const r = els.footprintSpeciesMeter.getBoundingClientRect();
-  if (r.width === 0 || r.height === 0) return;
+function tickHabitatPatrol(ts) {
+  habitatTrailState.rafId = 0;
+  const trail = els.footprintSpeciesBtn;
+  const walker = els.footprintSpeciesWalker;
+  if (!trail || !walker) return;
 
-  els.footprintSpeciesBtn?.classList.add('is-pangolin-rolling');
-  const ball = document.createElement('span');
-  ball.className = 'fx-species-el fx-species-pangolin-roll';
-  ball.innerHTML = SVG_PANGOLIN_BALL;
-  ball.style.left = `${Math.round(r.left + r.width / 2)}px`;
-  ball.style.top = `${Math.round(r.top + r.height / 2)}px`;
-  els.fxOverlay.appendChild(ball);
+  if (prefersReducedMotion()) {
+    habitatTrailState.x = 14;
+    habitatTrailState.dir = 1;
+    applyHabitatWalkerTransform();
+    return;
+  }
 
-  window.setTimeout(() => {
-    ball.remove();
-    els.footprintSpeciesBtn?.classList.remove('is-pangolin-rolling');
-  }, 1480);
+  const isVisible =
+    !document.hidden &&
+    state.activeView === 'impact' &&
+    state.impactScope === 'me' &&
+    trail.clientWidth > 0;
+
+  if (!isVisible) {
+    habitatTrailState.lastTs = 0;
+    habitatTrailState.rafId = window.requestAnimationFrame(tickHabitatPatrol);
+    return;
+  }
+
+  const dt = habitatTrailState.lastTs ? Math.min(0.05, (ts - habitatTrailState.lastTs) / 1000) : 0;
+  habitatTrailState.lastTs = ts;
+
+  const pad = 8;
+  const walkerW = walker.offsetWidth || 56;
+  const maxX = Math.max(pad, trail.clientWidth - walkerW - pad);
+
+  if (ts >= habitatTrailState.pausedUntil && maxX > pad) {
+    const speed = HABITAT_SPEEDS[state.difficulty] || 28;
+    habitatTrailState.x += habitatTrailState.dir * speed * dt;
+    if (habitatTrailState.x >= maxX) {
+      habitatTrailState.x = maxX;
+      habitatTrailState.dir = -1;
+    } else if (habitatTrailState.x <= pad) {
+      habitatTrailState.x = pad;
+      habitatTrailState.dir = 1;
+    }
+  } else {
+    habitatTrailState.x = Math.max(pad, Math.min(maxX, habitatTrailState.x));
+  }
+
+  applyHabitatWalkerTransform();
+  habitatTrailState.rafId = window.requestAnimationFrame(tickHabitatPatrol);
 }
 
-function triggerActiveSpeciesEasterEgg() {
-  if (state.difficulty === 'easy') triggerAxolotlEasterEgg();
-  else if (state.difficulty === 'medium') triggerVaquitaEasterEgg();
-  else if (state.difficulty === 'hard') triggerIbisEasterEgg();
-  else if (state.difficulty === 'hardcore') triggerPangolinEasterEgg();
+function ensureHabitatPatrolLoop() {
+  if (!els.footprintSpeciesWalker) return;
+  if (prefersReducedMotion()) {
+    habitatTrailState.x = 14;
+    habitatTrailState.dir = 1;
+    applyHabitatWalkerTransform();
+    return;
+  }
+  if (!habitatTrailState.rafId) {
+    habitatTrailState.lastTs = 0;
+    habitatTrailState.rafId = window.requestAnimationFrame(tickHabitatPatrol);
+  }
+}
+
+function triggerHabitatSpecialMove() {
+  if (prefersReducedMotion() || !els.footprintSpeciesWalker) return;
+  const walker = els.footprintSpeciesWalker;
+  const key = DIFFICULTY_META[state.difficulty] ? state.difficulty : 'easy';
+  const clsMap = {
+    easy:     { cls: 'is-special-axolotl',  dur: 1120, pause: 650,  bubbles: true },
+    medium:   { cls: 'is-special-vaquita',  dur: 1220, pause: 320,  bubbles: true },
+    hard:     { cls: 'is-special-ibis',     dur: 1360, pause: 220,  bubbles: false },
+    hardcore: { cls: 'is-special-pangolin', dur: 1360, pause: 1380, bubbles: false }
+  };
+  const cfg = clsMap[key];
+
+  window.clearTimeout(habitatTrailState.specialTimer);
+  walker.classList.remove(
+    'is-special-axolotl',
+    'is-special-vaquita',
+    'is-special-ibis',
+    'is-special-pangolin'
+  );
+  void walker.offsetWidth;
+  walker.classList.add(cfg.cls);
+  habitatTrailState.pausedUntil = performance.now() + cfg.pause;
+
+  if (cfg.bubbles) {
+    spawnHabitatBubbles(walker, 3);
+  }
+
+  habitatTrailState.specialTimer = window.setTimeout(() => {
+    walker.classList.remove(cfg.cls);
+  }, cfg.dur);
 }
 
 function hydrateSpeciesCards() {
@@ -1056,16 +1124,33 @@ function renderFootprintSpeciesBadge(pct = 0) {
   const clamped = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
   const svg = SPECIES_SVGS[key] || SPECIES_SVGS.easy;
 
+  if (els.footprintSpeciesBtn) {
+    els.footprintSpeciesBtn.dataset.species = key;
+  }
+  if (els.footprintPangolinBall && !els.footprintPangolinBall.dataset.hydrated) {
+    els.footprintPangolinBall.innerHTML = SVG_PANGOLIN_BALL;
+    els.footprintPangolinBall.dataset.hydrated = '1';
+  }
   if (els.footprintSpeciesMeter.dataset.speciesKey !== key) {
     els.footprintSpeciesMeter.dataset.speciesKey = key;
     els.footprintSpeciesMeter.innerHTML =
       `<span class="species-meter__base">${svg}</span>` +
       `<span class="species-meter__fill">${svg}</span>`;
+    if (els.footprintSpeciesWalker) {
+      els.footprintSpeciesWalker.classList.remove(
+        'is-special-axolotl',
+        'is-special-vaquita',
+        'is-special-ibis',
+        'is-special-pangolin'
+      );
+      habitatTrailState.pausedUntil = 0;
+    }
   }
   els.footprintSpeciesMeter.style.setProperty('--species-fill', `${clamped}%`);
   els.footprintSpeciesMeter.classList.toggle('is-water', key === 'medium');
   els.footprintSpeciesMeter.classList.toggle('is-complete', clamped >= 100);
   els.footprintSpeciesLabel.textContent = `Sfida ${meta.species} · ${meta.label}`;
+  ensureHabitatPatrolLoop();
 }
 
 function prefersReducedMotion() {
@@ -4958,9 +5043,6 @@ function spawnRiverCelebration(containerEl, svgEndPt) {
 
 function launchPaperBoat(containerEl) {
   soundFx.playWaterRustle();
-  if (state.difficulty === 'medium') {
-    window.setTimeout(() => triggerVaquitaEasterEgg(containerEl), 380);
-  }
   if (prefersReducedMotion() || !containerEl) return;
   const svg = containerEl.querySelector('.river-svg');
   const maskPath = containerEl.querySelector('.river-mask-path');
@@ -6825,11 +6907,11 @@ function bindEvents() {
       btn.addEventListener('click', () => {
         const lvl = btn.dataset.difficulty;
         if (!lvl || !DIFFICULTY_META[lvl]) return;
-        // Breve animazione one-shot di saluto sulla silhouette scelta
+        // Breve mossa speciale one-shot sulla silhouette articolata scelta
         btn.classList.remove('is-greet');
         void btn.offsetWidth;
         btn.classList.add('is-greet');
-        window.setTimeout(() => btn.classList.remove('is-greet'), 720);
+        window.setTimeout(() => btn.classList.remove('is-greet'), 940);
 
         if (lvl === state.difficulty) return;
         soundFx.playTick();
@@ -6842,7 +6924,7 @@ function bindEvents() {
 
   if (els.footprintSpeciesBtn) {
     els.footprintSpeciesBtn.addEventListener('click', () => {
-      triggerActiveSpeciesEasterEgg();
+      triggerHabitatSpecialMove();
     });
   }
 

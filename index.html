@@ -34,7 +34,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=29">
+  <link rel="stylesheet" href="./styles.css?v=30">
 </head>
 <body>
   <!-- Sfondo atmosferico botanico/lagunare -->
@@ -803,9 +803,13 @@
             </button>
           </div>
 
-          <button type="button" id="footprint-species-btn" class="footprint-species-bar" aria-label="Specie della sfida attuale, tocca per animarla">
-            <span id="footprint-species-meter" class="species-meter" style="--species-fill: 0%;" aria-hidden="true"></span>
-            <span id="footprint-species-label" class="footprint-species-bar__label">Sfida Axolotl · Easy</span>
+          <button type="button" id="footprint-species-btn" class="habitat-trail" data-species="easy" aria-label="Compagno della sfida attuale, tocca per animarlo">
+            <span class="habitat-trail__bg" aria-hidden="true"></span>
+            <span id="footprint-species-label" class="habitat-trail__label">Sfida Axolotl · Easy</span>
+            <span id="footprint-species-walker" class="habitat-walker" aria-hidden="true">
+              <span id="footprint-species-meter" class="species-meter" style="--species-fill: 0%;"></span>
+              <span id="footprint-pangolin-ball" class="habitat-pangolin-ball"></span>
+            </span>
           </button>
 
           <div id="footprint-empty-state" class="footprint-empty">
@@ -1485,6 +1489,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=29"></script>
+  <script type="module" src="./app.js?v=30"></script>
 </body>
 </html>
