@@ -1379,15 +1379,26 @@ const desktopEcosystemState = {
   mql: null,
   timerId: 0,
   cleanupId: 0,
+  microTimerId: 0,
+  microCleanupId: 0,
+  breezeTimerId: 0,
   dirRtl: false,
+  microSideRight: false,
+  microVariant: false,
   renderedKey: null
 };
 
 function clearDesktopSightingTimers() {
   window.clearTimeout(desktopEcosystemState.timerId);
   window.clearTimeout(desktopEcosystemState.cleanupId);
+  window.clearTimeout(desktopEcosystemState.microTimerId);
+  window.clearTimeout(desktopEcosystemState.microCleanupId);
+  window.clearTimeout(desktopEcosystemState.breezeTimerId);
   desktopEcosystemState.timerId = 0;
   desktopEcosystemState.cleanupId = 0;
+  desktopEcosystemState.microTimerId = 0;
+  desktopEcosystemState.microCleanupId = 0;
+  desktopEcosystemState.breezeTimerId = 0;
 }
 
 function isDesktopEcosystemEnabled() {
@@ -1399,11 +1410,183 @@ function isDesktopEcosystemEnabled() {
 }
 
 function scheduleNextDesktopSighting() {
-  clearDesktopSightingTimers();
+  window.clearTimeout(desktopEcosystemState.timerId);
+  window.clearTimeout(desktopEcosystemState.cleanupId);
   if (!isDesktopEcosystemEnabled() || prefersReducedMotion()) return;
   // Passaggio raro e discreto ogni 25–35 secondi
   const delayMs = 25000 + Math.round(Math.random() * 10000);
   desktopEcosystemState.timerId = window.setTimeout(spawnDesktopWildlifeSighting, delayMs);
+}
+
+function scheduleNextDesktopMicroEvent() {
+  window.clearTimeout(desktopEcosystemState.microTimerId);
+  window.clearTimeout(desktopEcosystemState.microCleanupId);
+  if (!isDesktopEcosystemEnabled() || prefersReducedMotion()) return;
+  // Micro-evento ambientale discreto ogni 12–20 secondi
+  const delayMs = 12000 + Math.round(Math.random() * 8000);
+  desktopEcosystemState.microTimerId = window.setTimeout(spawnDesktopMicroEvent, delayMs);
+}
+
+function spawnDesktopMicroEvent() {
+  if (!isDesktopEcosystemEnabled() || prefersReducedMotion()) {
+    clearDesktopSightingTimers();
+    return;
+  }
+  if (document.hidden || state.activeView === 'map') {
+    scheduleNextDesktopMicroEvent();
+    return;
+  }
+  const layer = els.desktopEcosystem.querySelector('.eco-micro-layer');
+  if (!layer) return;
+
+  const key = DIFFICULTY_META[state.difficulty] ? state.difficulty : 'easy';
+  const onRight = desktopEcosystemState.microSideRight;
+  desktopEcosystemState.microSideRight = !onRight;
+  const alt = desktopEcosystemState.microVariant;
+  desktopEcosystemState.microVariant = !alt;
+
+  layer.replaceChildren();
+  const created = [];
+  let cleanupMs = 9000;
+
+  if (key === 'easy') {
+    if (!alt) {
+      // Axolotl A: grappolo di 3-4 bollicine lente che nascono dal fondo del margine
+      const baseX = 5 + Math.random() * 12;
+      const count = 3 + (Math.random() > 0.5 ? 1 : 0);
+      for (let i = 0; i < count; i++) {
+        const b = document.createElement('span');
+        b.className = 'eco-micro-bubble';
+        const size = 5 + Math.round(Math.random() * 5);
+        b.style.width = `${size}px`;
+        b.style.height = `${size}px`;
+        const posPct = (baseX + i * 1.4).toFixed(1);
+        if (onRight) b.style.right = `${posPct}%`;
+        else b.style.left = `${posPct}%`;
+        b.style.setProperty('--wx', `${Math.round((i % 2 === 0 ? 1 : -1) * (8 + Math.random() * 6))}px`);
+        b.style.setProperty('--dur', `${(6.2 + i * 0.55).toFixed(2)}s`);
+        b.style.setProperty('--delay', `${(i * 0.42).toFixed(2)}s`);
+        layer.appendChild(b);
+        created.push(b);
+      }
+      cleanupMs = 8800;
+    } else {
+      // Axolotl B: lieve increspatura circolare (ripple) sulla superficie vicino alle ninfee
+      const posX = (8 + Math.random() * 10).toFixed(1);
+      const posY = Math.round(130 + Math.random() * 90);
+      for (let i = 0; i < 2; i++) {
+        const r = document.createElement('span');
+        r.className = 'eco-micro-ripple';
+        if (onRight) r.style.right = `${posX}%`;
+        else r.style.left = `${posX}%`;
+        r.style.bottom = `${posY}px`;
+        r.style.setProperty('--delay', `${(i * 0.7).toFixed(2)}s`);
+        layer.appendChild(r);
+        created.push(r);
+      }
+      cleanupMs = 5600;
+    }
+  } else if (key === 'medium') {
+    if (!alt) {
+      // Vaquita A: piccolo banco di pesciolini lontani che curva lungo il margine laterale
+      const shoal = document.createElement('div');
+      shoal.className = `eco-micro-shoal${onRight ? ' is-rtl' : ''}`;
+      if (onRight) shoal.style.right = '2%';
+      else shoal.style.left = '2%';
+      shoal.style.top = `${Math.round(28 + Math.random() * 34)}%`;
+      shoal.innerHTML =
+        '<svg viewBox="0 0 140 54" fill="none">' +
+        '<path d="M 38 24 C 46 20, 56 20, 62 24 C 56 28, 46 28, 38 24 Z M 38 24 L 31 20 L 33 24 L 31 28 Z" fill="currentColor"/>' +
+        '<path d="M 66 14 C 73 10.5, 81 10.5, 86 14 C 81 17.5, 73 17.5, 66 14 Z M 66 14 L 60 10.5 L 62 14 L 60 17.5 Z" fill="currentColor" opacity="0.85"/>' +
+        '<path d="M 62 35 C 68 32, 76 32, 81 35 C 76 38, 68 38, 62 35 Z M 62 35 L 56 32 L 58 35 L 56 38 Z" fill="currentColor" opacity="0.78"/>' +
+        '<path d="M 94 26 C 100 23, 107 23, 112 26 C 107 29, 100 29, 94 26 Z M 94 26 L 89 23 L 91 26 L 89 29 Z" fill="currentColor" opacity="0.7"/>' +
+        '<path d="M 18 15 C 23 12.5, 29 12.5, 33 15 C 29 17.5, 23 17.5, 18 15 Z M 18 15 L 14 12.5 L 15 15 L 14 17.5 Z" fill="currentColor" opacity="0.62"/>' +
+        '</svg>';
+      layer.appendChild(shoal);
+      created.push(shoal);
+      cleanupMs = 10000;
+    } else {
+      // Vaquita B: corrente/onda orizzontale più lunga che scorre dolcemente e svanisce
+      const wave = document.createElement('div');
+      wave.className = 'eco-micro-wave';
+      if (onRight) wave.style.right = '1%';
+      else wave.style.left = '1%';
+      wave.style.top = `${Math.round(24 + Math.random() * 44)}%`;
+      wave.innerHTML =
+        '<svg viewBox="0 0 320 44" fill="none">' +
+        '<path d="M 4 22 C 62 6, 126 38, 194 20 S 274 8, 316 22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
+        '<path d="M 28 32 C 88 20, 148 42, 218 28 S 280 20, 308 30" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity="0.65"/>' +
+        '</svg>';
+      layer.appendChild(wave);
+      created.push(wave);
+      cleanupMs = 8800;
+    }
+  } else if (key === 'hard') {
+    // Ibis eremita: piccolo stormo a "V" (4 uccelli minuscoli) nella fascia alta + sottile velatura nuvolosa
+    const veil = document.createElement('div');
+    veil.className = 'eco-micro-veil';
+    if (onRight) veil.style.right = '2%';
+    else veil.style.left = '2%';
+    const skyTop = Math.round(9 + Math.random() * 10);
+    veil.style.top = `${skyTop + 3}%`;
+    veil.innerHTML =
+      '<svg viewBox="0 0 240 48" fill="none">' +
+      '<path d="M 14 32 H 214 C 206 23, 186 20, 168 23 C 154 11, 122 10, 102 20 C 84 16, 62 20, 54 27 C 36 26, 22 28, 14 32 Z" fill="currentColor"/>' +
+      '</svg>';
+    layer.appendChild(veil);
+    created.push(veil);
+
+    const flock = document.createElement('div');
+    flock.className = `eco-micro-flock${onRight ? ' is-rtl' : ''}`;
+    if (onRight) flock.style.right = '2%';
+    else flock.style.left = '2%';
+    flock.style.top = `${skyTop}%`;
+    flock.innerHTML =
+      '<svg viewBox="0 0 120 54" fill="none">' +
+      '<path class="eco-micro-bird" d="M 78 24 Q 84 18 90 24 Q 96 18 102 24" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' +
+      '<path class="eco-micro-bird" style="animation-delay:0.35s" d="M 56 15 Q 61 10 66 15 Q 71 10 76 15" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/>' +
+      '<path class="eco-micro-bird" style="animation-delay:0.65s" d="M 54 34 Q 59 29 64 34 Q 69 29 74 34" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/>' +
+      '<path class="eco-micro-bird" style="animation-delay:1s" d="M 32 10 Q 36 6 40 10 Q 44 6 48 10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" opacity="0.82"/>' +
+      '</svg>';
+    layer.appendChild(flock);
+    created.push(flock);
+    cleanupMs = 15200;
+  } else {
+    // Pangolino: 2-3 foglioline che planano dondolando dall'alto + lieve soffio d'aria sulle felci
+    const scene = els.desktopEcosystem.querySelector('.eco-scene');
+    if (scene) {
+      scene.classList.remove('is-breeze');
+      void scene.offsetWidth;
+      scene.classList.add('is-breeze');
+      desktopEcosystemState.breezeTimerId = window.setTimeout(() => {
+        scene.classList.remove('is-breeze');
+      }, 4200);
+    }
+    const leafCount = 2 + (Math.random() > 0.45 ? 1 : 0);
+    for (let i = 0; i < leafCount; i++) {
+      const leaf = document.createElement('div');
+      leaf.className = 'eco-micro-leaf';
+      const posPct = (4 + Math.random() * 14).toFixed(1);
+      if (onRight) leaf.style.right = `${posPct}%`;
+      else leaf.style.left = `${posPct}%`;
+      leaf.style.setProperty('--lx', `${Math.round((i % 2 === 0 ? 1 : -1) * (18 + Math.random() * 14))}px`);
+      leaf.style.setProperty('--dur', `${(9.2 + i * 1.1).toFixed(2)}s`);
+      leaf.style.setProperty('--delay', `${(i * 0.85).toFixed(2)}s`);
+      leaf.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none">' +
+        '<path d="M 19 4 C 11 4, 5 9, 5 18 C 13 18, 19 13, 19 4 Z" fill="currentColor"/>' +
+        '<path d="M 5 18 C 9 14, 13 10, 18 5" stroke="currentColor" stroke-width="1.1" opacity="0.6"/>' +
+        '</svg>';
+      layer.appendChild(leaf);
+      created.push(leaf);
+    }
+    cleanupMs = 12800;
+  }
+
+  desktopEcosystemState.microCleanupId = window.setTimeout(() => {
+    created.forEach((node) => node.remove());
+    scheduleNextDesktopMicroEvent();
+  }, cleanupMs);
 }
 
 function spawnDesktopWildlifeSighting() {
@@ -1451,9 +1634,11 @@ function renderDesktopEcosystem({ force = false } = {}) {
   }
 
   if (force || desktopEcosystemState.renderedKey !== key) {
+    clearDesktopSightingTimers();
     desktopEcosystemState.renderedKey = key;
     const sceneHtml = DESKTOP_ECOSYSTEM_SVGS[key] || DESKTOP_ECOSYSTEM_SVGS.easy;
-    els.desktopEcosystem.innerHTML = `${sceneHtml}<div class="eco-sighting-layer"></div>`;
+    els.desktopEcosystem.innerHTML = `${sceneHtml}<div class="eco-micro-layer"></div><div class="eco-sighting-layer"></div>`;
+    scheduleNextDesktopMicroEvent();
     scheduleNextDesktopSighting();
   }
 }

@@ -5873,6 +5873,7 @@ dialog.modal.modal--tour-preview {
     --eco-ink: #5eead4;
     --eco-opacity: 0.105;
     --eco-sight-opacity: 0.11;
+    --eco-micro-opacity: 0.14;
     color: var(--eco-ink);
   }
 
@@ -5884,6 +5885,7 @@ dialog.modal.modal--tour-preview {
   :root[data-theme="light"] .desktop-ecosystem {
     --eco-opacity: 0.095;
     --eco-sight-opacity: 0.095;
+    --eco-micro-opacity: 0.13;
   }
   :root[data-theme="light"] .desktop-ecosystem[data-ecosystem="easy"]     { --eco-ink: #168F72; }
   :root[data-theme="light"] .desktop-ecosystem[data-ecosystem="medium"]   { --eco-ink: #1B7EA3; }
@@ -5967,10 +5969,139 @@ dialog.modal.modal--tour-preview {
     animation-delay: -19s;
   }
 
-  /* 4. Pangolino (Forest Understory): soft fern sway */
+  /* 4. Pangolino (Forest Understory): soft fern sway + gentle breeze gust */
   .eco-fern { transform-box: view-box; transform-origin: center bottom; }
   .eco-fern--a { animation: ecoReedSwayA 8.8s ease-in-out infinite alternate; }
   .eco-fern--b { animation: ecoReedSwayB 10.4s ease-in-out 1.2s infinite alternate; }
+  .eco-scene.is-breeze .eco-fern--a { animation: ecoFernGustA 3.8s ease-in-out; }
+  .eco-scene.is-breeze .eco-fern--b { animation: ecoFernGustB 4.1s ease-in-out; }
+
+  /* Occasional Ambient Micro-Events Layer (every 12-20s, low refined opacity 0.08-0.16) */
+  .eco-micro-layer {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  /* Axolotl micro-event A: rising bubble cluster from lake floor */
+  .eco-micro-bubble {
+    position: absolute;
+    bottom: 20px;
+    border-radius: 50%;
+    border: 1.5px solid currentColor;
+    background: transparent;
+    opacity: 0;
+    will-change: transform, opacity;
+    animation: ecoMicroBubbleRise var(--dur, 6.8s) ease-in-out var(--delay, 0s) forwards;
+  }
+
+  /* Axolotl micro-event B: calm water-lily surface ripple */
+  .eco-micro-ripple {
+    position: absolute;
+    width: 110px;
+    height: 36px;
+    margin-left: -55px;
+    margin-top: -18px;
+    border-radius: 50%;
+    border: 1.4px solid currentColor;
+    opacity: 0;
+    will-change: transform, opacity;
+    animation: ecoMicroRipple 4.4s cubic-bezier(0.18, 0.62, 0.32, 1) var(--delay, 0s) forwards;
+  }
+
+  /* Vaquita micro-event A: distant stylized fish shoal curving across lateral margin */
+  .eco-micro-shoal {
+    position: absolute;
+    width: 140px;
+    height: 54px;
+    opacity: 0;
+    will-change: transform, opacity;
+    animation: ecoMicroShoalLtr 9.6s ease-in-out forwards;
+  }
+  .eco-micro-shoal.is-rtl {
+    animation-name: ecoMicroShoalRtl;
+  }
+  .eco-micro-shoal.is-rtl svg {
+    transform: scaleX(-1);
+  }
+  .eco-micro-shoal svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* Vaquita micro-event B: long sweeping oceanic current pulse */
+  .eco-micro-wave {
+    position: absolute;
+    width: clamp(200px, 24vw, 340px);
+    height: 44px;
+    opacity: 0;
+    will-change: transform, opacity;
+    animation: ecoMicroWaveSweep 8.4s ease-in-out forwards;
+  }
+  .eco-micro-wave svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .eco-micro-wave path {
+    stroke-dasharray: 340;
+    stroke-dashoffset: 340;
+    animation: ecoMicroWaveDraw 8.4s ease-in-out forwards;
+  }
+
+  /* Ibis micro-event: distant V-flock + thin drifting sky veil */
+  .eco-micro-flock {
+    position: absolute;
+    width: 120px;
+    height: 54px;
+    opacity: 0;
+    will-change: transform, opacity;
+    animation: ecoMicroFlockLtr 13.5s linear forwards;
+  }
+  .eco-micro-flock.is-rtl {
+    animation-name: ecoMicroFlockRtl;
+  }
+  .eco-micro-flock svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .eco-micro-bird {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: ecoMicroBirdBeat 2.4s ease-in-out infinite;
+  }
+  .eco-micro-veil {
+    position: absolute;
+    width: 240px;
+    height: 48px;
+    opacity: 0;
+    will-change: transform, opacity;
+    animation: ecoMicroVeilDrift 15s linear forwards;
+  }
+  .eco-micro-veil svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* Pangolino micro-event: drifting woodland leaves gliding down lateral margins */
+  .eco-micro-leaf {
+    position: absolute;
+    top: -24px;
+    width: 20px;
+    height: 20px;
+    opacity: 0;
+    will-change: transform, opacity;
+    animation: ecoMicroLeafFall var(--dur, 10s) ease-in-out var(--delay, 0s) forwards;
+  }
+  .eco-micro-leaf svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
 
   /* Rare Wildlife Sighting Layer (every 25-35s, ultra-discreet crossing behind central column) */
   .eco-sighting-layer {
@@ -6110,6 +6241,100 @@ dialog.modal.modal--tour-preview {
   50%      { transform: translateY(-12px) rotate(2deg); }
 }
 
+@keyframes ecoFernGustA {
+  0%   { transform: rotate(-2deg); }
+  32%  { transform: rotate(5.6deg); }
+  68%  { transform: rotate(-1.2deg); }
+  100% { transform: rotate(-2deg); }
+}
+
+@keyframes ecoFernGustB {
+  0%   { transform: rotate(2deg); }
+  36%  { transform: rotate(-5.2deg); }
+  72%  { transform: rotate(1.4deg); }
+  100% { transform: rotate(2deg); }
+}
+
+@keyframes ecoMicroBubbleRise {
+  0%   { transform: translate3d(0, 0, 0) scale(0.75); opacity: 0; }
+  16%  { opacity: var(--eco-micro-opacity); }
+  45%  { transform: translate3d(var(--wx, 10px), -110px, 0) scale(1); opacity: var(--eco-micro-opacity); }
+  78%  { transform: translate3d(calc(var(--wx, 10px) * -0.7), -215px, 0) scale(1.06); opacity: calc(var(--eco-micro-opacity) * 0.72); }
+  100% { transform: translate3d(var(--wx, 8px), -290px, 0) scale(1.1); opacity: 0; }
+}
+
+@keyframes ecoMicroRipple {
+  0%   { transform: scale(0.32); opacity: 0; }
+  18%  { opacity: var(--eco-micro-opacity); }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+
+@keyframes ecoMicroShoalLtr {
+  0%   { transform: translate3d(-110px, 8px, 0); opacity: 0; }
+  16%  { opacity: var(--eco-micro-opacity); }
+  50%  { transform: translate3d(95px, -14px, 0); opacity: var(--eco-micro-opacity); }
+  84%  { opacity: var(--eco-micro-opacity); }
+  100% { transform: translate3d(290px, 6px, 0); opacity: 0; }
+}
+
+@keyframes ecoMicroShoalRtl {
+  0%   { transform: translate3d(110px, -6px, 0); opacity: 0; }
+  16%  { opacity: var(--eco-micro-opacity); }
+  50%  { transform: translate3d(-95px, 14px, 0); opacity: var(--eco-micro-opacity); }
+  84%  { opacity: var(--eco-micro-opacity); }
+  100% { transform: translate3d(-290px, -8px, 0); opacity: 0; }
+}
+
+@keyframes ecoMicroWaveSweep {
+  0%   { transform: translate3d(-28px, 0, 0); opacity: 0; }
+  20%  { opacity: var(--eco-micro-opacity); }
+  80%  { opacity: calc(var(--eco-micro-opacity) * 0.85); }
+  100% { transform: translate3d(34px, -4px, 0); opacity: 0; }
+}
+
+@keyframes ecoMicroWaveDraw {
+  0%   { stroke-dashoffset: 340; }
+  48%  { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: -340; }
+}
+
+@keyframes ecoMicroFlockLtr {
+  0%   { transform: translate3d(-120px, 10px, 0); opacity: 0; }
+  14%  { opacity: var(--eco-micro-opacity); }
+  50%  { transform: translate3d(110px, -12px, 0); opacity: var(--eco-micro-opacity); }
+  86%  { opacity: var(--eco-micro-opacity); }
+  100% { transform: translate3d(330px, 4px, 0); opacity: 0; }
+}
+
+@keyframes ecoMicroFlockRtl {
+  0%   { transform: translate3d(120px, 6px, 0); opacity: 0; }
+  14%  { opacity: var(--eco-micro-opacity); }
+  50%  { transform: translate3d(-110px, -14px, 0); opacity: var(--eco-micro-opacity); }
+  86%  { opacity: var(--eco-micro-opacity); }
+  100% { transform: translate3d(-330px, 8px, 0); opacity: 0; }
+}
+
+@keyframes ecoMicroBirdBeat {
+  0%, 100% { transform: scaleY(1); }
+  50%      { transform: scaleY(0.68); }
+}
+
+@keyframes ecoMicroVeilDrift {
+  0%   { transform: translate3d(-60px, 0, 0); opacity: 0; }
+  22%  { opacity: calc(var(--eco-micro-opacity) * 0.65); }
+  78%  { opacity: calc(var(--eco-micro-opacity) * 0.65); }
+  100% { transform: translate3d(130px, 0, 0); opacity: 0; }
+}
+
+@keyframes ecoMicroLeafFall {
+  0%   { transform: translate3d(0, 0, 0) rotate(-18deg); opacity: 0; }
+  12%  { opacity: var(--eco-micro-opacity); }
+  34%  { transform: translate3d(var(--lx, 26px), 26vh, 0) rotate(24deg); opacity: var(--eco-micro-opacity); }
+  66%  { transform: translate3d(calc(var(--lx, 26px) * -0.7), 56vh, 0) rotate(-22deg); opacity: calc(var(--eco-micro-opacity) * 0.9); }
+  88%  { opacity: calc(var(--eco-micro-opacity) * 0.65); }
+  100% { transform: translate3d(var(--lx, 18px), 84vh, 0) rotate(32deg); opacity: 0; }
+}
+
 /* Touch & Reduced Motion */
 @media (pointer: coarse) {
   .input, .btn, .stepper__btn, .stepper__input, .time-chip, .trend-pill, .equip-pill,
@@ -6132,10 +6357,11 @@ dialog.modal.modal--tour-preview {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  .ambient-orb, .hero-water-svg-full, .water-fish, .hero-tree-svg, .vapor-line, .fx-leaf, .fx-petal, .fx-firefly, .river-glint, .river-tip-halo, .river-node--final-done, .river-bin--done, .river-bin.is-catch, .equiv-cell--filled-bottle, .equiv-cell--filled-drop, .sp-part, .sp-bubble-1, .sp-bubble-2, .fx-species-bubble, .fx-vaquita-ripple, .fx-vaquita-drop, .eco-reed, .eco-lily, .eco-lake-bubble, .eco-current, .eco-fish-school, .eco-cloud, .eco-fern, .eco-sighting, .eco-sighting__inner {
+  .ambient-orb, .hero-water-svg-full, .water-fish, .hero-tree-svg, .vapor-line, .fx-leaf, .fx-petal, .fx-firefly, .river-glint, .river-tip-halo, .river-node--final-done, .river-bin--done, .river-bin.is-catch, .equiv-cell--filled-bottle, .equiv-cell--filled-drop, .sp-part, .sp-bubble-1, .sp-bubble-2, .fx-species-bubble, .fx-vaquita-ripple, .fx-vaquita-drop, .eco-reed, .eco-lily, .eco-lake-bubble, .eco-current, .eco-fish-school, .eco-cloud, .eco-fern, .eco-sighting, .eco-sighting__inner, .eco-micro-bubble, .eco-micro-ripple, .eco-micro-shoal, .eco-micro-wave, .eco-micro-wave path, .eco-micro-flock, .eco-micro-bird, .eco-micro-veil, .eco-micro-leaf {
     animation: none !important;
   }
-  .eco-sighting-layer {
+  .eco-sighting-layer,
+  .eco-micro-layer {
     display: none !important;
   }
 }
