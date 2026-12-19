@@ -34,7 +34,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=24">
+  <link rel="stylesheet" href="./styles.css?v=25">
 </head>
 <body>
   <!-- Sfondo atmosferico botanico/lagunare -->
@@ -326,7 +326,7 @@
           </div>
 
           <!-- 2. POSIZIONE & DATA/ORA -->
-          <div class="card">
+          <div id="cleanup-location-card" class="card">
             <div class="card__header">
               <h2 class="card__title">Posizione e data</h2>
               <span id="gps-source-badge" class="card__badge">Da impostare</span>
@@ -792,11 +792,13 @@
           </button>
         </div>
 
+        <p id="personal-direct-credit-note" class="direct-credit-note tnum" hidden></p>
+
         <!-- La mia impronta annuale (subito sotto la Hero Card nella vista Io) -->
         <div id="personal-footprint-card" class="card card--footprint">
           <div class="card__header">
             <h2 class="card__title">La mia impronta</h2>
-            <button type="button" class="info-btn" data-info="footprint" aria-label="Informazioni su La mia impronta">
+            <button type="button" id="footprint-info-btn" class="info-btn" data-info="footprint" aria-label="Informazioni su La mia impronta">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
             </button>
           </div>
@@ -1098,7 +1100,7 @@
       <button type="button" id="btn-close-account" class="icon-btn icon-btn--subtle" aria-label="Chiudi impostazioni">✕</button>
     </div>
 
-    <div class="account-section">
+    <div id="account-difficulty-section" class="account-section">
       <h3 class="account-section__title">Livello di sfida</h3>
       <div class="field" style="margin-bottom: 0;">
         <label>Compensazione annuale</label>
@@ -1207,7 +1209,7 @@
       <h2 id="resolve-report-title" class="modal__title">Segnalazione risolta! 🎉</h2>
     </div>
     <p id="resolve-report-collector-text" style="margin: 0; color: var(--ink-secondary);">
-      Vuoi registrare subito i rifiuti che hai raccolto? Tutto l'impatto (kg, CO₂ e acqua) sarà accreditato al tuo account.
+      Vuoi registrare subito i rifiuti che hai raccolto? L'impatto (kg, CO₂e e acqua) sarà accreditato sia a te sia a chi ha inviato la segnalazione (contato una sola volta in Community).
     </p>
     <div class="modal__actions">
       <button type="button" id="btn-resolve-close" class="btn btn--secondary btn--sm">Solo risolta</button>
@@ -1396,7 +1398,7 @@
         </span>
         <div>
           <strong>Rifiuti rimossi (kg e pezzi)</strong>
-          <p>Quanto peso e quanti oggetti hai tolto fisicamente dall'ambiente (puoi stimarli da una foto o a occhio, senza bilancia).</p>
+          <p>Quanto peso e quanti oggetti hai tolto fisicamente dall'ambiente (puoi inserirli manualmente o farli stimare dall'IA da una foto).</p>
         </div>
       </li>
       <li class="tour-intro__item">
@@ -1405,7 +1407,7 @@
         </span>
         <div>
           <strong>CO₂e (CO₂ equivalente)</strong>
-          <p>Un'unica bilancia per confrontare le emissioni che eviti raccogliendo con quelle delle tue abitudini quotidiane (come auto, cibo e casa).</p>
+          <p>Un unico parametro per confrontare le emissioni che eviti raccogliendo rifiuti con quelle delle tue abitudini quotidiane (come auto, cibo e casa).</p>
         </div>
       </li>
       <li class="tour-intro__item">
@@ -1427,9 +1429,10 @@
   <div id="tour-overlay" class="tour-overlay" role="dialog" aria-modal="true" aria-labelledby="tour-title" hidden>
     <div id="tour-backdrop" class="tour-backdrop" aria-hidden="true"></div>
     <div id="tour-spotlight" class="tour-spotlight" aria-hidden="true"></div>
+    <div id="tour-nav-spotlight" class="tour-spotlight-nav" aria-hidden="true" hidden></div>
     <div id="tour-tooltip" class="tour-tooltip">
       <div class="tour-tooltip__head">
-        <span id="tour-step-counter" class="tour-tooltip__step tnum">1 / 11</span>
+        <span id="tour-step-counter" class="tour-tooltip__step tnum">1 / 13</span>
         <button type="button" id="btn-tour-skip" class="tour-tooltip__skip">Salta</button>
       </div>
       <h3 id="tour-title" class="tour-tooltip__title"></h3>
@@ -1462,6 +1465,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=24"></script>
+  <script type="module" src="./app.js?v=25"></script>
 </body>
 </html>

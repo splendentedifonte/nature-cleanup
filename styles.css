@@ -1129,6 +1129,16 @@ input[type="datetime-local"] {
   align-items: stretch;
 }
 
+.direct-credit-note {
+  margin: -0.42rem 0 0.85rem;
+  padding-inline: 0.25rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  text-align: center;
+  line-height: 1.35;
+}
+
 .hero-tile {
   position: relative;
   min-width: 0;
@@ -2163,6 +2173,7 @@ input[type="datetime-local"] {
 .mini-chip--co2.is-negative { background: var(--sem-danger-soft); color: var(--sem-danger); }
 .mini-chip--hazard { background: var(--sem-danger-soft); color: var(--sem-danger); }
 .mini-chip--equip { background: var(--sem-warning-soft); color: var(--sem-warning); }
+.mini-chip--shared { background: rgba(94, 234, 212, 0.16); color: var(--brand-bright); border: 1px solid rgba(94, 234, 212, 0.3); }
 
 .report-status-pill {
   font-size: 0.71rem;
@@ -2894,7 +2905,8 @@ input[type="datetime-local"] {
 }
 .bag-card__remove:hover { color: var(--sem-danger); background: var(--sem-danger-soft); }
 
-.bag-card__body { padding: 0.55rem 0 0.9rem; animation: panelReveal 0.18s ease-out; }
+.bag-card__body {
+  scroll-margin-top: 76px; padding: 0.55rem 0 0.9rem; animation: panelReveal 0.18s ease-out; }
 .bag-card__body[hidden] { display: none; }
 
 @keyframes panelReveal {
@@ -3972,11 +3984,45 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
   margin-top: 0.1rem;
 }
 
+/* Background scroll lock when any modal or guided tour is open */
+html.is-scroll-locked,
+body.is-scroll-locked {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  touch-action: none !important;
+}
+
+body.is-scroll-locked .app-shell {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  touch-action: none !important;
+}
+
+dialog.modal[open] {
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+/* Non-top-layer preview for Account modal during Guided Tour step 13 */
+dialog.modal.modal--tour-preview {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  z-index: 2150;
+  max-height: calc(100dvh - 110px);
+  overflow-y: auto;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
+}
+
 /* Interactive Spotlight Guided Tour */
 .tour-overlay {
   position: fixed;
   inset: 0;
   z-index: 2200;
+  touch-action: none;
+  overscroll-behavior: none;
 }
 
 .tour-backdrop {
@@ -3997,6 +4043,19 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
     0 0 0 2px rgba(94, 234, 212, 0.9),
     0 0 18px rgba(43, 182, 154, 0.38);
   transition: top 0.28s cubic-bezier(0.22, 1, 0.36, 1), left 0.28s cubic-bezier(0.22, 1, 0.36, 1), width 0.28s cubic-bezier(0.22, 1, 0.36, 1), height 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.28s ease;
+}
+
+.tour-spotlight-nav {
+  position: fixed;
+  z-index: 2202;
+  border-radius: 16px;
+  pointer-events: none;
+  border: 2px solid rgba(94, 234, 212, 0.95);
+  background: rgba(94, 234, 212, 0.14);
+  box-shadow:
+    0 0 0 2px rgba(43, 182, 154, 0.32),
+    0 0 18px rgba(94, 234, 212, 0.55);
+  transition: top 0.24s ease, left 0.24s ease, width 0.24s ease, height 0.24s ease, border-radius 0.24s ease;
 }
 
 .tour-tooltip {
