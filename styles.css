@@ -4049,13 +4049,13 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
 @keyframes spPanHead   { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(4deg); } }
 
 /* One-shot Greeting Moves inside 2x2 Settings Cards (articulated boost!) */
-.species-card.is-greet[data-difficulty="easy"] .sp-axo-gills-l,
-.species-card.is-greet[data-difficulty="easy"] .sp-axo-gills-r { animation-duration: 0.24s; }
-.species-card.is-greet[data-difficulty="easy"] .sp-axo-tail    { animation-duration: 0.28s; }
-.species-card.is-greet[data-difficulty="easy"] .species-card__art { animation: spCardAxoDart 0.75s cubic-bezier(0.22, 1, 0.36, 1); }
+.species-card.is-greet[data-difficulty="easy"] .sp-axo-gills-l { animation: spAxoGillsFlutterL 0.16s ease-in-out infinite; }
+.species-card.is-greet[data-difficulty="easy"] .sp-axo-gills-r { animation: spAxoGillsFlutterR 0.16s ease-in-out infinite; }
+.species-card.is-greet[data-difficulty="easy"] .sp-axo-tail    { animation-duration: 0.18s; }
+.species-card.is-greet[data-difficulty="easy"] .species-card__art { animation: spCardAxoCurious 0.95s ease-in-out; }
 
-.species-card.is-greet[data-difficulty="medium"] .sp-vaq-tail { animation-duration: 0.32s; }
-.species-card.is-greet[data-difficulty="medium"] .species-card__art { animation: spCardVaqArc 0.82s cubic-bezier(0.22, 0.61, 0.36, 1); }
+.species-card.is-greet[data-difficulty="medium"] .sp-vaq-tail { animation-duration: 0.24s; }
+.species-card.is-greet[data-difficulty="medium"] .species-card__art { animation: spCardVaqBreach 0.95s cubic-bezier(0.25, 0.46, 0.45, 0.94); }
 
 .species-card.is-greet[data-difficulty="hard"] .sp-ibis-wing-f,
 .species-card.is-greet[data-difficulty="hard"] .sp-ibis-wing-b { animation-duration: 0.42s; }
@@ -4063,16 +4063,20 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
 
 .species-card.is-greet[data-difficulty="hardcore"] .species-card__art { animation: spCardPanTuck 0.9s cubic-bezier(0.42, 0, 0.58, 1); }
 
-@keyframes spCardAxoDart {
-  0%   { transform: translateY(0); }
-  35%  { transform: translateY(-7px); }
-  70%  { transform: translateY(-3px); }
-  100% { transform: translateY(0); }
+@keyframes spAxoGillsFlutterL { 0%, 100% { transform: rotate(-14deg) scale(1.08); } 50% { transform: rotate(24deg) scale(1.14); } }
+@keyframes spAxoGillsFlutterR { 0%, 100% { transform: rotate(14deg) scale(1.08); }  50% { transform: rotate(-24deg) scale(1.14); } }
+
+@keyframes spCardAxoCurious {
+  0%   { transform: rotate(0deg); }
+  18%  { transform: rotate(-13deg); }
+  80%  { transform: rotate(-12deg); }
+  100% { transform: rotate(0deg); }
 }
-@keyframes spCardVaqArc {
+@keyframes spCardVaqBreach {
   0%   { transform: translate(0, 0) rotate(0deg); }
-  38%  { transform: translate(4px, -9px) rotate(-14deg); }
-  74%  { transform: translate(2px, 1px) rotate(10deg); }
+  24%  { transform: translate(3px, -8px) rotate(-34deg); }
+  50%  { transform: translate(6px, -13px) rotate(0deg); }
+  78%  { transform: translate(3px, -4px) rotate(34deg); }
   100% { transform: translate(0, 0) rotate(0deg); }
 }
 @keyframes spCardIbisLift {
@@ -4257,37 +4261,83 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
   100% { opacity: 0; transform: scale(0.6) rotate(360deg); }
 }
 
+/* Axolotl: fermo sul fondo, muso inclinato ~13° verso l'alto + sventaglio rapido branchie + guizzo coda (niente salto) */
 .habitat-walker.is-special-axolotl .species-meter {
-  animation: habitatAxoDart 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transform-origin: 35% 75%;
+  animation: habitatAxoCurious 1.05s ease-in-out forwards;
 }
-.habitat-walker.is-special-axolotl .sp-axo-gills-l,
+.habitat-walker.is-special-axolotl .sp-axo-gills-l {
+  animation: spAxoGillsFlutterL 0.16s ease-in-out infinite;
+}
 .habitat-walker.is-special-axolotl .sp-axo-gills-r {
-  animation-duration: 0.2s;
+  animation: spAxoGillsFlutterR 0.16s ease-in-out infinite;
 }
 .habitat-walker.is-special-axolotl .sp-axo-tail {
-  animation-duration: 0.26s;
+  animation-duration: 0.18s;
 }
 
-@keyframes habitatAxoDart {
-  0%   { transform: translateY(0) rotate(0deg); }
-  28%  { transform: translateY(-20px) rotate(-10deg) scale(1.06); }
-  58%  { transform: translateY(-16px) rotate(6deg) scale(1.04); }
-  100% { transform: translateY(0) rotate(0deg) scale(1); }
+@keyframes habitatAxoCurious {
+  0%   { transform: rotate(0deg); }
+  16%  { transform: rotate(-13deg); }
+  82%  { transform: rotate(-12deg); }
+  100% { transform: rotate(0deg); }
 }
 
+/* Vaquita: vero salto parabolico (breaching) con muso -35° in salita -> 0° apice -> +35° in tuffo */
 .habitat-walker.is-special-vaquita .species-meter {
-  animation: habitatVaqLeap 1.2s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+  transform-origin: 50% 55%;
+  animation: habitatVaqBreach 1.12s cubic-bezier(0.28, 0.42, 0.45, 0.94) forwards;
 }
 .habitat-walker.is-special-vaquita .sp-vaq-tail {
-  animation-duration: 0.28s;
+  animation-duration: 0.22s;
 }
 
-@keyframes habitatVaqLeap {
+@keyframes habitatVaqBreach {
   0%   { transform: translateY(0) rotate(0deg); }
-  28%  { transform: translateY(-26px) rotate(-22deg) scale(1.06); }
-  56%  { transform: translateY(-30px) rotate(4deg) scale(1.06); }
-  82%  { transform: translateY(-6px) rotate(20deg) scale(0.98); }
+  16%  { transform: translateY(-10px) rotate(-36deg); }
+  34%  { transform: translateY(-34px) rotate(-22deg) scale(1.04); }
+  50%  { transform: translateY(-42px) rotate(0deg) scale(1.06); }
+  66%  { transform: translateY(-30px) rotate(24deg) scale(1.03); }
+  84%  { transform: translateY(-5px) rotate(36deg) scale(0.98); }
+  94%  { transform: translateY(3px) rotate(10deg) scale(0.98); }
   100% { transform: translateY(0) rotate(0deg) scale(1); }
+}
+
+/* Vaquita splash & water ripple on re-entry */
+.fx-vaquita-ripple {
+  position: fixed;
+  pointer-events: none;
+  z-index: 1810;
+  width: 34px;
+  height: 14px;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  border: 2px solid rgba(186, 230, 253, 0.85);
+  border-bottom: none;
+  transform: translate(-50%, -100%) scale(0.35);
+  animation: fxVaquitaRipple 0.65s ease-out forwards;
+}
+
+@keyframes fxVaquitaRipple {
+  0%   { transform: translate(-50%, -100%) scale(0.35); opacity: 0.95; }
+  100% { transform: translate(-50%, -100%) scale(1.75, 1.35); opacity: 0; }
+}
+
+.fx-vaquita-drop {
+  position: fixed;
+  pointer-events: none;
+  z-index: 1810;
+  width: 5px;
+  height: 7px;
+  border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%;
+  background: rgba(186, 230, 253, 0.92);
+  box-shadow: 0 0 6px rgba(125, 211, 252, 0.6);
+  animation: fxVaquitaDrop 0.62s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+}
+
+@keyframes fxVaquitaDrop {
+  0%   { transform: translate(-50%, 0) scale(0.6); opacity: 0.95; }
+  45%  { transform: translate(calc(-50% + var(--dx, 14px) * 0.6), var(--dy, -22px)) scale(1); opacity: 0.92; }
+  100% { transform: translate(calc(-50% + var(--dx, 14px)), 4px) scale(0.45); opacity: 0; }
 }
 
 .habitat-walker.is-special-ibis .species-meter {
@@ -4583,7 +4633,7 @@ dialog.modal.modal--tour-preview {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  .ambient-orb, .hero-water-svg-full, .water-fish, .hero-tree-svg, .vapor-line, .fx-leaf, .fx-petal, .fx-firefly, .river-glint, .river-tip-halo, .river-node--final-done, .equiv-cell--filled-bottle, .equiv-cell--filled-drop, .sp-part, .sp-bubble-1, .sp-bubble-2, .fx-species-bubble {
+  .ambient-orb, .hero-water-svg-full, .water-fish, .hero-tree-svg, .vapor-line, .fx-leaf, .fx-petal, .fx-firefly, .river-glint, .river-tip-halo, .river-node--final-done, .equiv-cell--filled-bottle, .equiv-cell--filled-drop, .sp-part, .sp-bubble-1, .sp-bubble-2, .fx-species-bubble, .fx-vaquita-ripple, .fx-vaquita-drop {
     animation: none !important;
   }
 }

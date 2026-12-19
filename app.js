@@ -982,25 +982,61 @@ const habitatTrailState = {
   lastTs: 0,
   rafId: 0,
   pausedUntil: 0,
-  specialTimer: 0
+  boostUntil: 0,
+  boostMult: 1,
+  specialTimer: 0,
+  splashTimer: 0
 };
 
-function spawnHabitatBubbles(walkerEl, count = 3) {
+function spawnHabitatBubbles(walkerEl, count = 2, { straight = false } = {}) {
   if (prefersReducedMotion() || !els.fxOverlay || !walkerEl) return;
   const r = walkerEl.getBoundingClientRect();
   if (r.width === 0 || r.height === 0) return;
-  const baseX = r.left + r.width * (habitatTrailState.dir > 0 ? 0.72 : 0.28);
-  const baseY = r.top + r.height * 0.35;
+  const baseX = r.left + r.width * (habitatTrailState.dir > 0 ? 0.78 : 0.22);
+  const baseY = r.top + r.height * 0.34;
   for (let i = 0; i < count; i++) {
     const b = document.createElement('span');
     b.className = 'fx-species-bubble';
-    b.style.left = `${Math.round(baseX + (i - 1) * 9)}px`;
+    const spreadX = straight ? (i - (count - 1) / 2) * 5 : (i - 1) * 9;
+    b.style.left = `${Math.round(baseX + spreadX)}px`;
     b.style.top = `${Math.round(baseY)}px`;
     b.style.setProperty('--b-s', `${5 + i * 2}px`);
-    b.style.setProperty('--b-x', `${(i - 1) * 10}px`);
-    b.style.setProperty('--b-d', `${(i * 0.12).toFixed(2)}s`);
+    b.style.setProperty('--b-x', straight ? '0px' : `${(i - 1) * 10}px`);
+    b.style.setProperty('--b-d', `${(i * 0.18).toFixed(2)}s`);
     els.fxOverlay.appendChild(b);
     window.setTimeout(() => b.remove(), 1450);
+  }
+}
+
+function spawnVaquitaSplash(walkerEl) {
+  if (prefersReducedMotion() || !els.fxOverlay || !walkerEl) return;
+  const r = walkerEl.getBoundingClientRect();
+  if (r.width === 0 || r.height === 0) return;
+  const cx = Math.min(window.innerWidth - 24, Math.max(24, r.left + r.width * 0.5));
+  const cy = Math.min(window.innerHeight - 20, r.bottom - 4);
+
+  const ripple = document.createElement('span');
+  ripple.className = 'fx-vaquita-ripple';
+  ripple.style.left = `${Math.round(cx)}px`;
+  ripple.style.top = `${Math.round(cy)}px`;
+  els.fxOverlay.appendChild(ripple);
+  window.setTimeout(() => ripple.remove(), 700);
+
+  const drops = [
+    { dx: -22, dy: -20 },
+    { dx: -9,  dy: -28 },
+    { dx: 10,  dy: -26 },
+    { dx: 23,  dy: -18 }
+  ];
+  for (const d of drops) {
+    const el = document.createElement('span');
+    el.className = 'fx-vaquita-drop';
+    el.style.left = `${Math.round(cx)}px`;
+    el.style.top = `${Math.round(cy - 2)}px`;
+    el.style.setProperty('--dx', `${d.dx}px`);
+    el.style.setProperty('--dy', `${d.dy}px`);
+    els.fxOverlay.appendChild(el);
+    window.setTimeout(() => el.remove(), 680);
   }
 }
 
@@ -1043,8 +1079,9 @@ function tickHabitatPatrol(ts) {
   const maxX = Math.max(pad, trail.clientWidth - walkerW - pad);
 
   if (ts >= habitatTrailState.pausedUntil && maxX > pad) {
-    const speed = HABITAT_SPEEDS[state.difficulty] || 28;
-    habitatTrailState.x += habitatTrailState.dir * speed * dt;
+    const baseSpeed = HABITAT_SPEEDS[state.difficulty] || 28;
+    const mult = ts < habitatTrailState.boostUntil ? habitatTrailState.boostMult : 1;
+    habitatTrailState.x += habitatTrailState.dir * baseSpeed * mult * dt;
     if (habitatTrailState.x >= maxX) {
       habitatTrailState.x = maxX;
       habitatTrailState.dir = -1;
@@ -1079,14 +1116,19 @@ function triggerHabitatSpecialMove() {
   const walker = els.footprintSpeciesWalker;
   const key = DIFFICULTY_META[state.difficulty] ? state.difficulty : 'easy';
   const clsMap = {
-    easy:     { cls: 'is-special-axolotl',  dur: 1120, pause: 650,  bubbles: true },
-    medium:   { cls: 'is-special-vaquita',  dur: 1220, pause: 320,  bubbles: true },
-    hard:     { cls: 'is-special-ibis',     dur: 1360, pause: 220,  bubbles: false },
-    hardcore: { cls: 'is-special-pangolin', dur: 1360, pause: 1380, bubbles: false }
+    // Axolotl: fermo sul fondo, sventaglia le branchie + 2 bolle verticali
+    easy:     { cls: 'is-special-axolotl',  dur: 1080, pause: 1080, boost: 0,    bubbles: 2, straight: true,  splashAt: 0 },
+    // Vaquita: accelera in avanti + salto parabolico alto + spruzzo al rientro
+    medium:   { cls: 'is-special-vaquita',  dur: 1140, pause: 0,    boost: 1020, bubbles: 0, straight: false, splashAt: 920 },
+    // Ibis eremita: due battiti decisi verso l'alto
+    hard:     { cls: 'is-special-ibis',     dur: 1360, pause: 220,  boost: 0,    bubbles: 0, straight: false, splashAt: 0 },
+    // Pangolino: si ferma, si appallottola, rotola 360°, si riapre
+    hardcore: { cls: 'is-special-pangolin', dur: 1360, pause: 1380, boost: 0,    bubbles: 0, straight: false, splashAt: 0 }
   };
   const cfg = clsMap[key];
 
   window.clearTimeout(habitatTrailState.specialTimer);
+  window.clearTimeout(habitatTrailState.splashTimer);
   walker.classList.remove(
     'is-special-axolotl',
     'is-special-vaquita',
@@ -1095,10 +1137,19 @@ function triggerHabitatSpecialMove() {
   );
   void walker.offsetWidth;
   walker.classList.add(cfg.cls);
-  habitatTrailState.pausedUntil = performance.now() + cfg.pause;
 
-  if (cfg.bubbles) {
-    spawnHabitatBubbles(walker, 3);
+  const now = performance.now();
+  habitatTrailState.pausedUntil = cfg.pause > 0 ? now + cfg.pause : 0;
+  habitatTrailState.boostUntil = cfg.boost > 0 ? now + cfg.boost : 0;
+  habitatTrailState.boostMult = cfg.boost > 0 ? 2.35 : 1;
+
+  if (cfg.bubbles > 0) {
+    spawnHabitatBubbles(walker, cfg.bubbles, { straight: cfg.straight });
+  }
+  if (cfg.splashAt > 0) {
+    habitatTrailState.splashTimer = window.setTimeout(() => {
+      spawnVaquitaSplash(walker);
+    }, cfg.splashAt);
   }
 
   habitatTrailState.specialTimer = window.setTimeout(() => {
@@ -1143,7 +1194,9 @@ function renderFootprintSpeciesBadge(pct = 0) {
         'is-special-ibis',
         'is-special-pangolin'
       );
+      window.clearTimeout(habitatTrailState.splashTimer);
       habitatTrailState.pausedUntil = 0;
+      habitatTrailState.boostUntil = 0;
     }
   }
   els.footprintSpeciesMeter.style.setProperty('--species-fill', `${clamped}%`);
