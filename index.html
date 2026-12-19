@@ -6,7 +6,18 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Natura Pulita — Raccolta Rifiuti</title>
   <meta name="description" content="Progressive Web App per tracciare la raccolta di rifiuti nella natura con la Community, analizzare foto con IA e visualizzare impatto ambientale e mappa.">
-  <meta name="theme-color" content="#081e22">
+  <meta id="meta-theme-color" name="theme-color" content="#081e22">
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem('np_theme') === 'light') {
+          document.documentElement.setAttribute('data-theme', 'light');
+          var m = document.getElementById('meta-theme-color');
+          if (m) m.setAttribute('content', '#F3F7F5');
+        }
+      } catch (e) {}
+    })();
+  </script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Natura Pulita">
@@ -34,7 +45,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=34">
+  <link rel="stylesheet" href="./styles.css?v=35">
 </head>
 <body>
   <!-- Sfondo atmosferico botanico/lagunare -->
@@ -744,8 +755,8 @@
               <svg class="hero-water-svg-full" viewBox="0 0 240 120" preserveAspectRatio="none">
                 <defs>
                   <linearGradient id="lakeWaveGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#5cc8e6" stop-opacity="0.46"/>
-                    <stop offset="100%" stop-color="#2b82a3" stop-opacity="0.3"/>
+                    <stop class="hero-wave-stop-1" offset="0%" stop-color="#5cc8e6" stop-opacity="0.46"/>
+                    <stop class="hero-wave-stop-2" offset="100%" stop-color="#2b82a3" stop-opacity="0.3"/>
                   </linearGradient>
                 </defs>
                 <path d="M 0 12 C 30 4, 30 4, 60 12 C 90 20, 90 20, 120 12 C 150 4, 150 4, 180 12 C 210 20, 210 20, 240 12 L 240 120 L 0 120 Z" fill="url(#lakeWaveGrad)"/>
@@ -1203,6 +1214,16 @@
       <h3 class="account-section__title">Preferenze app</h3>
       <div class="pref-row">
         <div>
+          <strong class="pref-row__label">Tema</strong>
+          <span class="pref-row__hint">Modalità scura o chiara</span>
+        </div>
+        <div id="theme-selector" class="theme-toggle" role="group" aria-label="Tema dell'app">
+          <button type="button" id="btn-theme-dark" class="theme-toggle__btn" data-theme-choice="dark" aria-pressed="true">Scuro</button>
+          <button type="button" id="btn-theme-light" class="theme-toggle__btn" data-theme-choice="light" aria-pressed="false">Chiaro</button>
+        </div>
+      </div>
+      <div class="pref-row">
+        <div>
           <strong class="pref-row__label">Suoni UI</strong>
           <span class="pref-row__hint">Feedback audio naturale su conferme e click</span>
         </div>
@@ -1500,6 +1521,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=34"></script>
+  <script type="module" src="./app.js?v=35"></script>
 </body>
 </html>

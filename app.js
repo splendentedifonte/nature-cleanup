@@ -50,6 +50,11 @@ const STORAGE_REPORTS_CACHE_KEY = 'natura_pulita_reports_cache_v1';
 const STORAGE_FOOTPRINT_CACHE_KEY = 'natura_pulita_footprint_cache_v1';
 const STORAGE_SOUNDS_KEY = 'natura_pulita_sounds_v1';
 const STORAGE_DIFFICULTY_KEY = 'natura_pulita_difficulty_v1';
+const STORAGE_THEME_KEY = 'np_theme';
+const THEME_META_COLORS = {
+  dark: '#081e22',
+  light: '#F3F7F5'
+};
 
 const DIFFICULTY_META = {
   easy: {
@@ -326,7 +331,8 @@ const state = {
   isSavingReport: false,
   isLoadingData: false,
   uiSoundsEnabled: true,
-  difficulty: 'easy', // 'easy' | 'medium' | 'hard' | 'hardcore'
+  difficulty: 'easy',
+  theme: 'dark', // 'easy' | 'medium' | 'hard' | 'hardcore'
   deferredInstallPrompt: null,
   // Tour guidato interattivo (su richiesta)
   tourActive: false,
@@ -625,6 +631,10 @@ const els = {
   changePinFeedback: $('change-pin-feedback'),
   btnSubmitChangePin: $('btn-submit-change-pin'),
   accountGpsSection: $('account-gps-section'),
+  metaThemeColor: $('meta-theme-color'),
+  themeSelector: $('theme-selector'),
+  btnThemeDark: $('btn-theme-dark'),
+  btnThemeLight: $('btn-theme-light'),
   toggleUiSounds: $('toggle-ui-sounds'),
   difficultySelector: $('difficulty-selector'),
   difficultyDesc: $('difficulty-desc'),
@@ -1299,16 +1309,48 @@ function triggerReportRadarFx() {
   window.setTimeout(() => wrap.remove(), 760);
 }
 
+function syncThemeUI() {
+  const isLight = state.theme === 'light';
+  if (els.btnThemeDark) els.btnThemeDark.setAttribute('aria-pressed', String(!isLight));
+  if (els.btnThemeLight) els.btnThemeLight.setAttribute('aria-pressed', String(isLight));
+}
+
+function applyTheme(theme, { save = true } = {}) {
+  const next = theme === 'light' ? 'light' : 'dark';
+  state.theme = next;
+  if (next === 'light') {
+    document.documentElement.setAttribute('data-theme', 'light');
+  } else {
+    document.documentElement.removeAttribute('data-theme');
+  }
+  const metaEl = els.metaThemeColor || document.querySelector('meta[name="theme-color"]');
+  if (metaEl) {
+    metaEl.setAttribute('content', THEME_META_COLORS[next]);
+  }
+  if (save) {
+    try {
+      localStorage.setItem(STORAGE_THEME_KEY, next);
+    } catch {
+      // ignore
+    }
+  }
+  syncThemeUI();
+}
+
 function loadAppPreferences() {
   try {
     const rawSound = localStorage.getItem(STORAGE_SOUNDS_KEY);
     state.uiSoundsEnabled = rawSound === null ? true : rawSound === 'true';
     const rawDiff = localStorage.getItem(STORAGE_DIFFICULTY_KEY);
     state.difficulty = DIFFICULTY_META[rawDiff] ? rawDiff : 'easy';
+    const rawTheme = localStorage.getItem(STORAGE_THEME_KEY);
+    state.theme = rawTheme === 'light' ? 'light' : 'dark';
   } catch {
     state.uiSoundsEnabled = true;
     state.difficulty = 'easy';
+    state.theme = 'dark';
   }
+  applyTheme(state.theme, { save: false });
 }
 
 function saveUiSoundsPref(enabled) {
@@ -3458,6 +3500,7 @@ function openTourAccountPreview() {
   if (els.toggleUiSounds) {
     els.toggleUiSounds.setAttribute('aria-checked', String(state.uiSoundsEnabled));
   }
+  syncThemeUI();
   syncDifficultyUI();
   if (els.accountDialog.open) {
     els.accountDialog.close();
@@ -6777,6 +6820,7 @@ function openAccountDialog({ focusGps = false } = {}) {
   if (els.toggleUiSounds) {
     els.toggleUiSounds.setAttribute('aria-checked', String(state.uiSoundsEnabled));
   }
+  syncThemeUI();
   syncDifficultyUI();
   refreshGpsPermissionStatus();
 
@@ -7016,6 +7060,17 @@ function bindEvents() {
     saveUiSoundsPref(next);
     if (next) soundFx.playTick();
   });
+
+  if (els.themeSelector) {
+    els.themeSelector.querySelectorAll('[data-theme-choice]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const choice = btn.dataset.themeChoice === 'light' ? 'light' : 'dark';
+        if (state.theme === choice) return;
+        applyTheme(choice, { save: true });
+        soundFx.playTick();
+      });
+    });
+  }
 
   if (els.difficultySelector) {
     hydrateSpeciesCards();
