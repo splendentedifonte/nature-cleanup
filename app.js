@@ -1409,12 +1409,14 @@ function isDesktopEcosystemEnabled() {
   );
 }
 
-function scheduleNextDesktopSighting() {
+function scheduleNextDesktopSighting({ initial = false } = {}) {
   window.clearTimeout(desktopEcosystemState.timerId);
   window.clearTimeout(desktopEcosystemState.cleanupId);
   if (!isDesktopEcosystemEnabled() || prefersReducedMotion()) return;
-  // Passaggio raro e discreto ogni 25–35 secondi
-  const delayMs = 25000 + Math.round(Math.random() * 10000);
+  // Primo passaggio dopo 2.5–3.5s, poi ciclo regolare ogni 20–25 secondi
+  const delayMs = initial
+    ? 2500 + Math.round(Math.random() * 1000)
+    : 20000 + Math.round(Math.random() * 5000);
   desktopEcosystemState.timerId = window.setTimeout(spawnDesktopWildlifeSighting, delayMs);
 }
 
@@ -1606,17 +1608,29 @@ function spawnDesktopWildlifeSighting() {
   const isRtl = desktopEcosystemState.dirRtl;
   desktopEcosystemState.dirRtl = !isRtl;
 
+  const dimsByKey = {
+    easy: { w: 96, h: 57, dur: 21500 },
+    medium: { w: 108, h: 64, dur: 18500 },
+    hard: { w: 104, h: 62, dur: 19500 },
+    hardcore: { w: 84, h: 50, dur: 22500 }
+  };
+  const cfg = dimsByKey[key] || dimsByKey.easy;
+
   layer.replaceChildren();
   const el = document.createElement('div');
   el.className = `eco-sighting eco-sighting--${key}${isRtl ? ' is-rtl' : ''}`;
   el.innerHTML = `<span class="eco-sighting__inner">${svg}</span>`;
+  const svgEl = el.querySelector('svg');
+  if (svgEl) {
+    svgEl.setAttribute('width', String(cfg.w));
+    svgEl.setAttribute('height', String(cfg.h));
+  }
   layer.appendChild(el);
 
-  const durationMs = key === 'hardcore' ? 24500 : key === 'easy' ? 22500 : key === 'hard' ? 20000 : 19000;
   desktopEcosystemState.cleanupId = window.setTimeout(() => {
     el.remove();
-    scheduleNextDesktopSighting();
-  }, durationMs);
+    scheduleNextDesktopSighting({ initial: false });
+  }, cfg.dur);
 }
 
 function renderDesktopEcosystem({ force = false } = {}) {
@@ -1639,7 +1653,7 @@ function renderDesktopEcosystem({ force = false } = {}) {
     const sceneHtml = DESKTOP_ECOSYSTEM_SVGS[key] || DESKTOP_ECOSYSTEM_SVGS.easy;
     els.desktopEcosystem.innerHTML = `${sceneHtml}<div class="eco-micro-layer"></div><div class="eco-sighting-layer"></div>`;
     scheduleNextDesktopMicroEvent();
-    scheduleNextDesktopSighting();
+    scheduleNextDesktopSighting({ initial: true });
   }
 }
 

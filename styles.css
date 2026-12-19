@@ -352,7 +352,7 @@ input[type="datetime-local"] {
 
 .auth-screen {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   min-height: 100dvh;
   display: flex;
   align-items: center;
@@ -455,7 +455,7 @@ input[type="datetime-local"] {
 
 .app-shell {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
@@ -5866,13 +5866,13 @@ dialog.modal.modal--tour-preview {
     display: block;
     position: fixed;
     inset: 0;
-    z-index: 0;
+    z-index: 1;
     pointer-events: none;
     overflow: hidden;
     user-select: none;
     --eco-ink: #5eead4;
     --eco-opacity: 0.105;
-    --eco-sight-opacity: 0.11;
+    --eco-sight-opacity: 0.22;
     --eco-micro-opacity: 0.14;
     color: var(--eco-ink);
   }
@@ -5880,17 +5880,17 @@ dialog.modal.modal--tour-preview {
   .desktop-ecosystem[data-ecosystem="easy"]     { --eco-ink: #5eead4; }
   .desktop-ecosystem[data-ecosystem="medium"]   { --eco-ink: #7dd3fc; }
   .desktop-ecosystem[data-ecosystem="hard"]     { --eco-ink: #cbd5e1; }
-  .desktop-ecosystem[data-ecosystem="hardcore"] { --eco-ink: #7cc9a6; }
+  .desktop-ecosystem[data-ecosystem="hardcore"] { --eco-ink: #7ee0b4; }
 
   :root[data-theme="light"] .desktop-ecosystem {
     --eco-opacity: 0.095;
-    --eco-sight-opacity: 0.095;
+    --eco-sight-opacity: 0.2;
     --eco-micro-opacity: 0.13;
   }
   :root[data-theme="light"] .desktop-ecosystem[data-ecosystem="easy"]     { --eco-ink: #168F72; }
   :root[data-theme="light"] .desktop-ecosystem[data-ecosystem="medium"]   { --eco-ink: #1B7EA3; }
   :root[data-theme="light"] .desktop-ecosystem[data-ecosystem="hard"]     { --eco-ink: #3E6B7E; }
-  :root[data-theme="light"] .desktop-ecosystem[data-ecosystem="hardcore"] { --eco-ink: #276B53; }
+  :root[data-theme="light"] .desktop-ecosystem[data-ecosystem="hardcore"] { --eco-ink: #1B5E47; }
 
   .eco-scene {
     position: absolute;
@@ -6124,34 +6124,35 @@ dialog.modal.modal--tour-preview {
   }
 
   .eco-sighting__inner .sp-svg {
+    display: block;
     width: 100%;
     height: 100%;
   }
 
-  /* Species-specific vertical habitat bands & speeds */
+  /* Species-specific vertical habitat bands & speeds (all clear above bottom-nav!) */
   .eco-sighting--easy {
-    width: 118px;
-    height: 70px;
-    bottom: 40px;
-    animation: ecoCrossLtr 22s linear forwards;
+    width: 96px;
+    height: 57px;
+    bottom: 96px;
+    animation: ecoCrossLtr 21s linear forwards;
   }
   .eco-sighting--easy.is-rtl { animation-name: ecoCrossRtl; }
   .eco-sighting--easy .eco-sighting__inner { animation: ecoBobGentle 4.8s ease-in-out infinite; }
 
   .eco-sighting--medium {
-    width: 132px;
-    height: 78px;
+    width: 108px;
+    height: 64px;
     top: 43%;
-    animation: ecoCrossLtr 18.5s linear forwards;
+    animation: ecoCrossLtr 18s linear forwards;
   }
   .eco-sighting--medium.is-rtl { animation-name: ecoCrossRtl; }
   .eco-sighting--medium .eco-sighting__inner { animation: ecoWaveVaquita 5.2s ease-in-out infinite; }
 
   .eco-sighting--hard {
-    width: 126px;
-    height: 74px;
+    width: 104px;
+    height: 62px;
     top: 13%;
-    animation: ecoCrossLtr 19.5s linear forwards;
+    animation: ecoCrossLtr 19s linear forwards;
   }
   .eco-sighting--hard.is-rtl { animation-name: ecoCrossRtl; }
   .eco-sighting--hard .eco-sighting__inner { animation: ecoGlideIbis 6s ease-in-out infinite; }
@@ -6159,16 +6160,16 @@ dialog.modal.modal--tour-preview {
   .eco-sighting--hard .sp-ibis-wing-b { animation-duration: 3.8s; }
 
   .eco-sighting--hardcore {
-    width: 116px;
-    height: 68px;
-    bottom: 22px;
-    animation: ecoCrossLtr 24s linear forwards;
+    width: 84px;
+    height: 50px;
+    bottom: 104px;
+    animation: ecoCrossLtr 22s linear forwards;
   }
   .eco-sighting--hardcore.is-rtl { animation-name: ecoCrossRtl; }
   .eco-sighting--hardcore .sp-pan-leg-fr,
   .eco-sighting--hardcore .sp-pan-leg-bl,
   .eco-sighting--hardcore .sp-pan-leg-fl,
-  .eco-sighting--hardcore .sp-pan-leg-br { animation-duration: 1.5s; }
+  .eco-sighting--hardcore .sp-pan-leg-br { animation-duration: 1.35s; }
 
   .eco-sighting.is-rtl .sp-svg {
     transform: scaleX(-1);
@@ -6213,17 +6214,17 @@ dialog.modal.modal--tour-preview {
 }
 
 @keyframes ecoCrossLtr {
-  0%   { transform: translate3d(-160px, 0, 0); opacity: 0; }
-  8%   { opacity: var(--eco-sight-opacity); }
-  92%  { opacity: var(--eco-sight-opacity); }
-  100% { transform: translate3d(calc(100vw + 160px), 0, 0); opacity: 0; }
+  0%   { transform: translate3d(-105px, 0, 0); opacity: 0; }
+  4%   { opacity: var(--eco-sight-opacity); }
+  96%  { opacity: var(--eco-sight-opacity); }
+  100% { transform: translate3d(calc(100vw + 105px), 0, 0); opacity: 0; }
 }
 
 @keyframes ecoCrossRtl {
-  0%   { transform: translate3d(calc(100vw + 160px), 0, 0); opacity: 0; }
-  8%   { opacity: var(--eco-sight-opacity); }
-  92%  { opacity: var(--eco-sight-opacity); }
-  100% { transform: translate3d(-160px, 0, 0); opacity: 0; }
+  0%   { transform: translate3d(calc(100vw + 105px), 0, 0); opacity: 0; }
+  4%   { opacity: var(--eco-sight-opacity); }
+  96%  { opacity: var(--eco-sight-opacity); }
+  100% { transform: translate3d(-105px, 0, 0); opacity: 0; }
 }
 
 @keyframes ecoBobGentle {
