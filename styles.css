@@ -102,7 +102,6 @@ html {
   -webkit-text-size-adjust: 100%;
   scroll-padding-top: 72px;
   background-color: var(--bg-deep);
-  overflow-y: scroll;
   scrollbar-gutter: stable;
 }
 
@@ -114,16 +113,14 @@ body {
   background: var(--bg-gradient);
   background-attachment: fixed;
   min-height: 100dvh;
-  overflow-x: hidden;
-  scrollbar-gutter: stable;
+  overflow-x: clip;
   overscroll-behavior-y: contain;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 body.is-map-view {
-  overflow-x: hidden;
-  overscroll-behavior: none;
+  overflow: hidden;
 }
 
 /* Subtle fixed ambient botanical light orbs */
@@ -3136,6 +3133,8 @@ dialog.modal {
   width: min(94vw, 460px);
   max-height: 90dvh;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   border: 1px solid var(--glass-border-strong);
   border-radius: var(--radius-xl);
   padding: 0 1.2rem 1.2rem;
@@ -4000,25 +3999,19 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
   scroll-margin-top: calc(var(--header-height) + env(safe-area-inset-top) + 12px);
 }
 
-/* Background scroll lock when any modal or guided tour is open
-   Keep html scrollbar-gutter stable (never collapse desktop scrollbar or add padding-right) */
-html.is-scroll-locked {
-  overflow-y: scroll;
-  scrollbar-gutter: stable;
-  overscroll-behavior: none !important;
-  touch-action: none !important;
+/* Centralized background scroll lock (only overflow: hidden on body) */
+body.modal-open,
+body.tour-active {
+  overflow: hidden;
 }
 
-body.is-scroll-locked {
-  overflow: hidden !important;
-  padding-right: 0 !important;
-  overscroll-behavior: none !important;
-  touch-action: none !important;
-}
-
-dialog.modal[open] {
-  overscroll-behavior: contain;
-  touch-action: pan-y;
+.tour-overlay[hidden],
+.tour-backdrop[hidden],
+.tour-spotlight[hidden],
+.tour-spotlight-nav[hidden],
+dialog.modal:not([open]) {
+  display: none !important;
+  pointer-events: none !important;
 }
 
 /* Non-top-layer preview for Account modal during Guided Tour step 13 */
@@ -4031,6 +4024,7 @@ dialog.modal.modal--tour-preview {
   z-index: 2150;
   max-height: calc(100dvh - 110px);
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
 }
 
@@ -4039,8 +4033,6 @@ dialog.modal.modal--tour-preview {
   position: fixed;
   inset: 0;
   z-index: 2200;
-  touch-action: none;
-  overscroll-behavior: none;
 }
 
 .tour-backdrop {

@@ -2799,45 +2799,55 @@ function openInfoPopover(key) {
   if (!els.infoPopoverDialog.open) {
     els.infoPopoverDialog.showModal();
   }
+  syncScrollLock();
 }
 
 function closeInfoPopover() {
   if (els.infoPopoverDialog?.open) {
     els.infoPopoverDialog.close();
   }
+  syncScrollLock();
 }
 
 /* ==========================================================================
-   Background Scroll Lock (Modals, Tour, Welcome, Settings, Info Popover)
+   Centralized Scroll Lock (body.modal-open / body.tour-active — no touch hijack)
    ========================================================================== */
 
 let tourProgrammaticScrolling = false;
 
-function hasAnyOpenOverlay() {
-  if (state.tourActive) return true;
-  return Boolean(document.querySelector('dialog[open]'));
-}
+function syncScrollLock() {
+  const tourVisible = Boolean(
+    state.tourActive && els.tourOverlay && !els.tourOverlay.hidden
+  );
+  const hasVisibleModal = [...document.querySelectorAll('dialog[open]')].some((d) => {
+    if (d.classList.contains('modal--tour-preview')) return false;
+    return true;
+  });
 
-function syncBackgroundScrollLock() {
-  const locked = hasAnyOpenOverlay() && !tourProgrammaticScrolling;
-  document.documentElement.classList.toggle('is-scroll-locked', locked);
-  document.body.classList.toggle('is-scroll-locked', locked);
+  const lockModal = hasVisibleModal && !tourVisible;
+  const lockTour = tourVisible && !tourProgrammaticScrolling;
+
+  document.body.classList.toggle('modal-open', lockModal);
+  document.body.classList.toggle('tour-active', lockTour);
+
+  if (!lockModal && !lockTour) {
+    document.documentElement.classList.remove('is-scroll-locked', 'modal-open', 'tour-active');
+    document.body.classList.remove('is-scroll-locked', 'modal-open', 'tour-active');
+    document.documentElement.style.overflow = '';
+    document.documentElement.style.touchAction = '';
+    document.body.style.overflow = '';
+    document.body.style.touchAction = '';
+  }
 }
 
 function initScrollLockGuard() {
-  const obs = new MutationObserver(() => syncBackgroundScrollLock());
+  const obs = new MutationObserver(() => syncScrollLock());
   obs.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
-
-  const blockBgGesture = (e) => {
-    if (!hasAnyOpenOverlay()) return;
-    const dlg = e.target?.closest?.('dialog[open]');
-    if (dlg && !state.tourActive && dlg.scrollHeight > dlg.clientHeight + 2) {
-      return;
-    }
-    e.preventDefault();
-  };
-  window.addEventListener('touchmove', blockBgGesture, { passive: false });
-  window.addEventListener('wheel', blockBgGesture, { passive: false });
+  document.querySelectorAll('dialog').forEach((dlg) => {
+    dlg.addEventListener('close', syncScrollLock);
+    dlg.addEventListener('cancel', () => window.setTimeout(syncScrollLock, 0));
+  });
+  syncScrollLock();
 }
 
 /* ==========================================================================
@@ -3249,7 +3259,7 @@ function goToTourStep(index) {
 
   clearTourTimers();
   tourProgrammaticScrolling = true;
-  syncBackgroundScrollLock();
+  syncScrollLock();
 
   if (viewChanged && step.view !== 'map') {
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -3261,7 +3271,7 @@ function goToTourStep(index) {
       revealIfReady();
       tourTimers.push(window.setTimeout(() => {
         tourProgrammaticScrolling = false;
-        syncBackgroundScrollLock();
+        syncScrollLock();
         positionTourSpotlight(step);
       }, 220));
     });
@@ -3278,7 +3288,7 @@ function goToTourStep(index) {
     tourTimers.push(window.setTimeout(() => positionTourSpotlight(step), 260));
     tourTimers.push(window.setTimeout(() => {
       tourProgrammaticScrolling = false;
-      syncBackgroundScrollLock();
+      syncScrollLock();
       positionTourSpotlight(step);
     }, 520));
   }, 60));
@@ -3289,14 +3299,14 @@ function openTourIntro() {
   if (!els.tourIntroDialog.open) {
     els.tourIntroDialog.showModal();
   }
-  syncBackgroundScrollLock();
+  syncScrollLock();
 }
 
 function closeTourIntro() {
   if (els.tourIntroDialog?.open) {
     els.tourIntroDialog.close();
   }
-  syncBackgroundScrollLock();
+  syncScrollLock();
 }
 
 function startGuidedTour() {
@@ -3305,7 +3315,7 @@ function startGuidedTour() {
   els.tourSpotlight.classList.remove('is-ready');
   els.tourTooltip.classList.remove('is-ready');
   els.tourOverlay.hidden = false;
-  syncBackgroundScrollLock();
+  syncScrollLock();
   window.addEventListener('resize', handleTourResize);
   window.addEventListener('scroll', handleTourResize, { passive: true });
   goToTourStep(0);
@@ -3335,7 +3345,7 @@ function stopGuidedTour() {
     els.tourTooltip.style.top = '';
     els.tourTooltip.style.left = '';
   }
-  syncBackgroundScrollLock();
+  syncScrollLock();
 }
 
 function renderNetBalancePanel({
@@ -5444,8 +5454,13 @@ async function handleResolveReport(report, btnEl) {
 
     // Offri a chi ha raccolto di registrare subito la raccolta a proprio nome (attribuzione merito corretta)
     state.lastResolvedReport = updatedReport;
-    els.resolveReportCollectorText.textContent = `Hai raccolto tu questi rifiuti? Registrando ora la raccolta, tutto l'impatto (kg, CO₂e e acqua) verrà accreditato al tuo profilo (${state.auth.nome}) e non a chi aveva aperto la segnalazione.`;
+    const repName = String(report.nome || '').trim();
+    const isOther = repName && repName.toLowerCase() !== state.auth.nome.trim().toLowerCase();
+    els.resolveReportCollectorText.textContent = isOther
+      ? `Hai raccolto tu questi rifiuti? Registrando ora la raccolta, i benefici (kg, CO₂e e acqua) saranno accreditati sia a te (${state.auth.nome}) sia a ${repName} (contati una sola volta in Community).`
+      : `Hai raccolto tu questi rifiuti? Registrando ora la raccolta, l'impatto (kg, CO₂e e acqua) verrà accreditato al tuo profilo (${state.auth.nome}).`;
     els.resolveReportDialog.showModal();
+    syncScrollLock();
   } catch (err) {
     showToast(err.message || 'Impossibile aggiornare la segnalazione.', 'error');
     setButtonLoading(btnEl, false, '', idleHtml);
@@ -6327,6 +6342,7 @@ function openAccountDialog({ focusGps = false } = {}) {
   if (!els.accountDialog.open) {
     els.accountDialog.showModal();
   }
+  syncScrollLock();
 
   if (focusGps) {
     window.setTimeout(() => {
