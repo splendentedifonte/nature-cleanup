@@ -180,11 +180,11 @@ const SPECIES_SVGS = {
   </svg>`
 };
 
-// Sfera corazzata del Pangolino quando si appallottola nell'easter egg
-const SVG_PANGOLIN_BALL = `<svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+// Sfera corazzata del Pangolino quando si appallottola nell'easter egg (stessa tinta del Pangolino aperto, solchi scuri per profondità)
+const SVG_PANGOLIN_BALL = `<svg class="sp-svg" viewBox="0 0 48 48" fill="none" aria-hidden="true">
   <circle cx="24" cy="24" r="18" fill="currentColor"/>
-  <path d="M 13 18 L 19 22 L 14 28 M 20 12 L 26 17 L 20 23 M 28 14 L 34 20 L 28 26 M 18 26 L 25 30 L 20 36 M 27 26 L 34 31 L 28 36" stroke="#081e22" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.75"/>
-  <circle cx="24" cy="24" r="18" stroke="#ccfbf1" stroke-width="1.5" opacity="0.5"/>
+  <path d="M 13 18 L 19 22 L 14 28 M 20 12 L 26 17 L 20 23 M 28 14 L 34 20 L 28 26 M 18 26 L 25 30 L 20 36 M 27 26 L 34 31 L 28 36" stroke="#081e22" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.72"/>
+  <circle cx="24" cy="24" r="17.5" stroke="#081e22" stroke-width="1.2" opacity="0.34"/>
 </svg>`;
 
 // Uniform linear SVG icons for dynamic UI
@@ -203,16 +203,12 @@ const SINGLE_KG_GOAL_ANNUAL = 25;
 const DEFAULT_CO2_TREE_GOAL_KG = 65;
 
 const PREDEFINED_REPORT_EQUIPMENT = [
-  'Guanti monouso',
-  'Guanti da lavoro spessi',
-  'Guanti antitaglio',
-  'Sacchi pesanti',
-  'Pinza raccoglitrice',
-  'Scarpe chiuse / da trekking',
-  'Stivali impermeabili',
-  'Carriola / carrello',
-  'Scopa e paletta',
-  'Auto / furgone'
+  'Guanti',
+  'Sacchi',
+  'Scarpe robuste',
+  'Zaino / Borse',
+  'Auto',
+  '2 persone'
 ];
 
 const MAX_ENTRIES = 16;
@@ -1191,8 +1187,15 @@ function renderFootprintSpeciesBadge(pct = 0) {
     els.footprintSpeciesBtn.dataset.species = key;
   }
   if (els.footprintPangolinBall && !els.footprintPangolinBall.dataset.hydrated) {
-    els.footprintPangolinBall.innerHTML = SVG_PANGOLIN_BALL;
+    els.footprintPangolinBall.innerHTML =
+      `<span class="species-meter__base">${SVG_PANGOLIN_BALL}</span>` +
+      `<span class="species-meter__fill">${SVG_PANGOLIN_BALL}</span>`;
     els.footprintPangolinBall.dataset.hydrated = '1';
+  }
+  if (els.footprintPangolinBall) {
+    els.footprintPangolinBall.style.setProperty('--species-fill', `${clamped}%`);
+    els.footprintPangolinBall.classList.toggle('is-complete', clamped >= 100);
+    els.footprintPangolinBall.classList.toggle('is-empty', clamped <= 0);
   }
   if (els.footprintSpeciesMeter.dataset.speciesKey !== key) {
     els.footprintSpeciesMeter.dataset.speciesKey = key;
@@ -1214,6 +1217,7 @@ function renderFootprintSpeciesBadge(pct = 0) {
   els.footprintSpeciesMeter.style.setProperty('--species-fill', `${clamped}%`);
   els.footprintSpeciesMeter.classList.toggle('is-water', key === 'medium');
   els.footprintSpeciesMeter.classList.toggle('is-complete', clamped >= 100);
+  els.footprintSpeciesMeter.classList.toggle('is-empty', clamped <= 0);
   els.footprintSpeciesLabel.textContent = `Sfida ${meta.species} · ${meta.label}`;
   ensureHabitatPatrolLoop();
 }
@@ -2267,13 +2271,13 @@ function setNewEntryMode(mode) {
 
   if (isReport) {
     els.headingNew.textContent = 'Nuova Segnalazione';
-    els.headingNewSubtitle.textContent = 'Segnala rifiuti da recuperare in un secondo momento.';
+    els.headingNewSubtitle.textContent = 'Segnala rifiuti da rimuovere.';
   } else if (state.editingCleanupId) {
     els.headingNew.textContent = 'Modifica Raccolta';
-    els.headingNewSubtitle.textContent = 'Aggiorna i campi o aggiungi nuove voci.';
+    els.headingNewSubtitle.textContent = 'Aggiorna i campi o aggiungi voci.';
   } else {
     els.headingNew.textContent = 'Nuova Raccolta';
-    els.headingNewSubtitle.textContent = 'Combina sacchi e rifiuti sfusi o foto.';
+    els.headingNewSubtitle.textContent = 'Combina sacchi e rifiuti sfusi.';
   }
 }
 
@@ -3863,7 +3867,7 @@ function resetCleanupForm() {
   els.saveErrorBox.hidden = true;
   if (state.newEntryMode === 'cleanup') {
     els.headingNew.textContent = 'Nuova Raccolta';
-    els.headingNewSubtitle.textContent = 'Combina sacchi e rifiuti sfusi o foto.';
+    els.headingNewSubtitle.textContent = 'Combina sacchi e rifiuti sfusi.';
   }
   renderEntriesList();
   updateLiveImpactPreview();
@@ -3891,7 +3895,7 @@ function startEditCleanup(cleanup) {
   els.editCleanupBannerText.textContent = `${cleanup.luogo} · ${formatDateTime(cleanup.timestamp)}`;
   els.editCleanupBanner.hidden = false;
   els.headingNew.textContent = 'Modifica Raccolta';
-  els.headingNewSubtitle.textContent = 'Aggiorna i campi o aggiungi nuove voci.';
+  els.headingNewSubtitle.textContent = 'Aggiorna i campi o aggiungi voci.';
   els.btnSaveCleanup.innerHTML = '<span>Salva modifiche</span>';
 
   els.fieldLuogo.value = cleanup.luogo || '';
@@ -4199,17 +4203,13 @@ function findPredefinedEquipmentMatch(raw) {
     const pLower = preset.toLowerCase();
     if (pLower === norm) return preset;
   }
-  // Corrispondenze mirate solo per sinonimi reali delle voci predefinite
-  if (norm.includes('antitaglio')) return 'Guanti antitaglio';
-  if (norm.includes('monouso') && norm.includes('guant')) return 'Guanti monouso';
-  if (norm.includes('guant') && (norm.includes('lavoro') || norm.includes('spess') || norm.includes('robust'))) return 'Guanti da lavoro spessi';
-  if (/^sacchi(?:\s+(?:pesanti|robusti|resistenti|spazzatura|neri|grandi|110\s*l))?$/.test(norm)) return 'Sacchi pesanti';
-  if (norm.includes('pinz')) return 'Pinza raccoglitrice';
-  if (norm.includes('stival')) return 'Stivali impermeabili';
-  if (norm.includes('scarp') || norm.includes('trekking')) return 'Scarpe chiuse / da trekking';
-  if (norm.includes('carriol') || norm.includes('carrell')) return 'Carriola / carrello';
-  if (norm.includes('scop') && norm.includes('palett')) return 'Scopa e paletta';
-  if (/^(?:auto|furgone|auto\s*\/\s*furgone)$/.test(norm)) return 'Auto / furgone';
+  // Corrispondenze mirate per sinonimi delle 6 voci predefinite
+  if (norm.includes('guant')) return 'Guanti';
+  if (norm.includes('sacch') || norm.includes('sacco')) return 'Sacchi';
+  if (norm.includes('scarp') || norm.includes('trekking') || norm.includes('stival') || norm.includes('scarpon')) return 'Scarpe robuste';
+  if (norm.includes('zain') || norm.includes('bors')) return 'Zaino / Borse';
+  if (/\b(?:auto|macchina|furgone|vettura)\b/.test(norm)) return 'Auto';
+  if (/(?:2|due|pi[uù])\s*persone|aiuto|coppia|in\s+due/.test(norm)) return '2 persone';
   return null;
 }
 
@@ -5046,12 +5046,18 @@ function renderVisualEquivalences(stats) {
 }
 
 /* ==========================================================================
-   Organic Irregular Winding River + Paper Boat Easter Egg
+   Organic Irregular Winding River + Cracked Bottle to Trash Bin Easter Egg
    ========================================================================== */
 
 // Corso d'acqua naturale asimmetrico: tratto iniziale teso -> doppia ansa stretta -> meandro ampio lento -> curva finale verso la foce
 const RIVER_PATH_D = 'M 14 28 C 38 26, 56 29, 76 26 C 92 23, 98 46, 114 48 C 129 50, 132 22, 150 20 C 178 17, 186 64, 224 62 C 250 61, 260 36, 282 32 C 292 30, 299 34, 306 38';
 const RIVER_MILESTONES = [25, 50, 75, 100];
+
+const SVG_RIVER_CRACKED_BOTTLE =
+  '<path d="M -8 -3.4 L 2.1 -3.4 L 4.4 -1.7 L 7.8 -1.7 L 7.8 1.7 L 4.4 1.7 L 2.1 3.4 L -8 3.4 C -9 3.4 -9.5 2.7 -9.5 1.7 L -9.5 -1.7 C -9.5 -2.7 -9 -3.4 -8 -3.4 Z" fill="rgba(167, 243, 208, 0.9)" stroke="#081e22" stroke-width="1" stroke-linejoin="round"/>' +
+  '<path d="M -6.8 -1.6 L 1.2 -1.6" stroke="#f8fafc" stroke-width="0.85" stroke-linecap="round" opacity="0.62"/>' +
+  '<rect x="7.5" y="-2" width="1.9" height="4" rx="0.55" fill="#7dd3fc" stroke="#081e22" stroke-width="0.7"/>' +
+  '<path d="M -2.6 -3.3 L -1.1 -0.6 L -3 0.9 L -0.8 3.3 M -1.1 -0.6 L 1.4 0.35" stroke="#081e22" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" fill="none"/>';
 
 function spawnRiverCelebration(containerEl, svgEndPt) {
   if (prefersReducedMotion() || !els.fxOverlay || !containerEl) return;
@@ -5106,15 +5112,15 @@ function spawnRiverCelebration(containerEl, svgEndPt) {
   }
 }
 
-function launchPaperBoat(containerEl) {
+function launchRiverBottle(containerEl) {
   soundFx.playWaterRustle();
   if (prefersReducedMotion() || !containerEl) return;
   const svg = containerEl.querySelector('.river-svg');
   const maskPath = containerEl.querySelector('.river-mask-path');
   if (!svg || !maskPath || typeof maskPath.getTotalLength !== 'function') return;
 
-  const prevBoat = svg.querySelector('.river-boat');
-  if (prevBoat) prevBoat.remove();
+  const prevBottle = svg.querySelector('.river-bottle');
+  if (prevBottle) prevBottle.remove();
 
   const len = maskPath.getTotalLength();
   if (len <= 0) return;
@@ -5124,16 +5130,16 @@ function launchPaperBoat(containerEl) {
   const targetDist = len * (isComplete ? 1 : visualRatio);
 
   const ns = 'http://www.w3.org/2000/svg';
-  const boat = document.createElementNS(ns, 'g');
-  boat.setAttribute('class', 'river-boat');
-  boat.innerHTML = '<path d="M-8 0 L8 0 L5 4.2 L-5 4.2 Z" fill="#f8fafc"/><path d="M-5.5 0 L0 -7.5 L5.5 0 Z" fill="#e0f2fe"/><path d="M0 -7.5 L0 0 L5.5 0 Z" fill="#bae6fd"/>';
-  svg.appendChild(boat);
+  const bottle = document.createElementNS(ns, 'g');
+  bottle.setAttribute('class', 'river-bottle');
+  bottle.innerHTML = SVG_RIVER_CRACKED_BOTTLE;
+  svg.appendChild(bottle);
 
   const sailMs = Math.max(700, Math.round(targetDist * 6.8));
   const startTime = performance.now();
 
   const tickSail = (now) => {
-    if (!boat.isConnected) return;
+    if (!bottle.isConnected) return;
     const t = Math.min(1, (now - startTime) / sailMs);
     const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
     const dist = targetDist * ease;
@@ -5143,7 +5149,7 @@ function launchPaperBoat(containerEl) {
     const p2 = maskPath.getPointAtLength(Math.min(len, d1 + 1.5));
     const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x) * (180 / Math.PI);
     const bob = Math.sin(now * 0.012) * 1.1;
-    boat.setAttribute('transform', `translate(${p.x.toFixed(1)} ${(p.y - 4 + bob).toFixed(1)}) rotate(${(angle * 0.7).toFixed(1)})`);
+    bottle.setAttribute('transform', `translate(${p.x.toFixed(1)} ${(p.y - 3 + bob).toFixed(1)}) rotate(${(angle * 0.72).toFixed(1)})`);
 
     if (t < 1) {
       window.requestAnimationFrame(tickSail);
@@ -5151,32 +5157,47 @@ function launchPaperBoat(containerEl) {
     }
 
     if (isComplete) {
-      spawnRiverCelebration(containerEl, p);
-      const fadeStart = performance.now();
-      const tickEnd = (tn) => {
-        if (!boat.isConnected) return;
-        const ft = Math.min(1, (tn - fadeStart) / 900);
-        boat.style.opacity = String(1 - ft);
-        if (ft < 1) window.requestAnimationFrame(tickEnd);
-        else boat.remove();
+      // Al 100% la bottiglia entra nel cestino alla foce e avvia il festeggiamento silenzioso
+      const binEl = svg.querySelector('.river-bin');
+      const dropStart = performance.now();
+      let celebrated = false;
+      const tickBinDrop = (tn) => {
+        if (!bottle.isConnected) return;
+        const dt = Math.min(1, (tn - dropStart) / 340);
+        const dropY = p.y - 7 + dt * 9;
+        const sc = 1 - dt * 0.68;
+        bottle.setAttribute('transform', `translate(${p.x.toFixed(1)} ${dropY.toFixed(1)}) rotate(${(42 + dt * 48).toFixed(1)}) scale(${sc.toFixed(2)})`);
+        bottle.style.opacity = String((1 - dt).toFixed(2));
+        if (!celebrated && dt >= 0.55) {
+          celebrated = true;
+          if (binEl) {
+            binEl.classList.remove('is-catch');
+            void binEl.getBoundingClientRect();
+            binEl.classList.add('is-catch');
+            window.setTimeout(() => binEl.classList.remove('is-catch'), 520);
+          }
+          spawnRiverCelebration(containerEl, p);
+        }
+        if (dt < 1) window.requestAnimationFrame(tickBinDrop);
+        else bottle.remove();
       };
-      window.setTimeout(() => window.requestAnimationFrame(tickEnd), 350);
+      window.requestAnimationFrame(tickBinDrop);
     } else {
-      // Dondola mezzo secondo poi si dissolve dolcemente
+      // Sotto il 100%: si ferma al punto attuale, dondola lievemente e svanisce dolcemente
       const wobbleStart = performance.now();
       const tickWobble = (tn) => {
-        if (!boat.isConnected) return;
+        if (!bottle.isConnected) return;
         const elapsed = tn - wobbleStart;
-        if (elapsed < 520) {
-          const rock = Math.sin(elapsed * 0.024) * 11;
-          boat.setAttribute('transform', `translate(${p.x.toFixed(1)} ${(p.y - 3.5).toFixed(1)}) rotate(${rock.toFixed(1)})`);
+        if (elapsed < 480) {
+          const rock = Math.sin(elapsed * 0.022) * 10;
+          bottle.setAttribute('transform', `translate(${p.x.toFixed(1)} ${(p.y - 3).toFixed(1)}) rotate(${rock.toFixed(1)})`);
           window.requestAnimationFrame(tickWobble);
         } else {
-          const ft = Math.min(1, (elapsed - 520) / 520);
-          boat.style.opacity = String(1 - ft);
-          boat.setAttribute('transform', `translate(${p.x.toFixed(1)} ${(p.y - 3.5 + ft * 3).toFixed(1)}) scale(${(1 - ft * 0.18).toFixed(2)})`);
+          const ft = Math.min(1, (elapsed - 480) / 520);
+          bottle.style.opacity = String((1 - ft).toFixed(2));
+          bottle.setAttribute('transform', `translate(${p.x.toFixed(1)} ${(p.y - 3 + ft * 2.8).toFixed(1)}) scale(${(1 - ft * 0.2).toFixed(2)})`);
           if (ft < 1) window.requestAnimationFrame(tickWobble);
-          else boat.remove();
+          else bottle.remove();
         }
       };
       window.requestAnimationFrame(tickWobble);
@@ -5196,11 +5217,11 @@ function renderRiverProgress(containerEl, rawPct, { idPrefix = 'fp', tone = 'tea
 
   if (!containerEl.dataset.boatBound) {
     containerEl.dataset.boatBound = '1';
-    containerEl.addEventListener('click', () => launchPaperBoat(containerEl));
+    containerEl.addEventListener('click', () => launchRiverBottle(containerEl));
     containerEl.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        launchPaperBoat(containerEl);
+        launchRiverBottle(containerEl);
       }
     });
   }
@@ -5220,19 +5241,32 @@ function renderRiverProgress(containerEl, rawPct, { idPrefix = 'fp', tone = 'tea
   const approxLen = 335.7;
   const dashOffset = (approxLen * (1 - visualRatio)).toFixed(2);
   const fallbackX = (14 + 292 * visualRatio).toFixed(1);
+  const isComplete = pct >= 100;
 
   const nodesMarkup = RIVER_MILESTONES.map((mPct) => {
     const done = pct >= mPct;
     const isFinal = mPct === 100;
-    const cls = done ? `${doneCls}${isFinal ? ' river-node--final-done' : ''}` : 'river-node--todo';
-    const r = isFinal && done ? 5.2 : 4.2;
     const fx = Math.round(14 + 292 * (mPct / 100));
-    const anchor = isFinal ? 'end' : 'middle';
+    if (isFinal) {
+      return `
+        <g class="river-bin ${done ? 'river-bin--done' : 'river-bin--todo'}" data-milestone-bin="100" transform="translate(${fx} 38)">
+          <path class="river-bin__lid" d="M -7 -7.2 L 7 -7.2 M -2.8 -7.2 L -2 -9.6 L 2 -9.6 L 2.8 -7.2" fill="none" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+          <path class="river-bin__body" d="M -5.6 -5.5 L 5.6 -5.5 L 4.5 7 C 4.4 7.8 3.7 8.4 2.9 8.4 L -2.9 8.4 C -3.7 8.4 -4.4 7.8 -4.5 7 Z" stroke-width="1.35" stroke-linejoin="round"/>
+          <path class="river-bin__ribs" d="M -2 -2.6 L -1.6 5.2 M 2 -2.6 L 1.6 5.2" fill="none" stroke-width="1.15" stroke-linecap="round"/>
+        </g>
+        <text class="river-label ${done ? 'river-label--done' : ''}" data-milestone-label="100" x="${Math.min(314, fx + 4)}" y="66" text-anchor="end">100%</text>
+      `;
+    }
+    const cls = done ? doneCls : 'river-node--todo';
     return `
-      <circle class="${cls}" data-milestone="${mPct}" cx="${fx}" cy="38" r="${r}"/>
-      <text class="river-label ${done ? 'river-label--done' : ''}" data-milestone-label="${mPct}" x="${fx}" y="74" text-anchor="${anchor}">${mPct}%</text>
+      <circle class="${cls}" data-milestone="${mPct}" cx="${fx}" cy="38" r="4.2"/>
+      <text class="river-label ${done ? 'river-label--done' : ''}" data-milestone-label="${mPct}" x="${fx}" y="74" text-anchor="middle">${mPct}%</text>
     `;
   }).join('');
+
+  const tipMarkup = isComplete
+    ? ''
+    : `<circle class="river-tip-halo" cx="${fallbackX}" cy="38" r="7.5"/><circle class="river-tip" cx="${fallbackX}" cy="38" r="3.4"/>`;
 
   containerEl.innerHTML = `
     <svg class="river-svg" viewBox="0 0 320 84" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
@@ -5267,8 +5301,7 @@ function renderRiverProgress(containerEl, rawPct, { idPrefix = 'fp', tone = 'tea
         </g>
       </g>
       ${nodesMarkup}
-      <circle class="river-tip-halo" cx="${fallbackX}" cy="38" r="7.5"/>
-      <circle class="river-tip" cx="${fallbackX}" cy="38" r="3.4"/>
+      ${tipMarkup}
     </svg>
   `;
 
@@ -5290,11 +5323,21 @@ function renderRiverProgress(containerEl, rawPct, { idPrefix = 'fp', tone = 'tea
         nodeEl.setAttribute('cy', mPt.y.toFixed(2));
         const lbl = containerEl.querySelector(`[data-milestone-label="${mPct}"]`);
         if (lbl) {
-          lbl.setAttribute('x', (mPct === 100 ? Math.min(312, mPt.x + 2) : mPt.x).toFixed(1));
+          lbl.setAttribute('x', mPt.x.toFixed(1));
           const ly = mPt.y > 42 ? mPt.y - 12 : mPt.y + 17;
           lbl.setAttribute('y', Math.max(11, Math.min(79, ly)).toFixed(1));
         }
       });
+      const binEl = containerEl.querySelector('[data-milestone-bin="100"]');
+      if (binEl) {
+        const endPt = maskPath.getPointAtLength(len);
+        binEl.setAttribute('transform', `translate(${endPt.x.toFixed(2)} ${endPt.y.toFixed(2)})`);
+        const lbl100 = containerEl.querySelector('[data-milestone-label="100"]');
+        if (lbl100) {
+          lbl100.setAttribute('x', Math.min(315, endPt.x + 6).toFixed(1));
+          lbl100.setAttribute('y', Math.min(79, endPt.y + 20).toFixed(1));
+        }
+      }
     }
   }
 }

@@ -641,6 +641,10 @@ input[type="datetime-local"] {
   font-weight: 500;
   color: var(--ink-muted);
   line-height: 1.32;
+  min-height: 1.35em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* 3-Tab Frosted Glass Bottom Bar (Impatto | + | Mappa) */
@@ -3663,9 +3667,58 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
   50% { transform: scale(1.25); opacity: 0.16; }
 }
 
-.river-boat {
+.river-bottle {
   pointer-events: none;
-  filter: drop-shadow(0 1px 3px rgba(4, 14, 17, 0.5));
+  filter: drop-shadow(0 1px 2px rgba(4, 14, 17, 0.48));
+}
+
+.river-bin {
+  pointer-events: none;
+}
+
+.river-bin__lid,
+.river-bin__body {
+  transition: fill 0.25s ease, stroke 0.25s ease;
+}
+
+.river-bin--todo .river-bin__lid {
+  stroke: rgba(226, 232, 240, 0.56);
+}
+
+.river-bin--todo .river-bin__body {
+  fill: #0b2429;
+  stroke: rgba(226, 232, 240, 0.52);
+}
+
+.river-bin--todo .river-bin__ribs {
+  stroke: rgba(226, 232, 240, 0.34);
+}
+
+.river-bin--done .river-bin__lid {
+  stroke: #5eead4;
+}
+
+.river-bin--done .river-bin__body {
+  fill: #177867;
+  stroke: #5eead4;
+}
+
+.river-bin--done .river-bin__ribs {
+  stroke: #ccfbf1;
+}
+
+.river-bin--done {
+  animation: riverFinalGlow 2.4s ease-in-out infinite;
+}
+
+.river-bin.is-catch {
+  animation: riverBinCatch 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes riverBinCatch {
+  0%   { filter: drop-shadow(0 0 4px rgba(94, 234, 212, 0.7)); }
+  40%  { filter: drop-shadow(0 0 11px rgba(255, 255, 255, 0.95)); }
+  100% { filter: drop-shadow(0 0 4px rgba(94, 234, 212, 0.65)); }
 }
 
 .fx-petal {
@@ -3940,22 +3993,31 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
   height: 38px;
   color: rgba(148, 214, 212, 0.58);
   transition: color 0.2s ease, transform 0.2s ease;
+  outline: none;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
 }
 
 .difficulty-btn.species-card[aria-pressed="true"] .species-card__art {
   color: #5eead4;
-  filter: drop-shadow(0 0 8px rgba(94, 234, 212, 0.42));
 }
 
 .difficulty-btn.species-card[data-difficulty="medium"][aria-pressed="true"] .species-card__art {
   color: #7dd3fc;
-  filter: drop-shadow(0 0 8px rgba(125, 211, 252, 0.45));
 }
 
 .species-card__art svg {
   width: 100%;
   height: 100%;
   overflow: visible;
+  outline: none;
+  border: none;
+  box-shadow: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
 }
 
 .species-card__sub {
@@ -3981,7 +4043,16 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
 }
 
 /* Articulated Species SVG Animations (joint-pinned via transform-box: view-box) */
-.sp-svg { display: block; overflow: visible; }
+.sp-svg {
+  display: block;
+  overflow: visible;
+  outline: none;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
 .sp-part { transform-box: view-box; }
 
 /* 1. Axolotl: swaying gills, flexing tail, gentle tilted legs */
@@ -4106,12 +4177,19 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
   margin: -0.2rem 0 0.78rem;
   padding: 0;
   border: none;
+  outline: none;
+  box-shadow: none;
   background: transparent;
   overflow: visible;
   cursor: pointer;
   text-align: left;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
+}
+
+.habitat-trail:focus:not(:focus-visible) {
+  outline: none;
+  box-shadow: none;
 }
 
 .habitat-trail__bg {
@@ -4175,6 +4253,12 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
   width: 56px;
   height: 34px;
   pointer-events: none;
+  outline: none;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
   will-change: transform;
 }
 
@@ -4183,6 +4267,12 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
   display: block;
   width: 100%;
   height: 100%;
+  outline: none;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
   transition: opacity 0.14s ease, transform 0.18s ease;
 }
 
@@ -4193,6 +4283,12 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
   display: flex;
   align-items: center;
   justify-content: center;
+  outline: none;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
 }
 
 .species-meter__base {
@@ -4201,27 +4297,33 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
 
 .species-meter__fill {
   color: #5eead4;
-  clip-path: inset(calc(100% - var(--species-fill, 0%)) 0 0 0);
+  clip-path: inset(calc(100% - var(--species-fill, 0%)) -14px -14px -14px);
   transition: clip-path 0.7s cubic-bezier(0.22, 1, 0.36, 1);
-  filter: drop-shadow(0 0 5px rgba(94, 234, 212, 0.45));
 }
 
 .species-meter.is-water .species-meter__fill {
   color: #7dd3fc;
-  filter: drop-shadow(0 0 5px rgba(125, 211, 252, 0.5));
 }
 
 .species-meter.is-complete .species-meter__fill {
-  filter: drop-shadow(0 0 10px rgba(94, 234, 212, 0.85));
+  clip-path: none;
+}
+
+.species-meter.is-empty .species-meter__fill,
+.habitat-pangolin-ball.is-empty .species-meter__fill {
+  opacity: 0;
 }
 
 .species-meter__base svg,
 .species-meter__fill svg {
   width: 100%;
   height: 100%;
+  outline: none;
+  border: none;
+  box-shadow: none;
 }
 
-/* Curled armored Pangolin ball inside walker during special move */
+/* Curled armored Pangolin ball inside walker during special move (same muted palette as open Pangolin) */
 .habitat-pangolin-ball {
   position: absolute;
   left: 50%;
@@ -4230,16 +4332,27 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
   height: 34px;
   margin-left: -17px;
   margin-top: -17px;
-  color: #5eead4;
   opacity: 0;
   pointer-events: none;
-  filter: drop-shadow(0 0 8px rgba(94, 234, 212, 0.55));
+  outline: none;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+.habitat-pangolin-ball.is-complete .species-meter__fill {
+  clip-path: none;
 }
 
 .habitat-pangolin-ball svg {
   width: 100%;
   height: 100%;
   display: block;
+  outline: none;
+  border: none;
+  box-shadow: none;
 }
 
 /* On-trail Special Moves (applied to .habitat-walker — zero overflow clipping!) */
@@ -4638,7 +4751,7 @@ dialog.modal.modal--tour-preview {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  .ambient-orb, .hero-water-svg-full, .water-fish, .hero-tree-svg, .vapor-line, .fx-leaf, .fx-petal, .fx-firefly, .river-glint, .river-tip-halo, .river-node--final-done, .equiv-cell--filled-bottle, .equiv-cell--filled-drop, .sp-part, .sp-bubble-1, .sp-bubble-2, .fx-species-bubble, .fx-vaquita-ripple, .fx-vaquita-drop {
+  .ambient-orb, .hero-water-svg-full, .water-fish, .hero-tree-svg, .vapor-line, .fx-leaf, .fx-petal, .fx-firefly, .river-glint, .river-tip-halo, .river-node--final-done, .river-bin--done, .river-bin.is-catch, .equiv-cell--filled-bottle, .equiv-cell--filled-drop, .sp-part, .sp-bubble-1, .sp-bubble-2, .fx-species-bubble, .fx-vaquita-ripple, .fx-vaquita-drop {
     animation: none !important;
   }
 }
