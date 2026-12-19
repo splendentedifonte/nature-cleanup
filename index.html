@@ -45,7 +45,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=38">
+  <link rel="stylesheet" href="./styles.css?v=39">
 </head>
 <body>
   <!-- Sfondo atmosferico botanico/lagunare -->
@@ -54,6 +54,9 @@
     <span class="ambient-orb ambient-orb--2"></span>
     <span class="ambient-orb ambient-orb--3"></span>
   </div>
+
+  <!-- Ambientazione dinamica laterale solo desktop (>=1024px) legata alla sfida attiva -->
+  <div id="desktop-ecosystem" class="desktop-ecosystem" data-ecosystem="easy" aria-hidden="true"></div>
   <a href="#main-content" class="skip-link visually-hidden">Vai al contenuto principale</a>
 
   <!-- Banner stato offline -->
@@ -1584,6 +1587,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=38"></script>
+  <script type="module" src="./app.js?v=39"></script>
 </body>
 </html>

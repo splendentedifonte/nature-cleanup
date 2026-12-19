@@ -5856,6 +5856,260 @@ dialog.modal.modal--tour-preview {
   box-shadow: 0 10px 26px rgba(16, 35, 30, 0.24);
 }
 
+/* Desktop-only Dynamic Ecosystem Margins (>= 1024px; completely hidden on mobile/tablet) */
+.desktop-ecosystem {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .desktop-ecosystem {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+    user-select: none;
+    --eco-ink: #5eead4;
+    --eco-opacity: 0.105;
+    --eco-sight-opacity: 0.11;
+    color: var(--eco-ink);
+  }
+
+  .desktop-ecosystem[data-ecosystem="easy"]     { --eco-ink: #5eead4; }
+  .desktop-ecosystem[data-ecosystem="medium"]   { --eco-ink: #7dd3fc; }
+  .desktop-ecosystem[data-ecosystem="hard"]     { --eco-ink: #cbd5e1; }
+  .desktop-ecosystem[data-ecosystem="hardcore"] { --eco-ink: #7cc9a6; }
+
+  :root[data-theme="light"] .desktop-ecosystem {
+    --eco-opacity: 0.095;
+    --eco-sight-opacity: 0.095;
+  }
+  :root[data-theme="light"] .desktop-ecosystem[data-ecosystem="easy"]     { --eco-ink: #168F72; }
+  :root[data-theme="light"] .desktop-ecosystem[data-ecosystem="medium"]   { --eco-ink: #1B7EA3; }
+  :root[data-theme="light"] .desktop-ecosystem[data-ecosystem="hard"]     { --eco-ink: #3E6B7E; }
+  :root[data-theme="light"] .desktop-ecosystem[data-ecosystem="hardcore"] { --eco-ink: #276B53; }
+
+  .eco-scene {
+    position: absolute;
+    inset: 0;
+    opacity: var(--eco-opacity);
+    transition: opacity 0.35s ease;
+  }
+
+  .eco-wing {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: clamp(190px, calc((100vw - var(--max-width)) / 2 + 12px), 440px);
+    overflow: hidden;
+  }
+
+  .eco-wing--left  { left: 0; }
+  .eco-wing--right { right: 0; }
+
+  .eco-svg {
+    position: absolute;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .eco-svg--bottom {
+    bottom: 0;
+    height: min(76vh, 660px);
+  }
+
+  .eco-svg--full {
+    inset: 0;
+    height: 100%;
+  }
+
+  .eco-svg--top {
+    top: 0;
+    height: min(44vh, 380px);
+  }
+
+  /* 1. Axolotl (Lake): gentle bottom-pinned reed sway, lily bob, slow bottom bubbles */
+  .eco-reed { transform-box: view-box; transform-origin: center bottom; }
+  .eco-reed--a { animation: ecoReedSwayA 7.4s ease-in-out infinite alternate; }
+  .eco-reed--b { animation: ecoReedSwayB 9.2s ease-in-out infinite alternate; }
+  .eco-reed--c { animation: ecoReedSwayA 6.4s ease-in-out 1.4s infinite alternate; }
+  .eco-lily    { animation: ecoLilyBob 8.5s ease-in-out infinite alternate; }
+  .eco-lake-bubble { animation: ecoLakeBubble 13s ease-in-out infinite; }
+  .eco-lake-bubble--2 { animation-duration: 16s; animation-delay: 4.5s; }
+  .eco-lake-bubble--3 { animation-duration: 14.5s; animation-delay: 8.2s; }
+
+  /* 2. Vaquita (Open Sea): airy flowing currents + distant subtle fish schools */
+  .eco-current {
+    stroke-dasharray: 260 28;
+    animation: ecoCurrentDrift 18s linear infinite;
+  }
+  .eco-current--slow {
+    stroke-dasharray: 180 34;
+    animation-duration: 26s;
+    animation-direction: reverse;
+  }
+  .eco-fish-school {
+    animation: ecoSchoolGlide 24s ease-in-out infinite alternate;
+  }
+  .eco-fish-school--alt {
+    animation-duration: 29s;
+    animation-direction: alternate-reverse;
+  }
+
+  /* 3. Ibis eremita (Alpine Sky): sparse horizontal drifting clouds */
+  .eco-cloud {
+    animation: ecoCloudDrift 44s linear infinite;
+  }
+  .eco-cloud--slow {
+    animation-duration: 58s;
+    animation-delay: -19s;
+  }
+
+  /* 4. Pangolino (Forest Understory): soft fern sway */
+  .eco-fern { transform-box: view-box; transform-origin: center bottom; }
+  .eco-fern--a { animation: ecoReedSwayA 8.8s ease-in-out infinite alternate; }
+  .eco-fern--b { animation: ecoReedSwayB 10.4s ease-in-out 1.2s infinite alternate; }
+
+  /* Rare Wildlife Sighting Layer (every 25-35s, ultra-discreet crossing behind central column) */
+  .eco-sighting-layer {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+
+  .eco-sighting {
+    position: absolute;
+    left: 0;
+    will-change: transform, opacity;
+    opacity: 0;
+  }
+
+  .eco-sighting__inner {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .eco-sighting__inner .sp-svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Species-specific vertical habitat bands & speeds */
+  .eco-sighting--easy {
+    width: 118px;
+    height: 70px;
+    bottom: 40px;
+    animation: ecoCrossLtr 22s linear forwards;
+  }
+  .eco-sighting--easy.is-rtl { animation-name: ecoCrossRtl; }
+  .eco-sighting--easy .eco-sighting__inner { animation: ecoBobGentle 4.8s ease-in-out infinite; }
+
+  .eco-sighting--medium {
+    width: 132px;
+    height: 78px;
+    top: 43%;
+    animation: ecoCrossLtr 18.5s linear forwards;
+  }
+  .eco-sighting--medium.is-rtl { animation-name: ecoCrossRtl; }
+  .eco-sighting--medium .eco-sighting__inner { animation: ecoWaveVaquita 5.2s ease-in-out infinite; }
+
+  .eco-sighting--hard {
+    width: 126px;
+    height: 74px;
+    top: 13%;
+    animation: ecoCrossLtr 19.5s linear forwards;
+  }
+  .eco-sighting--hard.is-rtl { animation-name: ecoCrossRtl; }
+  .eco-sighting--hard .eco-sighting__inner { animation: ecoGlideIbis 6s ease-in-out infinite; }
+  .eco-sighting--hard .sp-ibis-wing-f,
+  .eco-sighting--hard .sp-ibis-wing-b { animation-duration: 3.8s; }
+
+  .eco-sighting--hardcore {
+    width: 116px;
+    height: 68px;
+    bottom: 22px;
+    animation: ecoCrossLtr 24s linear forwards;
+  }
+  .eco-sighting--hardcore.is-rtl { animation-name: ecoCrossRtl; }
+  .eco-sighting--hardcore .sp-pan-leg-fr,
+  .eco-sighting--hardcore .sp-pan-leg-bl,
+  .eco-sighting--hardcore .sp-pan-leg-fl,
+  .eco-sighting--hardcore .sp-pan-leg-br { animation-duration: 1.5s; }
+
+  .eco-sighting.is-rtl .sp-svg {
+    transform: scaleX(-1);
+  }
+}
+
+@keyframes ecoReedSwayA {
+  from { transform: rotate(-2.4deg); }
+  to   { transform: rotate(2.8deg); }
+}
+
+@keyframes ecoReedSwayB {
+  from { transform: rotate(2.2deg); }
+  to   { transform: rotate(-2.6deg); }
+}
+
+@keyframes ecoLilyBob {
+  from { transform: translate(0, 0) rotate(-1.5deg); }
+  to   { transform: translate(5px, -3px) rotate(1.8deg); }
+}
+
+@keyframes ecoLakeBubble {
+  0%   { transform: translateY(4px); opacity: 0.15; }
+  30%  { opacity: 0.7; }
+  85%  { opacity: 0.45; }
+  100% { transform: translateY(-28px); opacity: 0; }
+}
+
+@keyframes ecoCurrentDrift {
+  from { stroke-dashoffset: 0; }
+  to   { stroke-dashoffset: -288; }
+}
+
+@keyframes ecoSchoolGlide {
+  from { transform: translate3d(-14px, 0, 0); }
+  to   { transform: translate3d(20px, -8px, 0); }
+}
+
+@keyframes ecoCloudDrift {
+  from { transform: translate3d(-90px, 0, 0); }
+  to   { transform: translate3d(120px, 0, 0); }
+}
+
+@keyframes ecoCrossLtr {
+  0%   { transform: translate3d(-160px, 0, 0); opacity: 0; }
+  8%   { opacity: var(--eco-sight-opacity); }
+  92%  { opacity: var(--eco-sight-opacity); }
+  100% { transform: translate3d(calc(100vw + 160px), 0, 0); opacity: 0; }
+}
+
+@keyframes ecoCrossRtl {
+  0%   { transform: translate3d(calc(100vw + 160px), 0, 0); opacity: 0; }
+  8%   { opacity: var(--eco-sight-opacity); }
+  92%  { opacity: var(--eco-sight-opacity); }
+  100% { transform: translate3d(-160px, 0, 0); opacity: 0; }
+}
+
+@keyframes ecoBobGentle {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-4px); }
+}
+
+@keyframes ecoWaveVaquita {
+  0%, 100% { transform: translateY(-14px) rotate(3deg); }
+  50%      { transform: translateY(14px) rotate(-3.5deg); }
+}
+
+@keyframes ecoGlideIbis {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+  50%      { transform: translateY(-12px) rotate(2deg); }
+}
+
 /* Touch & Reduced Motion */
 @media (pointer: coarse) {
   .input, .btn, .stepper__btn, .stepper__input, .time-chip, .trend-pill, .equip-pill,
@@ -5878,7 +6132,10 @@ dialog.modal.modal--tour-preview {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  .ambient-orb, .hero-water-svg-full, .water-fish, .hero-tree-svg, .vapor-line, .fx-leaf, .fx-petal, .fx-firefly, .river-glint, .river-tip-halo, .river-node--final-done, .river-bin--done, .river-bin.is-catch, .equiv-cell--filled-bottle, .equiv-cell--filled-drop, .sp-part, .sp-bubble-1, .sp-bubble-2, .fx-species-bubble, .fx-vaquita-ripple, .fx-vaquita-drop {
+  .ambient-orb, .hero-water-svg-full, .water-fish, .hero-tree-svg, .vapor-line, .fx-leaf, .fx-petal, .fx-firefly, .river-glint, .river-tip-halo, .river-node--final-done, .river-bin--done, .river-bin.is-catch, .equiv-cell--filled-bottle, .equiv-cell--filled-drop, .sp-part, .sp-bubble-1, .sp-bubble-2, .fx-species-bubble, .fx-vaquita-ripple, .fx-vaquita-drop, .eco-reed, .eco-lily, .eco-lake-bubble, .eco-current, .eco-fish-school, .eco-cloud, .eco-fern, .eco-sighting, .eco-sighting__inner {
     animation: none !important;
+  }
+  .eco-sighting-layer {
+    display: none !important;
   }
 }

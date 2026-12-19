@@ -367,6 +367,7 @@ const els = {
   btnDismissInstall: $('btn-dismiss-install'),
 
   authScreen: $('auth-screen'),
+  desktopEcosystem: $('desktop-ecosystem'),
   authTabLogin: $('auth-tab-login'),
   authTabSignup: $('auth-tab-signup'),
   authIntro: $('auth-intro'),
@@ -1200,6 +1201,275 @@ function hydrateSpeciesCards() {
   });
 }
 
+/* ==========================================================================
+   Desktop-Only Dynamic Lateral Ecosystems (>= 1024px) + Rare Sighting Shadow
+   ========================================================================== */
+
+const DESKTOP_ECOSYSTEM_SVGS = {
+  // Easy — Axolotl: lago d'acqua dolce calmo (Xochimilco) con giunchi/alghe, ninfee e pochissime micro-bolle
+  easy: `
+    <div class="eco-scene">
+      <div class="eco-wing eco-wing--left">
+        <svg class="eco-svg eco-svg--bottom" viewBox="0 0 360 620" preserveAspectRatio="xMinYMax slice" fill="none">
+          <path d="M -10 598 Q 95 588 185 596 T 345 592" stroke="currentColor" stroke-width="1.4" opacity="0.45"/>
+          <path d="M 10 572 Q 110 564 210 572" stroke="currentColor" stroke-width="1.1" opacity="0.32"/>
+          <g class="eco-reed eco-reed--a">
+            <path d="M 42 620 C 32 520, 56 430, 34 318" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M 44 510 C 66 476, 80 440, 86 392" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.72"/>
+            <path d="M 38 446 C 18 416, 12 384, 16 346" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity="0.64"/>
+          </g>
+          <g class="eco-reed eco-reed--b">
+            <path d="M 94 620 C 108 532, 86 446, 112 356" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity="0.82"/>
+            <path d="M 96 520 C 122 486, 134 456, 146 420" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" opacity="0.58"/>
+          </g>
+          <g class="eco-reed eco-reed--c">
+            <path d="M 152 620 C 142 560, 164 504, 150 436" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" opacity="0.65"/>
+            <ellipse cx="150" cy="444" rx="5.5" ry="18" fill="currentColor" opacity="0.72"/>
+          </g>
+          <g class="eco-lily">
+            <path d="M 192 508 A 42 15 0 1 1 258 504 L 228 508 Z" fill="currentColor" opacity="0.56"/>
+            <path d="M 218 498 C 216 485, 224 476, 228 474 C 232 476, 240 485, 238 498 Z" fill="currentColor" opacity="0.78"/>
+            <path d="M 212 498 C 206 488, 212 480, 222 486 Z M 244 498 C 250 488, 244 480, 234 486 Z" fill="currentColor" opacity="0.55"/>
+          </g>
+          <g class="eco-lily" style="animation-delay: -3.2s;">
+            <path d="M 46 276 A 28 10 0 1 1 92 273 L 71 276 Z" fill="currentColor" opacity="0.38"/>
+          </g>
+          <circle class="eco-lake-bubble" cx="122" cy="568" r="3.4" stroke="currentColor" stroke-width="1.4"/>
+          <circle class="eco-lake-bubble eco-lake-bubble--2" cx="134" cy="586" r="2.2" fill="currentColor"/>
+          <circle class="eco-lake-bubble eco-lake-bubble--3" cx="238" cy="562" r="2.6" stroke="currentColor" stroke-width="1.2"/>
+        </svg>
+      </div>
+      <div class="eco-wing eco-wing--right">
+        <svg class="eco-svg eco-svg--bottom" viewBox="0 0 360 620" preserveAspectRatio="xMaxYMax slice" fill="none">
+          <path d="M 18 594 Q 130 584 240 594 T 370 590" stroke="currentColor" stroke-width="1.4" opacity="0.45"/>
+          <g class="eco-reed eco-reed--b">
+            <path d="M 314 620 C 326 516, 302 426, 326 308" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M 314 504 C 292 470, 276 436, 268 386" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.72"/>
+            <path d="M 320 432 C 338 400, 344 370, 340 334" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity="0.62"/>
+          </g>
+          <g class="eco-reed eco-reed--a">
+            <path d="M 260 620 C 246 534, 268 456, 246 372" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity="0.78"/>
+            <ellipse cx="246" cy="382" rx="5.2" ry="17" fill="currentColor" opacity="0.68"/>
+          </g>
+          <g class="eco-reed eco-reed--c">
+            <path d="M 206 620 C 216 566, 198 516, 212 460" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" opacity="0.56"/>
+          </g>
+          <g class="eco-lily" style="animation-delay: -1.8s;">
+            <path d="M 96 488 A 38 14 0 1 1 156 484 L 128 488 Z" fill="currentColor" opacity="0.5"/>
+            <path d="M 120 479 C 118 468, 125 460, 128 458 C 132 460, 138 468, 136 479 Z" fill="currentColor" opacity="0.72"/>
+          </g>
+          <circle class="eco-lake-bubble eco-lake-bubble--2" cx="222" cy="574" r="3" stroke="currentColor" stroke-width="1.3"/>
+          <circle class="eco-lake-bubble eco-lake-bubble--3" cx="284" cy="552" r="2.1" fill="currentColor"/>
+        </svg>
+      </div>
+    </div>`,
+
+  // Medium — Vaquita: mare aperto con lunghe correnti orizzontali / isobate e piccoli banchi di pesciolini lontani
+  medium: `
+    <div class="eco-scene">
+      <div class="eco-wing eco-wing--left">
+        <svg class="eco-svg eco-svg--full" viewBox="0 0 380 860" preserveAspectRatio="xMinYMid slice" fill="none">
+          <path class="eco-current" d="M -20 185 C 65 156, 145 210, 245 182 S 345 162, 390 176" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.78"/>
+          <path class="eco-current eco-current--slow" d="M -20 228 C 75 206, 165 252, 265 224 S 355 206, 395 218" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" opacity="0.48"/>
+          <path class="eco-current eco-current--slow" d="M -20 430 C 80 398, 155 462, 260 426 S 350 404, 395 420" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" opacity="0.72"/>
+          <path class="eco-current" d="M -20 470 C 70 446, 160 494, 255 464 S 345 446, 390 458" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity="0.46"/>
+          <path class="eco-current" d="M -20 676 C 90 644, 175 708, 280 672 S 355 654, 395 668" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity="0.65"/>
+          <path class="eco-current eco-current--slow" d="M -20 714 C 85 692, 180 740, 275 708 S 355 692, 395 704" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" opacity="0.38"/>
+          <g class="eco-fish-school" opacity="0.72">
+            <path d="M 88 308 C 96 303, 106 303, 112 308 C 106 313, 96 313, 88 308 Z M 88 308 L 81 303 L 83 308 L 81 313 Z" fill="currentColor"/>
+            <path d="M 118 294 C 125 290, 133 290, 138 294 C 133 298, 125 298, 118 294 Z M 118 294 L 112 290 L 114 294 L 112 298 Z" fill="currentColor" opacity="0.82"/>
+            <path d="M 112 322 C 118 318, 126 318, 130 322 C 126 326, 118 326, 112 322 Z M 112 322 L 107 318 L 108 322 L 107 326 Z" fill="currentColor" opacity="0.74"/>
+            <path d="M 146 310 C 151 307, 158 307, 162 310 C 158 313, 151 313, 146 310 Z M 146 310 L 141 307 L 143 310 L 141 313 Z" fill="currentColor" opacity="0.65"/>
+            <path d="M 68 292 C 73 289, 80 289, 84 292 C 80 295, 73 295, 68 292 Z M 68 292 L 64 289 L 65 292 L 64 295 Z" fill="currentColor" opacity="0.58"/>
+          </g>
+        </svg>
+      </div>
+      <div class="eco-wing eco-wing--right">
+        <svg class="eco-svg eco-svg--full" viewBox="0 0 380 860" preserveAspectRatio="xMaxYMid slice" fill="none">
+          <path class="eco-current eco-current--slow" d="M -10 210 C 75 182, 160 236, 260 206 S 355 186, 400 200" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" opacity="0.74"/>
+          <path class="eco-current" d="M -10 250 C 80 228, 175 274, 270 246 S 360 228, 400 240" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity="0.45"/>
+          <path class="eco-current" d="M -10 462 C 85 430, 175 492, 275 458 S 360 438, 400 452" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" opacity="0.72"/>
+          <path class="eco-current eco-current--slow" d="M -10 502 C 75 478, 165 526, 265 496 S 355 478, 400 490" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity="0.44"/>
+          <path class="eco-current eco-current--slow" d="M -10 698 C 90 666, 180 726, 285 692 S 360 676, 400 688" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" opacity="0.62"/>
+          <g class="eco-fish-school eco-fish-school--alt" opacity="0.68">
+            <path d="M 244 584 C 236 579, 226 579, 220 584 C 226 589, 236 589, 244 584 Z M 244 584 L 251 579 L 249 584 L 251 589 Z" fill="currentColor"/>
+            <path d="M 214 570 C 207 566, 199 566, 194 570 C 199 574, 207 574, 214 570 Z M 214 570 L 220 566 L 218 570 L 220 574 Z" fill="currentColor" opacity="0.8"/>
+            <path d="M 222 598 C 216 594, 208 594, 204 598 C 208 602, 216 602, 222 598 Z M 222 598 L 227 594 L 226 598 L 227 602 Z" fill="currentColor" opacity="0.72"/>
+            <path d="M 188 586 C 183 583, 176 583, 172 586 C 176 589, 183 589, 188 586 Z M 188 586 L 193 583 L 191 586 L 193 589 Z" fill="currentColor" opacity="0.62"/>
+          </g>
+        </svg>
+      </div>
+    </div>`,
+
+  // Hard — Ibis eremita: cime alpine lontane e nuvole sottili e rade che scorrono lentamente in orizzontale
+  hard: `
+    <div class="eco-scene">
+      <div class="eco-wing eco-wing--left">
+        <svg class="eco-svg eco-svg--top" viewBox="0 0 380 340" preserveAspectRatio="xMinYMin slice" fill="none">
+          <g class="eco-cloud">
+            <path d="M 48 118 H 188 C 184 106, 170 100, 156 104 C 148 88, 124 84, 110 96 C 96 90, 78 96, 74 108 C 60 108, 52 112, 48 118 Z" fill="currentColor" opacity="0.58"/>
+          </g>
+          <g class="eco-cloud eco-cloud--slow">
+            <path d="M 140 202 H 254 C 250 192, 238 188, 226 191 C 218 179, 198 177, 188 187 C 176 184, 162 188, 158 195 C 148 195, 143 198, 140 202 Z" fill="currentColor" opacity="0.42"/>
+          </g>
+        </svg>
+        <svg class="eco-svg eco-svg--bottom" viewBox="0 0 380 440" preserveAspectRatio="xMinYMax slice" fill="none">
+          <path d="M -20 440 L -20 278 L 48 198 L 106 254 L 182 162 L 266 268 L 352 346 L 380 440 Z" fill="currentColor" opacity="0.34"/>
+          <path d="M -20 440 L -20 332 L 74 248 L 146 312 L 222 252 L 320 364 L 380 440 Z" fill="currentColor" opacity="0.52"/>
+          <path d="M 48 198 L 76 230 M 182 162 L 214 206" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" opacity="0.48"/>
+        </svg>
+      </div>
+      <div class="eco-wing eco-wing--right">
+        <svg class="eco-svg eco-svg--top" viewBox="0 0 380 340" preserveAspectRatio="xMaxYMin slice" fill="none">
+          <g class="eco-cloud eco-cloud--slow">
+            <path d="M 118 136 H 264 C 260 124, 246 118, 230 122 C 220 104, 194 100, 180 114 C 166 108, 148 114, 144 126 C 130 126, 122 130, 118 136 Z" fill="currentColor" opacity="0.54"/>
+          </g>
+          <g class="eco-cloud">
+            <path d="M 44 234 H 148 C 145 225, 134 221, 123 224 C 116 213, 98 212, 88 221 C 76 218, 63 222, 60 228 C 51 228, 46 230, 44 234 Z" fill="currentColor" opacity="0.38"/>
+          </g>
+        </svg>
+        <svg class="eco-svg eco-svg--bottom" viewBox="0 0 380 440" preserveAspectRatio="xMaxYMax slice" fill="none">
+          <path d="M 0 440 L 56 322 L 150 222 L 222 282 L 302 174 L 395 276 L 395 440 Z" fill="currentColor" opacity="0.34"/>
+          <path d="M 18 440 L 116 332 L 194 268 L 266 320 L 342 238 L 395 304 L 395 440 Z" fill="currentColor" opacity="0.52"/>
+          <path d="M 150 222 L 122 256 M 302 174 L 270 218" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" opacity="0.48"/>
+        </svg>
+      </div>
+    </div>`,
+
+  // Hardcore — Pangolino: sottobosco con felci, foglie e curve di livello topografiche del terreno
+  hardcore: `
+    <div class="eco-scene">
+      <div class="eco-wing eco-wing--left">
+        <svg class="eco-svg eco-svg--bottom" viewBox="0 0 380 620" preserveAspectRatio="xMinYMax slice" fill="none">
+          <path d="M -18 524 C 76 500, 152 544, 244 574 C 292 590, 336 604, 376 622" stroke="currentColor" stroke-width="1.35" opacity="0.45"/>
+          <path d="M -18 476 C 88 450, 178 498, 272 534 C 316 550, 350 564, 386 582" stroke="currentColor" stroke-width="1.2" opacity="0.36"/>
+          <path d="M -18 426 C 92 404, 190 452, 288 492" stroke="currentColor" stroke-width="1.05" stroke-dasharray="6 6" opacity="0.28"/>
+          <g class="eco-fern eco-fern--a">
+            <path d="M 48 620 C 48 530, 74 440, 134 358" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M 56 566 L 28 548 M 62 540 L 92 536 M 66 516 L 34 498 M 74 490 L 108 486 M 82 464 L 52 446 M 92 440 L 126 436 M 102 416 L 76 398 M 114 394 L 142 392 M 124 376 L 106 364" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" opacity="0.82"/>
+          </g>
+          <g class="eco-fern eco-fern--b">
+            <path d="M 146 620 C 160 554, 190 496, 238 446" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.72"/>
+            <path d="M 156 576 L 134 558 M 166 552 L 194 552 M 176 528 L 154 510 M 188 506 L 216 508 M 202 486 L 184 470 M 216 468 L 238 470" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity="0.68"/>
+          </g>
+          <path d="M 24 620 C 8 588, 12 552, 34 532 C 52 556, 52 590, 24 620 Z" fill="currentColor" opacity="0.46"/>
+          <path d="M 246 620 C 234 592, 246 562, 274 552 C 282 578, 272 604, 246 620 Z" fill="currentColor" opacity="0.4"/>
+        </svg>
+      </div>
+      <div class="eco-wing eco-wing--right">
+        <svg class="eco-svg eco-svg--bottom" viewBox="0 0 380 620" preserveAspectRatio="xMaxYMax slice" fill="none">
+          <path d="M 398 518 C 304 494, 224 538, 134 570 C 88 586, 44 602, 4 622" stroke="currentColor" stroke-width="1.35" opacity="0.45"/>
+          <path d="M 398 468 C 292 444, 202 492, 108 530 C 64 548, 30 562, -6 580" stroke="currentColor" stroke-width="1.2" opacity="0.36"/>
+          <path d="M 398 420 C 286 398, 190 448, 92 488" stroke="currentColor" stroke-width="1.05" stroke-dasharray="6 6" opacity="0.28"/>
+          <g class="eco-fern eco-fern--b">
+            <path d="M 332 620 C 330 528, 304 438, 244 356" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M 324 566 L 352 548 M 318 540 L 288 536 M 314 516 L 346 498 M 306 490 L 272 486 M 298 464 L 328 446 M 288 440 L 254 436 M 278 416 L 304 398 M 266 394 L 238 392 M 256 376 L 274 364" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" opacity="0.82"/>
+          </g>
+          <g class="eco-fern eco-fern--a">
+            <path d="M 234 620 C 220 554, 190 498, 142 448" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.72"/>
+            <path d="M 224 576 L 246 558 M 214 552 L 186 552 M 204 528 L 226 510 M 192 506 L 164 508 M 178 486 L 196 470 M 164 468 L 142 470" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity="0.68"/>
+          </g>
+          <path d="M 356 620 C 372 588, 368 552, 346 532 C 328 556, 328 590, 356 620 Z" fill="currentColor" opacity="0.46"/>
+        </svg>
+      </div>
+    </div>`
+};
+
+const desktopEcosystemState = {
+  mql: null,
+  timerId: 0,
+  cleanupId: 0,
+  dirRtl: false,
+  renderedKey: null
+};
+
+function clearDesktopSightingTimers() {
+  window.clearTimeout(desktopEcosystemState.timerId);
+  window.clearTimeout(desktopEcosystemState.cleanupId);
+  desktopEcosystemState.timerId = 0;
+  desktopEcosystemState.cleanupId = 0;
+}
+
+function isDesktopEcosystemEnabled() {
+  return Boolean(
+    els.desktopEcosystem &&
+    window.matchMedia &&
+    window.matchMedia('(min-width: 1024px)').matches
+  );
+}
+
+function scheduleNextDesktopSighting() {
+  clearDesktopSightingTimers();
+  if (!isDesktopEcosystemEnabled() || prefersReducedMotion()) return;
+  // Passaggio raro e discreto ogni 25–35 secondi
+  const delayMs = 25000 + Math.round(Math.random() * 10000);
+  desktopEcosystemState.timerId = window.setTimeout(spawnDesktopWildlifeSighting, delayMs);
+}
+
+function spawnDesktopWildlifeSighting() {
+  if (!isDesktopEcosystemEnabled() || prefersReducedMotion()) {
+    clearDesktopSightingTimers();
+    return;
+  }
+  if (document.hidden || state.activeView === 'map') {
+    scheduleNextDesktopSighting();
+    return;
+  }
+  const layer = els.desktopEcosystem.querySelector('.eco-sighting-layer');
+  if (!layer) return;
+
+  const key = DIFFICULTY_META[state.difficulty] ? state.difficulty : 'easy';
+  const svg = SPECIES_SVGS[key] || SPECIES_SVGS.easy;
+  const isRtl = desktopEcosystemState.dirRtl;
+  desktopEcosystemState.dirRtl = !isRtl;
+
+  layer.replaceChildren();
+  const el = document.createElement('div');
+  el.className = `eco-sighting eco-sighting--${key}${isRtl ? ' is-rtl' : ''}`;
+  el.innerHTML = `<span class="eco-sighting__inner">${svg}</span>`;
+  layer.appendChild(el);
+
+  const durationMs = key === 'hardcore' ? 24500 : key === 'easy' ? 22500 : key === 'hard' ? 20000 : 19000;
+  desktopEcosystemState.cleanupId = window.setTimeout(() => {
+    el.remove();
+    scheduleNextDesktopSighting();
+  }, durationMs);
+}
+
+function renderDesktopEcosystem({ force = false } = {}) {
+  if (!els.desktopEcosystem) return;
+  const key = DIFFICULTY_META[state.difficulty] ? state.difficulty : 'easy';
+  els.desktopEcosystem.dataset.ecosystem = key;
+
+  if (!isDesktopEcosystemEnabled()) {
+    clearDesktopSightingTimers();
+    if (desktopEcosystemState.renderedKey !== null) {
+      els.desktopEcosystem.replaceChildren();
+      desktopEcosystemState.renderedKey = null;
+    }
+    return;
+  }
+
+  if (force || desktopEcosystemState.renderedKey !== key) {
+    desktopEcosystemState.renderedKey = key;
+    const sceneHtml = DESKTOP_ECOSYSTEM_SVGS[key] || DESKTOP_ECOSYSTEM_SVGS.easy;
+    els.desktopEcosystem.innerHTML = `${sceneHtml}<div class="eco-sighting-layer"></div>`;
+    scheduleNextDesktopSighting();
+  }
+}
+
+function initDesktopEcosystemListener() {
+  if (!window.matchMedia) return;
+  desktopEcosystemState.mql = window.matchMedia('(min-width: 1024px)');
+  const onChange = () => renderDesktopEcosystem({ force: false });
+  if (typeof desktopEcosystemState.mql.addEventListener === 'function') {
+    desktopEcosystemState.mql.addEventListener('change', onChange);
+  } else if (typeof desktopEcosystemState.mql.addListener === 'function') {
+    desktopEcosystemState.mql.addListener(onChange);
+  }
+  renderDesktopEcosystem({ force: true });
+}
+
 function renderFootprintSpeciesBadge(pct = 0) {
   if (!els.footprintSpeciesMeter || !els.footprintSpeciesLabel) return;
   const key = DIFFICULTY_META[state.difficulty] ? state.difficulty : 'easy';
@@ -1364,6 +1634,7 @@ function loadAppPreferences() {
     state.theme = 'dark';
   }
   applyTheme(state.theme, { save: false });
+  renderDesktopEcosystem();
 }
 
 function saveUiSoundsPref(enabled) {
@@ -1502,6 +1773,7 @@ function saveDifficultyPref(level) {
     // ignore
   }
   syncDifficultyUI();
+  renderDesktopEcosystem({ force: true });
   renderActiveDataView();
 }
 
@@ -7787,6 +8059,7 @@ function registerServiceWorker() {
 
 function init() {
   loadAppPreferences();
+  initDesktopEcosystemListener();
   initValidationAriaSync();
   renderEntriesList();
   renderReportEquipmentUI();
