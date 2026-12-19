@@ -235,7 +235,7 @@ summary,
 .map-filter-pill,
 .segmented-toggle__btn,
 .nav-tab,
-.motivation-card,
+.info-btn,
 .hero-tile--co2,
 .history-item__summary-btn,
 .footprint-details-toggle,
@@ -258,7 +258,7 @@ summary,
 .map-filter-pill,
 .segmented-toggle__btn,
 .nav-tab,
-.motivation-card,
+.info-btn,
 .hero-tile--co2,
 .history-item__summary-btn,
 .footprint-details-toggle,
@@ -765,8 +765,90 @@ input[type="datetime-local"] {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 0.35rem 0.75rem;
+  gap: 0.35rem 0.6rem;
   margin-block-end: 0.78rem;
+}
+
+.card__header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.info-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(8, 30, 34, 0.56);
+  color: rgba(226, 232, 240, 0.8);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.14s ease;
+}
+
+.info-btn::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+
+.info-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.info-btn:hover {
+  background: rgba(43, 182, 154, 0.22);
+  border-color: rgba(94, 234, 212, 0.5);
+  color: #f8fafc;
+}
+
+.info-btn:active { transform: scale(0.9); }
+
+.info-btn--floating {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  z-index: 6;
+  width: 22px;
+  height: 22px;
+  background: rgba(6, 22, 26, 0.68);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.info-btn--floating svg {
+  width: 13px;
+  height: 13px;
+}
+
+.modal--info {
+  max-width: 380px;
+}
+
+.info-popover__body {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+
+.info-popover__body p {
+  margin: 0 0 0.55rem;
+}
+
+.info-popover__body p:last-child {
+  margin-bottom: 0;
+}
+
+.info-popover__body strong {
+  color: var(--ink-primary);
+  font-weight: 800;
 }
 
 .card__title {
@@ -1039,6 +1121,7 @@ input[type="datetime-local"] {
    ========================================================================== */
 
 .hero-trio {
+  position: relative;
   display: grid;
   grid-template-columns: 1fr 1.25fr 1fr;
   gap: 0.48rem;

@@ -34,7 +34,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=23">
+  <link rel="stylesheet" href="./styles.css?v=24">
 </head>
 <body>
   <!-- Sfondo atmosferico botanico/lagunare -->
@@ -787,12 +787,18 @@
               <span id="impact-kpi-co2-sub" class="hero-tile__sub tnum">0 km auto</span>
             </div>
           </div>
+          <button type="button" class="info-btn info-btn--floating" data-info="hero" aria-label="Informazioni sui tre numeri principali">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+          </button>
         </div>
 
         <!-- La mia impronta annuale (subito sotto la Hero Card nella vista Io) -->
         <div id="personal-footprint-card" class="card card--footprint">
           <div class="card__header">
             <h2 class="card__title">La mia impronta</h2>
+            <button type="button" class="info-btn" data-info="footprint" aria-label="Informazioni su La mia impronta">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+            </button>
           </div>
 
           <div id="footprint-empty-state" class="footprint-empty">
@@ -843,22 +849,16 @@
           </div>
         </div>
 
-        <!-- Frase motivazionale dinamica sui dati reali -->
-        <button type="button" id="impact-motivation-card" class="motivation-card" aria-label="Frase motivazionale, tocca per leggere la successiva">
-          <span class="motivation-card__icon" aria-hidden="true">
-            <svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
-          </span>
-          <p id="impact-motivation-text" class="motivation-card__text"></p>
-          <span class="motivation-card__next" aria-hidden="true">
-            <svg class="ui-icon ui-icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-          </span>
-        </button>
-
-        <!-- Card Equivalenze Grafiche interattiva (sostituisce Andamento e lista testuale) -->
+        <!-- Card Equivalenze Grafiche interattiva -->
         <div id="impact-equiv-card" class="card" aria-label="Equivalenze grafiche">
           <div class="card__header">
             <h2 class="card__title">Equivalenze</h2>
-            <span id="equiv-headline-stat" class="card__badge tnum">0 bottiglie</span>
+            <div class="card__header-actions">
+              <span id="equiv-headline-stat" class="card__badge tnum">0 bottiglie</span>
+              <button type="button" class="info-btn" data-info="equiv" aria-label="Informazioni su Equivalenze">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+              </button>
+            </div>
           </div>
           <div id="equiv-stage" class="equiv-stage"></div>
           <div id="equiv-pills" class="equiv-pills" role="group" aria-label="Tipo di equivalenza">
@@ -869,10 +869,15 @@
         </div>
 
         <!-- Bilancio netto IA condiviso -->
-        <div class="card">
+        <div id="impact-ai-balance-card" class="card">
           <div class="card__header">
             <h2 class="card__title">Bilancio netto IA</h2>
-            <span id="impact-ai-calls-badge" class="card__badge tnum">0 analisi</span>
+            <div class="card__header-actions">
+              <span id="impact-ai-calls-badge" class="card__badge tnum">0 analisi</span>
+              <button type="button" class="info-btn" data-info="ai-balance" aria-label="Informazioni su Bilancio netto IA">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+              </button>
+            </div>
           </div>
           <div class="ai-balance-box ai-balance-box--flat">
             <div class="ai-balance-row">
@@ -935,7 +940,12 @@
           <div id="community-goals-card" class="card">
             <div class="card__header">
               <h2 class="card__title">Obiettivi del gruppo</h2>
-              <span id="community-goals-scale-badge" class="card__badge tnum">×1</span>
+              <div class="card__header-actions">
+                <span id="community-goals-scale-badge" class="card__badge tnum">×1</span>
+                <button type="button" class="info-btn" data-info="community-goals" aria-label="Informazioni su Obiettivi del gruppo">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                </button>
+              </div>
             </div>
             <div class="group-goals-stack">
               <div class="group-goal-item">
@@ -965,7 +975,12 @@
           <div id="community-contributors-card" class="card">
             <div class="card__header">
               <h2 class="card__title">Partecipanti</h2>
-              <span id="community-members-count" class="card__badge tnum">0</span>
+              <div class="card__header-actions">
+                <span id="community-members-count" class="card__badge tnum">0</span>
+                <button type="button" class="info-btn" data-info="community-members" aria-label="Informazioni su Partecipanti">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                </button>
+              </div>
             </div>
             <ul id="community-contributors-list" class="leaderboard-list"></ul>
           </div>
@@ -1356,6 +1371,15 @@
     </div>
   </dialog>
 
+  <!-- Mini-modale info ("i") per spiegazione singole schede Impatto -->
+  <dialog id="info-popover-dialog" class="modal modal--info" aria-labelledby="info-popover-title">
+    <div class="modal__header">
+      <h2 id="info-popover-title" class="modal__title">Informazioni</h2>
+      <button type="button" id="btn-close-info-popover" class="icon-btn icon-btn--subtle" aria-label="Chiudi informazioni">✕</button>
+    </div>
+    <div id="info-popover-body" class="info-popover__body"></div>
+  </dialog>
+
   <!-- Dialog introduttivo prima del Tour Guidato (Mission + 3 parametri) -->
   <dialog id="tour-intro-dialog" class="modal modal--tour-intro" aria-labelledby="tour-intro-title">
     <div class="modal__header">
@@ -1363,7 +1387,7 @@
       <button type="button" id="btn-close-tour-intro" class="icon-btn icon-btn--subtle" aria-label="Chiudi introduzione">✕</button>
     </div>
     <p class="tour-intro__mission">
-      Natura Pulita è uno strumento per aiutarti a tenere pulito l'ambiente, darsi una mano a vicenda segnalando i punti sporchi che non riesci a raccogliere subito, e capire quanta parte del tuo impatto annuale stai effettivamente compensando.
+      Natura Pulita ti aiuta a tenere pulito il territorio intorno a te, da solo o insieme agli altri utenti. Quando raccogli rifiuti li registri in pochi secondi, e se trovi qualcosa di troppo grande o sporco lo segnali sulla mappa per chi può passare attrezzato. Con le tue raccolte vedi quanta parte della tua impronta annuale stai compensando.
     </p>
     <ul class="tour-intro__legend" aria-label="Significato dei parametri">
       <li class="tour-intro__item">
@@ -1371,8 +1395,8 @@
           <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
         </span>
         <div>
-          <strong>Rifiuti rimossi (kg / pz)</strong>
-          <p>Peso e numero di oggetti tolti fisicamente dall'ambiente.</p>
+          <strong>Rifiuti rimossi (kg e pezzi)</strong>
+          <p>Quanto peso e quanti oggetti hai tolto fisicamente dall'ambiente (puoi stimarli da una foto o a occhio, senza bilancia).</p>
         </div>
       </li>
       <li class="tour-intro__item">
@@ -1381,7 +1405,7 @@
         </span>
         <div>
           <strong>CO₂e (CO₂ equivalente)</strong>
-          <p>Unità di misura standard che raccoglie l'effetto dei gas serra; permette di mettere sulla stessa bilancia ciò che eviti riciclando (−) e ciò che emetti (+), come spostamenti o analisi IA.</p>
+          <p>Un'unica bilancia per confrontare le emissioni che eviti raccogliendo con quelle delle tue abitudini quotidiane (come auto, cibo e casa).</p>
         </div>
       </li>
       <li class="tour-intro__item">
@@ -1389,8 +1413,8 @@
           <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg>
         </span>
         <div>
-          <strong>Acqua protetta (L)</strong>
-          <p>Stima indicativa del volume d'acqua preservato dalla dispersione di inquinanti come mozziconi e microplastiche.</p>
+          <strong>Acqua protetta (litri)</strong>
+          <p>Stima dell'acqua preservata dall'inquinamento di mozziconi, plastiche e altri rifiuti abbandonati.</p>
         </div>
       </li>
     </ul>
@@ -1405,7 +1429,7 @@
     <div id="tour-spotlight" class="tour-spotlight" aria-hidden="true"></div>
     <div id="tour-tooltip" class="tour-tooltip">
       <div class="tour-tooltip__head">
-        <span id="tour-step-counter" class="tour-tooltip__step tnum">1 / 7</span>
+        <span id="tour-step-counter" class="tour-tooltip__step tnum">1 / 11</span>
         <button type="button" id="btn-tour-skip" class="tour-tooltip__skip">Salta</button>
       </div>
       <h3 id="tour-title" class="tour-tooltip__title"></h3>
@@ -1438,6 +1462,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=23"></script>
+  <script type="module" src="./app.js?v=24"></script>
 </body>
 </html>

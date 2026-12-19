@@ -155,7 +155,6 @@ const state = {
   impactScope: 'me', // 'me' | 'community'
   impactTimeFilter: 'all', // 'today' | 'week' | 'month' | 'year' | 'all'
   equivTab: 'bottles', // 'bottles' | 'water' | 'car'
-  motivationIndex: 0,
   celebratedGoals: new Set(),
   newEntryMode: 'cleanup', // 'cleanup' | 'report'
   editingCleanupId: null,
@@ -370,8 +369,6 @@ const els = {
   impactKpiWaterSub: $('impact-kpi-water-sub'),
   impactKpiCo2: $('impact-kpi-co2'),
   impactKpiCo2Sub: $('impact-kpi-co2-sub'),
-  impactMotivationCard: $('impact-motivation-card'),
-  impactMotivationText: $('impact-motivation-text'),
   equivHeadlineStat: $('equiv-headline-stat'),
   equivStage: $('equiv-stage'),
   equivPills: $('equiv-pills'),
@@ -508,6 +505,11 @@ const els = {
   logoutDialog: $('logout-dialog'),
   btnCancelLogout: $('btn-cancel-logout'),
   btnConfirmLogout: $('btn-confirm-logout'),
+
+  infoPopoverDialog: $('info-popover-dialog'),
+  infoPopoverTitle: $('info-popover-title'),
+  infoPopoverBody: $('info-popover-body'),
+  btnCloseInfoPopover: $('btn-close-info-popover'),
 
   tourIntroDialog: $('tour-intro-dialog'),
   btnCloseTourIntro: $('btn-close-tour-intro'),
@@ -2736,18 +2738,83 @@ function renderEntriesList() {
 }
 
 /* ==========================================================================
-   Interactive Spotlight Guided Tour (on-demand via '?' button)
+   Info Popover ("i") on Impact Cards
+   ========================================================================== */
+
+const IMPACT_INFO_CONTENT = {
+  hero: {
+    title: 'I tre numeri principali',
+    paragraphs: [
+      'Riassume tutto ciò che hai tolto nel periodo scelto in alto (Oggi, Settimana, Mese, Anno o Sempre).',
+      '<strong>Rimossi</strong> indica peso e numero di oggetti tolti fisicamente dall’ambiente; <strong>Acqua</strong> stima i litri preservati da mozziconi e microplastiche (l’onda sale verso il tuo obiettivo); <strong>CO₂e</strong> mostra le emissioni evitate grazie al riciclo (l’albero cresce con il tuo risultato, oppure si spoglia se prevale l’indifferenziata).'
+    ]
+  },
+  footprint: {
+    title: 'La mia impronta',
+    paragraphs: [
+      'È la tua area privata, mai visibile agli altri utenti. Rispondendo a poche domande in 1 minuto stimi quante emissioni produci in un anno.',
+      'Il <strong>fiume</strong> mostra a che punto sei nel compensare la quota scelta nelle Impostazioni (Easy, Medium, Hard o Hardcore). Tocca il fiume per una piccola sorpresa.'
+    ]
+  },
+  equiv: {
+    title: 'Equivalenze grafiche',
+    paragraphs: [
+      'Traduce i tuoi numeri in paragoni concreti per capire subito l’ordine di grandezza.',
+      '<strong>Bottiglie PET</strong> trasforma il peso raccolto in bottigliette da 0,5 L; <strong>Acqua protetta</strong> converte i litri in vasche o docce; <strong>Distanza in auto</strong> trasforma la CO₂e evitata in un viaggio progressivo a tappe a partire da Milano.'
+    ]
+  },
+  'ai-balance': {
+    title: 'Bilancio netto IA',
+    paragraphs: [
+      'Quando usi la fotocamera per far stimare i rifiuti all’intelligenza artificiale, il server consuma una minima quantità di energia (pochi decimi di grammo di CO₂ e pochi mL d’acqua a foto).',
+      'Qui la sottraiamo con trasparenza dal tuo risparmio: vedrai che il beneficio delle tue raccolte resta enormemente superiore.'
+    ]
+  },
+  'community-goals': {
+    title: 'Obiettivi del gruppo',
+    paragraphs: [
+      'Mostra l’avanzamento collettivo di tutta la Community rispetto a un obiettivo condiviso.',
+      'Il traguardo è la somma dell’obiettivo annuale in modalità <strong>Medium</strong> (hobby e spostamenti) di tutti gli iscritti, sia per la CO₂e evitata sia per l’acqua protetta.'
+    ]
+  },
+  'community-members': {
+    title: 'Partecipanti',
+    paragraphs: [
+      'Elenca chi ha contribuito nel periodo selezionato, ordinato per peso raccolto.',
+      'Per tutelare la privacy di tutti, nelle liste Community compare solo il <strong>Comune</strong> e mai la via esatta, mentre l’impronta annuale di ciascuno resta privata.'
+    ]
+  }
+};
+
+function openInfoPopover(key) {
+  const item = IMPACT_INFO_CONTENT[key];
+  if (!item || !els.infoPopoverDialog) return;
+  els.infoPopoverTitle.textContent = item.title;
+  els.infoPopoverBody.innerHTML = item.paragraphs.map((p) => `<p>${p}</p>`).join('');
+  if (!els.infoPopoverDialog.open) {
+    els.infoPopoverDialog.showModal();
+  }
+}
+
+function closeInfoPopover() {
+  if (els.infoPopoverDialog?.open) {
+    els.infoPopoverDialog.close();
+  }
+}
+
+/* ==========================================================================
+   Interactive Spotlight Guided Tour (on-demand via '?' button & on Signup)
    ========================================================================== */
 
 const TOUR_STEPS = [
-  // SEZIONE A — Panoramica barra in basso
+  // 1. Barra in basso: panoramica rapida dei 3 pulsanti
   {
     page: 'Navigazione',
     view: 'new',
     selector: '#nav-btn-impact',
     fixed: true,
     title: 'Impatto',
-    body: 'Qui trovi il riepilogo di quello che hai raccolto tu e i risultati raggiunti da tutto il gruppo.'
+    body: 'Qui controlli i tuoi risultati, l’obiettivo annuale e il totale raggiunto insieme a tutta la Community.'
   },
   {
     page: 'Navigazione',
@@ -2755,8 +2822,8 @@ const TOUR_STEPS = [
     selector: '#nav-btn-new',
     fixed: true,
     round: true,
-    title: 'Registra un’uscita',
-    body: 'Tocca il pulsante + al centro per registrare una raccolta o inviare una segnalazione.'
+    title: 'Tasto centrale "+"',
+    body: 'È il punto di partenza ogni volta che esci: da qui registri una nuova raccolta o invii una segnalazione sulla mappa.'
   },
   {
     page: 'Navigazione',
@@ -2764,47 +2831,53 @@ const TOUR_STEPS = [
     selector: '#nav-btn-map',
     fixed: true,
     title: 'Mappa',
-    body: 'Apre la mappa a schermo intero con tutti i luoghi in cui sono state registrate raccolte e segnalazioni.'
+    body: 'Apre la mappa a schermo intero con tutte le raccolte fatte e i punti ancora da pulire segnalati dagli altri utenti.'
   },
 
-  // SEZIONE B — Tab Nuova Raccolta e Segnalazioni
+  // 2. Come si registra una raccolta
   {
-    page: 'Nuova Raccolta',
+    page: 'Raccolta',
     view: 'new',
-    selector: '#entry-mode-toggle',
-    title: 'Raccolta o Segnalazione',
-    body: 'Scegli Raccolta per segnare i rifiuti che hai già portato via, oppure Segnalazione per qualcosa che non puoi raccogliere subito.'
-  },
-  {
-    page: 'Nuova Raccolta',
-    view: 'new',
+    entryMode: 'cleanup',
     selector: '#entries-add-bar',
-    title: 'Aggiungi sacchi e sfusi',
-    body: 'La lista parte vuota: premi "+ Sacco" per un sacco chiuso o "+ Sfuso" per i rifiuti singoli. Puoi aggiungerne quanti vuoi nella stessa uscita.'
+    title: 'Aggiungi sacchi e rifiuti sfusi',
+    body: 'La lista parte vuota. Premi "+ Sacco" per un sacco chiuso (non serve riaprirlo) o "+ Sfuso" per i rifiuti sciolti: puoi combinarne quanti vuoi nella stessa uscita.'
   },
   {
-    page: 'Nuova Raccolta',
+    page: 'Raccolta',
     view: 'new',
+    entryMode: 'cleanup',
     selector: '#entries-section-card',
-    title: 'Foto e stima automatica',
-    body: 'Dentro ogni scheda puoi scattare una foto per far stimare i materiali in automatico, oppure scrivere peso e quantità a mano.'
+    title: 'Foto automatica o a occhio',
+    body: 'In ogni scheda puoi scattare una foto per far stimare peso e materiali in automatico, oppure inserirli a occhio senza bilancia. Per i sacchi chiusi puoi premere "Non so" su peso o litraggio: li stima l’app.'
   },
   {
-    page: 'Nuova Raccolta',
+    page: 'Raccolta',
     view: 'new',
+    entryMode: 'cleanup',
     selector: '#cleanup-summary-card',
-    title: 'Posizione e riepilogo finale',
-    body: 'Scegli il luogo con il GPS o sulla mappa, poi controlla qui il totale tra sacchi e oggetti sfusi prima di salvare.'
+    title: 'Posizione e riepilogo',
+    body: 'Imposta il luogo con GPS, ricerca o mappa (sulla mappa compare il punto scelto, nelle liste Community solo il Comune senza la via), controlla il riepilogo qui e premi Salva.'
   },
 
-  // SEZIONE C — Tab Mappa
+  // 3. Come si fa una segnalazione
+  {
+    page: 'Segnalazione',
+    view: 'new',
+    entryMode: 'report',
+    selector: '#entry-mode-toggle',
+    title: 'Segnala un punto sporco',
+    body: 'Se trovi rifiuti ingombranti o una zona che non puoi pulire subito, passa su "Segnalazione": l’avviso compare sulla mappa per gli altri volontari (non va al Comune) con l’attrezzatura consigliata.'
+  },
+
+  // 4. Come usare la Mappa
   {
     page: 'Mappa',
     view: 'map',
     selector: '#map-floating-filters',
     fixed: true,
-    title: 'Filtri sulla mappa',
-    body: 'Con le pillole in alto puoi filtrare tra raccolte, segnalazioni aperte, segnalazioni risolte oppure solo le tue.'
+    title: 'Filtri e selettore "Tutti | Io"',
+    body: 'I pulsanti colorati in alto accendono o spengono raccolte, segnalazioni aperte e risolte. Con "Tutti | Io" scegli se vedere tutta la Community o solo i tuoi punti.'
   },
   {
     page: 'Mappa',
@@ -2812,51 +2885,29 @@ const TOUR_STEPS = [
     selector: '#unified-map',
     fixed: true,
     spotlightMode: 'map-center',
-    title: 'Pin e dettagli',
-    body: 'Tocca qualsiasi pin sulla mappa per aprire la scheda completa con luogo, materiali e note.'
+    title: 'Apri i pin e risolvi segnalazioni',
+    body: 'Tocca qualsiasi pin per leggere dettagli, materiali e note. Se vai a pulire una segnalazione aperta, dalla sua scheda premi "Segna come risolta" per registrare subito la tua raccolta.'
   },
 
-  // SEZIONE D — Tab Impatto
-  {
-    page: 'Impatto',
-    view: 'impact',
-    scope: 'me',
-    selector: '#impact-scope-toggle',
-    title: 'Io o Community',
-    body: 'Passa dai tuoi dati personali a quelli di tutto il gruppo. Subito sotto puoi scegliere il periodo da consultare.'
-  },
-  {
-    page: 'Impatto',
-    view: 'impact',
-    scope: 'me',
-    selector: '#impact-hero-trio',
-    title: 'I tre numeri principali',
-    body: 'A sinistra vedi l’acqua protetta, al centro chili e pezzi rimossi, a destra la CO₂e evitata con l’albero che cresce con te.'
-  },
+  // 5. Impatto, Calcolo Impronta e pulsantini "i"
   {
     page: 'Impatto',
     view: 'impact',
     scope: 'me',
     selector: '#personal-footprint-card',
-    title: 'Impronta e partecipanti',
-    body: 'Qui aggiorni la tua impronta annuale privata; nella vista Community trovi invece gli obiettivi e i partecipanti del gruppo.'
+    title: 'Impatto, impronta e tasti "i"',
+    body: 'In Impatto passi da "Io" a "Community" e stimi in 1 minuto la tua impronta privata: il fiume si riempie man mano che la compensi. Su ogni scheda trovi una "i" in alto a destra per capire come nascono i numeri.'
   },
+
+  // 6. Impostazioni e Livelli di difficoltà
   {
-    page: 'Impatto',
-    view: 'impact',
-    scope: 'me',
-    selector: '#impact-equiv-card',
-    title: 'Equivalenze grafiche',
-    body: 'Scegli tra tre schede per visualizzare il tuo impatto: bottiglie PET, gocce d’acqua protetta e tratta autostradale in auto.'
-  },
-  {
-    page: 'Impatto',
+    page: 'Impostazioni',
     view: 'impact',
     scope: 'me',
     selector: '#btn-account-settings',
     fixed: true,
-    title: 'Impostazioni e livello di sfida',
-    body: 'Tocca il tuo nome in alto a destra per scegliere subito il tuo livello di sfida (Easy, Medium, Hard o Hardcore), gestire password, GPS e suoni. Dal tasto "?" puoi riaprire questa guida.'
+    title: 'Livelli di sfida e impostazioni',
+    body: 'Tocca il tuo nome in alto a destra per scegliere il livello di sfida (Easy: solo hobby e acquisti extra, Medium: + spostamenti, Hard: + cibo, Hardcore: tutta l’impronta), gestire GPS e suoni. Dal tasto "?" riapri questa guida.'
   }
 ];
 
@@ -2952,7 +3003,7 @@ function goToTourStep(index) {
     state.impactScope = step.scope;
   }
   if (step.view === 'new') {
-    setNewEntryMode('cleanup');
+    setNewEntryMode(step.entryMode || 'cleanup');
   }
   const viewChanged = state.activeView !== step.view;
   switchView(step.view, false);
@@ -4054,162 +4105,6 @@ function getCommunityScaleParticipants(stats) {
   return getCommunityRegisteredCount();
 }
 
-function formatGlobalCleanupDuration(days) {
-  if (!Number.isFinite(days) || days <= 0) return '~1 anno';
-  if (days < 45) return `~${formatInt(Math.max(1, Math.round(days)))} giorni`;
-  const months = days / 30.4;
-  if (months < 18) return `~${formatInt(Math.max(1, Math.round(months)))} mesi`;
-  const years = days / 365;
-  if (years < 10) return `~${years.toFixed(1).replace('.', ',')} anni`;
-  return `~${formatInt(Math.min(999, Math.round(years)))} anni`;
-}
-
-function buildMotivationQuotes(records, stats, { isCommunity = false, participantCount = 1 } = {}) {
-  if (!records || records.length === 0) {
-    return isCommunity
-      ? [['Nessuna raccolta in questo periodo: basta la prima uscita per rimettere in moto il gruppo.']]
-      : [['Anche una passeggiata con un sacchetto cambia un sentiero. Inizia dalla tua prima uscita.']];
-  }
-
-  const timestamps = records.map((r) => new Date(r.timestamp).getTime()).filter(Number.isFinite);
-  const spanDaysRaw = timestamps.length > 1
-    ? (Math.max(...timestamps) - Math.min(...timestamps)) / 86400000
-    : 30;
-  const spanDays = Math.max(30, spanDaysRaw);
-  const kgPerDayTotal = stats.totalKg / spanDays;
-  const kgPerDayPerPerson = isCommunity ? kgPerDayTotal / Math.max(1, participantCount) : kgPerDayTotal;
-  const kgPerYearTotal = kgPerDayTotal * 365;
-  const kgPerYearPerPerson = kgPerDayPerPerson * 365;
-
-  const quotes = [];
-
-  // 1. Traguardo / Community (quando si supera il 50% o il 100% dell'obiettivo annuale)
-  if (isCommunity) {
-    const groupGoals = getCommunityMediumGoals();
-    const netCo2 = calculateNetImpact({ co2Kg: stats.totalCo2, waterLiters: stats.totalWater, aiCalls: stats.totalAiCalls }).netCo2Kg;
-    const pct = Math.round((Math.max(0, netCo2) / Math.max(1, groupGoals.co2Kg)) * 100);
-    if (pct >= 100) {
-      quotes.push([
-        'Traguardo del gruppo centrato: ',
-        { strong: `${formatInt(pct)}%`, nowrap: true },
-        ' dell’obiettivo raggiunto insieme!'
-      ]);
-    } else if (pct >= 50) {
-      quotes.push([
-        'Il gruppo è oltre metà strada: ',
-        { strong: `${formatInt(pct)}%`, nowrap: true },
-        ' dell’obiettivo condiviso già completato.'
-      ]);
-    }
-  } else {
-    const target = getCompensationTarget();
-    const yearNet = getCurrentYearPersonalNetCo2Kg().netCo2Kg;
-    const bestPct = target.hasProfile
-      ? Math.round((yearNet / Math.max(1, target.co2Kg)) * 100)
-      : Math.round((stats.totalWater / Math.max(1, target.waterLiters)) * 100);
-    if (bestPct >= 100) {
-      quotes.push([
-        'Obiettivo annuale superato (',
-        { strong: `${formatInt(bestPct)}%`, nowrap: true },
-        '): stai facendo davvero la differenza!'
-      ]);
-    } else if (bestPct >= 50) {
-      quotes.push([
-        'Sei già oltre metà del tuo obiettivo (',
-        { strong: `${formatInt(bestPct)}%`, nowrap: true },
-        '): continua con questo passo!'
-      ]);
-    }
-  }
-
-  // 2. Scala globale (tempo): ~150M t di rifiuti dispersi / (8 mld persone × ritmo)
-  if (kgPerDayPerPerson > 0) {
-    const globalDays = 150e9 / (8e9 * kgPerDayPerPerson);
-    const durLabel = formatGlobalCleanupDuration(globalDays);
-    quotes.push(
-      isCommunity
-        ? [
-            'Se tutti al mondo pulissero al ritmo del gruppo, ripuliremmo i rifiuti dispersi in ',
-            { strong: durLabel, nowrap: true },
-            '.'
-          ]
-        : [
-            'Se tutti al mondo pulissero al tuo ritmo, ripuliremmo i rifiuti dispersi in ',
-            { strong: durLabel, nowrap: true },
-            '.'
-          ]
-    );
-  }
-
-  // 3. Isola di plastica / Mare (~150 kg di plastica galleggiante per campo da calcio)
-  if (kgPerYearPerPerson > 0) {
-    const fields = kgPerYearPerPerson >= 60 ? 50 : kgPerYearPerPerson >= 15 ? 10 : 5;
-    const peopleNeeded = Math.max(1, Math.round((fields * 150) / kgPerYearPerPerson));
-    const fieldWord = fields === 1 ? 'campo da calcio' : 'campi da calcio';
-    quotes.push(
-      isCommunity
-        ? [
-            'Al ritmo attuale, basterebbero ',
-            { strong: `~${formatInt(peopleNeeded)} persone`, nowrap: true },
-            ' così per cancellare in un anno ',
-            { strong: `${formatInt(fields)} ${fieldWord}`, nowrap: true },
-            ' di plastica in mare.'
-          ]
-        : [
-            'Al ritmo attuale, basterebbero ',
-            { strong: `~${formatInt(peopleNeeded)} persone`, nowrap: true },
-            ' come te per cancellare in un anno ',
-            { strong: `${formatInt(fields)} ${fieldWord}`, nowrap: true },
-            ' di plastica in mare.'
-          ]
-    );
-  }
-
-  // 4. Costanza nel tempo (5 anni + paragone visivo concreto)
-  if (kgPerYearTotal > 0) {
-    const kg5 = Math.max(1, Math.round(kgPerYearTotal * 5));
-    const container = kg5 >= 500
-      ? 'un intero furgone'
-      : kg5 >= 150
-        ? 'un’utilitaria piena'
-        : kg5 >= 35
-          ? 'il bagagliaio di un’auto'
-          : 'uno zaino da spedizione';
-    quotes.push([
-      'Con questo passo, in ',
-      { nowrap: '5 anni' },
-      isCommunity ? ' togliereste ' : ' toglieresti ',
-      { strong: `~${formatInt(kg5)} kg`, nowrap: true },
-      ` — abbastanza da riempire ${container}.`
-    ]);
-  }
-
-  // 5. Acqua protetta
-  if (stats.totalWater > 0) {
-    const useTubs = stats.eq.bathtubsEquivalent >= 2;
-    const waterLabel = useTubs
-      ? `~${formatInt(stats.eq.bathtubsEquivalent)} vasche da bagno`
-      : `~${formatInt(Math.max(1, stats.eq.showersEquivalent))} docce`;
-    quotes.push([
-      isCommunity ? 'Avete già protetto ' : 'Hai già protetto ',
-      { strong: waterLabel, nowrap: true },
-      ' d’acqua: come tenere pulito un piccolo torrente di montagna.'
-    ]);
-  }
-
-  return quotes.length > 0
-    ? quotes
-    : [['Ogni singolo rifiuto tolto oggi resta per sempre fuori da boschi e fiumi.']];
-}
-
-function renderMotivationCallout(records, stats, opts) {
-  const quotes = buildMotivationQuotes(records, stats, opts);
-  const idx = ((state.motivationIndex % quotes.length) + quotes.length) % quotes.length;
-  els.impactMotivationText.replaceChildren();
-  appendEquivSegments(els.impactMotivationText, quotes[idx]);
-  els.impactMotivationCard.dataset.quoteCount = String(quotes.length);
-}
-
 /* ==========================================================================
    Interactive Visual Equivalences (Bottiglie PET / Acqua / Distanza in auto)
    ========================================================================== */
@@ -4809,7 +4704,6 @@ function renderImpactView() {
     participantCount
   });
 
-  renderMotivationCallout(records, stats, { isCommunity, participantCount });
   renderVisualEquivalences(stats);
 
   renderNetBalancePanel({
@@ -5398,24 +5292,6 @@ function renderPersonalReportsSection() {
       : `Mostra tutte (${formatInt(myReports.length)})`;
   } else {
     els.personalReportsFooter.hidden = true;
-  }
-}
-
-function appendEquivSegments(container, segments) {
-  for (const seg of segments) {
-    if (typeof seg === 'string') {
-      container.append(document.createTextNode(seg));
-    } else if (seg.strong) {
-      const strong = document.createElement('strong');
-      strong.className = seg.nowrap ? 'tnum nowrap' : 'tnum';
-      strong.textContent = seg.strong;
-      container.append(strong);
-    } else if (seg.nowrap) {
-      const span = document.createElement('span');
-      span.className = 'tnum nowrap';
-      span.textContent = seg.nowrap;
-      container.append(span);
-    }
   }
 }
 
@@ -6328,6 +6204,12 @@ function bindEvents() {
           : `Benvenuto/a, ${state.auth.nome}!`,
         'success'
       );
+      // Apri la presentazione automaticamente SOLO alla registrazione di un nuovo account
+      if (isSignup) {
+        window.setTimeout(() => {
+          openTourIntro();
+        }, 280);
+      }
     } catch (err) {
       els.loginServerError.textContent =
         err.message ||
@@ -6472,6 +6354,26 @@ function bindEvents() {
   if (els.btnCloseTourIntro) {
     els.btnCloseTourIntro.addEventListener('click', closeTourIntro);
   }
+  if (els.tourIntroDialog) {
+    els.tourIntroDialog.addEventListener('click', (e) => {
+      if (e.target === els.tourIntroDialog) closeTourIntro();
+    });
+  }
+  if (els.btnCloseInfoPopover) {
+    els.btnCloseInfoPopover.addEventListener('click', closeInfoPopover);
+  }
+  if (els.infoPopoverDialog) {
+    els.infoPopoverDialog.addEventListener('click', (e) => {
+      if (e.target === els.infoPopoverDialog) closeInfoPopover();
+    });
+  }
+  document.querySelectorAll('.info-btn[data-info]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      soundFx.playTick();
+      openInfoPopover(btn.dataset.info);
+    });
+  });
   if (els.btnBeginTour) {
     els.btnBeginTour.addEventListener('click', () => {
       soundFx.playTick();
@@ -6706,18 +6608,6 @@ function bindEvents() {
       } else {
         logoTapTimer = window.setTimeout(() => { logoTapCount = 0; }, 900);
       }
-    });
-  }
-
-  // Callout motivazionale: tocca per leggere la frase successiva
-  if (els.impactMotivationCard) {
-    els.impactMotivationCard.addEventListener('click', () => {
-      soundFx.playTick();
-      state.motivationIndex += 1;
-      const isCommunity = state.impactScope === 'community';
-      const records = isCommunity ? getFilteredCommunityCleanups() : getFilteredPersonalCleanups();
-      const stats = computeSummaryStats(records);
-      renderMotivationCallout(records, stats, { isCommunity, participantCount: isCommunity ? getCommunityScaleParticipants(stats) : 1 });
     });
   }
 
