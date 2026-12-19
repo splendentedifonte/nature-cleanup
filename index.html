@@ -34,7 +34,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=22">
+  <link rel="stylesheet" href="./styles.css?v=23">
 </head>
 <body>
   <!-- Sfondo atmosferico botanico/lagunare -->
@@ -812,9 +812,9 @@
                 <span class="footprint-kpi__sub">Contesto annuale</span>
               </div>
               <div class="footprint-kpi footprint-kpi--comp">
-                <span class="footprint-kpi__label">Quota hobby &amp; extra</span>
+                <span id="footprint-comp-label" class="footprint-kpi__label">Obiettivo attuale</span>
                 <strong id="footprint-comp-val" class="footprint-kpi__value tnum">0 kg CO₂e / anno</strong>
-                <span class="footprint-kpi__sub">Compensabile</span>
+                <span id="footprint-comp-sub" class="footprint-kpi__sub">Hobby ed extra</span>
               </div>
             </div>
 
@@ -824,7 +824,6 @@
                 <strong id="footprint-progress-pct" class="footprint-progress-pct tnum">0%</strong>
               </div>
               <div class="river-progress" role="progressbar" id="footprint-progress-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="footprint-progress-label"></div>
-              <p id="footprint-progress-detail" class="footprint-progress-detail tnum"></p>
             </div>
 
             <button type="button" id="btn-toggle-footprint-details" class="footprint-details-toggle" aria-expanded="false" aria-controls="footprint-details-panel">
@@ -1003,9 +1002,10 @@
             <span class="map-filter-dot map-filter-dot--resolved" aria-hidden="true"></span>
             <span>Risolte</span>
           </button>
-          <button type="button" id="map-filter-mine" class="map-filter-pill map-filter-pill--scope" aria-pressed="false">
-            <span id="map-filter-mine-label">Tutti</span>
-          </button>
+          <div id="map-filter-mine" class="map-scope-toggle" role="group" aria-label="Ambito pin sulla mappa">
+            <button type="button" id="map-scope-all" class="map-scope-toggle__btn" aria-pressed="true">Tutti</button>
+            <button type="button" id="map-scope-me" class="map-scope-toggle__btn" aria-pressed="false">Io</button>
+          </div>
         </div>
 
         <div id="unified-map" class="unified-map-canvas" role="region" aria-label="Mappa interattiva di raccolte e segnalazioni"></div>
@@ -1438,6 +1438,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=22"></script>
+  <script type="module" src="./app.js?v=23"></script>
 </body>
 </html>

@@ -52,10 +52,10 @@ const STORAGE_SOUNDS_KEY = 'natura_pulita_sounds_v1';
 const STORAGE_DIFFICULTY_KEY = 'natura_pulita_difficulty_v1';
 
 const DIFFICULTY_META = {
-  easy:     { label: 'Easy',     includes: 'Solo Hobby & Extra',                  description: 'Punti a compensare solo i tuoi hobby e gli extra.',                 fallbackCo2: 65 },
-  medium:   { label: 'Medium',   includes: 'Hobby + Spostamenti',                 description: 'Punti a compensare i tuoi hobby + i tuoi spostamenti.',             fallbackCo2: 900 },
-  hard:     { label: 'Hard',     includes: 'Hobby + Spostamenti + Alimentazione', description: 'Punti a compensare hobby, spostamenti e alimentazione.',            fallbackCo2: 2200 },
-  hardcore: { label: 'Hardcore', includes: '100% della tua impronta annuale',     description: 'Punti a compensare tutta la tua impronta annuale.',                 fallbackCo2: 4200 }
+  easy:     { label: 'Easy',     shortSub: 'Hobby ed extra',             includes: 'Solo Hobby & Extra',                  description: 'Punti a compensare solo i tuoi hobby e gli extra.',                 fallbackCo2: 65 },
+  medium:   { label: 'Medium',   shortSub: 'Hobby e spostamenti',        includes: 'Hobby + Spostamenti',                 description: 'Punti a compensare i tuoi hobby + i tuoi spostamenti.',             fallbackCo2: 900 },
+  hard:     { label: 'Hard',     shortSub: 'Hobby, trasporti e cibo',    includes: 'Hobby + Spostamenti + Alimentazione', description: 'Punti a compensare hobby, spostamenti e alimentazione.',            fallbackCo2: 2200 },
+  hardcore: { label: 'Hardcore', shortSub: 'Tutta l’impronta',           includes: '100% della tua impronta annuale',     description: 'Punti a compensare tutta la tua impronta annuale.',                 fallbackCo2: 4200 }
 };
 
 // Uniform linear SVG icons for dynamic UI
@@ -401,11 +401,12 @@ const els = {
   btnOpenFootprintStart: $('btn-open-footprint-start'),
   btnOpenFootprintUpdate: $('btn-open-footprint-update'),
   footprintTotalVal: $('footprint-total-val'),
+  footprintCompLabel: $('footprint-comp-label'),
   footprintCompVal: $('footprint-comp-val'),
+  footprintCompSub: $('footprint-comp-sub'),
   footprintProgressLabel: $('footprint-progress-label'),
   footprintProgressPct: $('footprint-progress-pct'),
   footprintProgressBar: $('footprint-progress-bar'),
-  footprintProgressDetail: $('footprint-progress-detail'),
   btnToggleFootprintDetails: $('btn-toggle-footprint-details'),
   footprintDetailsPanel: $('footprint-details-panel'),
   footprintMetaLine: $('footprint-meta-line'),
@@ -462,7 +463,8 @@ const els = {
   mapFilterOpen: $('map-filter-open'),
   mapFilterResolved: $('map-filter-resolved'),
   mapFilterMine: $('map-filter-mine'),
-  mapFilterMineLabel: $('map-filter-mine-label'),
+  mapScopeAll: $('map-scope-all'),
+  mapScopeMe: $('map-scope-me'),
   unifiedMapEl: $('unified-map'),
   mapCountPill: $('map-count-pill'),
   mapBottomSheet: $('map-bottom-sheet'),
@@ -1016,6 +1018,7 @@ function getCompensationTarget(level = state.difficulty) {
   return {
     key,
     label: meta.label,
+    shortSub: meta.shortSub,
     includes: meta.includes,
     description: meta.description,
     co2Kg,
@@ -4480,7 +4483,8 @@ function renderVisualEquivalences(stats) {
    Organic Irregular Winding River + Paper Boat Easter Egg
    ========================================================================== */
 
-const RIVER_PATH_D = 'M 16 38 C 36 16, 62 12, 86 24 C 110 36, 118 56, 148 52 C 180 48, 194 20, 224 18 C 250 16, 268 44, 286 42 C 294 41, 300 37, 305 34';
+// Corso d'acqua naturale asimmetrico: tratto iniziale teso -> doppia ansa stretta -> meandro ampio lento -> curva finale verso la foce
+const RIVER_PATH_D = 'M 14 28 C 38 26, 56 29, 76 26 C 92 23, 98 46, 114 48 C 129 50, 132 22, 150 20 C 178 17, 186 64, 224 62 C 250 61, 260 36, 282 32 C 292 30, 299 34, 306 38';
 const RIVER_MILESTONES = [25, 50, 75, 100];
 
 function spawnRiverCelebration(containerEl, svgEndPt) {
@@ -4490,7 +4494,7 @@ function spawnRiverCelebration(containerEl, svgEndPt) {
   const rect = svg.getBoundingClientRect();
   if (rect.width === 0 || rect.height === 0) return;
   const originX = Math.min(window.innerWidth - 26, Math.max(26, rect.left + (svgEndPt.x / 320) * rect.width));
-  const originY = Math.min(window.innerHeight - 26, Math.max(26, rect.top + (svgEndPt.y / 78) * rect.height));
+  const originY = Math.min(window.innerHeight - 26, Math.max(26, rect.top + (svgEndPt.y / 84) * rect.height));
 
   // Foglioline a ventaglio
   const leafTints = ['', 'fx-leaf--mint', 'fx-leaf--teal', 'fx-leaf--gold'];
@@ -4636,48 +4640,69 @@ function renderRiverProgress(containerEl, rawPct, { idPrefix = 'fp', tone = 'tea
   }
 
   const gradId = `riverGrad-${idPrefix}`;
+  const shimmerId = `riverShimmer-${idPrefix}`;
   const maskId = `riverMask-${idPrefix}`;
+  const channelMaskId = `riverChan-${idPrefix}`;
   const stops = tone === 'water'
     ? '<stop offset="0%" stop-color="#2b82a3"/><stop offset="55%" stop-color="#5cc8e6"/><stop offset="100%" stop-color="#bae6fd"/>'
-    : '<stop offset="0%" stop-color="#1f927b"/><stop offset="50%" stop-color="#2bb69a"/><stop offset="100%" stop-color="#5eead4"/>';
+    : '<stop offset="0%" stop-color="#177867"/><stop offset="48%" stop-color="#28ad95"/><stop offset="100%" stop-color="#5eead4"/>';
   const doneCls = tone === 'water' ? 'river-node--done-water' : 'river-node--done';
+  const shimmerAnim = prefersReducedMotion()
+    ? ''
+    : '<animateTransform attributeName="gradientTransform" type="translate" from="-320 0" to="320 0" dur="3.4s" repeatCount="indefinite"/>';
 
-  const approxLen = 320.3;
+  const approxLen = 335.7;
   const dashOffset = (approxLen * (1 - visualRatio)).toFixed(2);
-  const fallbackX = (16 + 289 * visualRatio).toFixed(1);
+  const fallbackX = (14 + 292 * visualRatio).toFixed(1);
 
   const nodesMarkup = RIVER_MILESTONES.map((mPct) => {
     const done = pct >= mPct;
     const isFinal = mPct === 100;
     const cls = done ? `${doneCls}${isFinal ? ' river-node--final-done' : ''}` : 'river-node--todo';
     const r = isFinal && done ? 5.2 : 4.2;
-    const fx = Math.round(16 + 289 * (mPct / 100));
+    const fx = Math.round(14 + 292 * (mPct / 100));
     const anchor = isFinal ? 'end' : 'middle';
     return `
-      <circle class="${cls}" data-milestone="${mPct}" cx="${fx}" cy="34" r="${r}"/>
-      <text class="river-label ${done ? 'river-label--done' : ''}" data-milestone-label="${mPct}" x="${fx}" y="68" text-anchor="${anchor}">${mPct}%</text>
+      <circle class="${cls}" data-milestone="${mPct}" cx="${fx}" cy="38" r="${r}"/>
+      <text class="river-label ${done ? 'river-label--done' : ''}" data-milestone-label="${mPct}" x="${fx}" y="74" text-anchor="${anchor}">${mPct}%</text>
     `;
   }).join('');
 
   containerEl.innerHTML = `
-    <svg class="river-svg" viewBox="0 0 320 78" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+    <svg class="river-svg" viewBox="0 0 320 84" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
       <defs>
         <linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="0%">
           ${stops}
         </linearGradient>
-        <mask id="${maskId}" maskUnits="userSpaceOnUse" x="0" y="0" width="320" height="78">
+        <linearGradient id="${shimmerId}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="320" y2="0">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+          <stop offset="35%" stop-color="#bae6fd" stop-opacity="0.34"/>
+          <stop offset="50%" stop-color="#ffffff" stop-opacity="0.54"/>
+          <stop offset="65%" stop-color="#99f6e4" stop-opacity="0.3"/>
+          <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+          ${shimmerAnim}
+        </linearGradient>
+        <mask id="${maskId}" maskUnits="userSpaceOnUse" x="0" y="0" width="320" height="84">
           <path class="river-mask-path" d="${RIVER_PATH_D}" stroke-dasharray="${approxLen}" stroke-dashoffset="${dashOffset}"/>
+        </mask>
+        <mask id="${channelMaskId}" maskUnits="userSpaceOnUse" x="0" y="0" width="320" height="84">
+          <path class="river-channel-mask-path" d="${RIVER_PATH_D}"/>
         </mask>
       </defs>
       <path class="river-bed-rim" d="${RIVER_PATH_D}"/>
       <path class="river-bed" d="${RIVER_PATH_D}"/>
       <g mask="url(#${maskId})">
         <path class="river-fill" d="${RIVER_PATH_D}" stroke="url(#${gradId})"/>
-        <path class="river-current" d="${RIVER_PATH_D}"/>
+        <path class="river-shimmer" d="${RIVER_PATH_D}" stroke="url(#${shimmerId})"/>
+        <g mask="url(#${channelMaskId})">
+          <path class="river-glint river-glint--a" d="${RIVER_PATH_D}" transform="translate(0 -2.4)"/>
+          <path class="river-glint river-glint--b" d="${RIVER_PATH_D}" transform="translate(0 0.6)"/>
+          <path class="river-glint river-glint--c" d="${RIVER_PATH_D}" transform="translate(0 2.6)"/>
+        </g>
       </g>
       ${nodesMarkup}
-      <circle class="river-tip-halo" cx="${fallbackX}" cy="34" r="7.5"/>
-      <circle class="river-tip" cx="${fallbackX}" cy="34" r="3.4"/>
+      <circle class="river-tip-halo" cx="${fallbackX}" cy="38" r="7.5"/>
+      <circle class="river-tip" cx="${fallbackX}" cy="38" r="3.4"/>
     </svg>
   `;
 
@@ -4700,8 +4725,8 @@ function renderRiverProgress(containerEl, rawPct, { idPrefix = 'fp', tone = 'tea
         const lbl = containerEl.querySelector(`[data-milestone-label="${mPct}"]`);
         if (lbl) {
           lbl.setAttribute('x', (mPct === 100 ? Math.min(312, mPt.x + 2) : mPt.x).toFixed(1));
-          const ly = mPt.y > 40 ? mPt.y - 12 : mPt.y + 16;
-          lbl.setAttribute('y', Math.max(11, Math.min(73, ly)).toFixed(1));
+          const ly = mPt.y > 42 ? mPt.y - 12 : mPt.y + 17;
+          lbl.setAttribute('y', Math.max(11, Math.min(79, ly)).toFixed(1));
         }
       });
     }
@@ -5037,8 +5062,8 @@ function syncMapFilterPillsUI() {
   els.mapFilterCleanups.setAttribute('aria-pressed', String(f.cleanups));
   els.mapFilterOpen.setAttribute('aria-pressed', String(f.openReports));
   els.mapFilterResolved.setAttribute('aria-pressed', String(f.resolvedReports));
-  els.mapFilterMine.setAttribute('aria-pressed', String(f.onlyMine));
-  els.mapFilterMineLabel.textContent = f.onlyMine ? 'Solo mie' : 'Tutti';
+  if (els.mapScopeAll) els.mapScopeAll.setAttribute('aria-pressed', String(!f.onlyMine));
+  if (els.mapScopeMe) els.mapScopeMe.setAttribute('aria-pressed', String(f.onlyMine));
 }
 
 function renderUnifiedMap({ fitBounds = false } = {}) {
@@ -5750,24 +5775,26 @@ function renderPersonalFootprintCard() {
   els.footprintFilledState.hidden = false;
 
   const totalKg = fp.totaleCO2eKgAnno || 0;
-  const compKg = fp.quotaCompensabileKgAnno || 0;
   const yearNow = new Date().getFullYear();
   const yearStats = getCurrentYearPersonalNetCo2Kg();
 
-  els.footprintTotalVal.textContent = `~${formatTonnesOrKgCo2(totalKg)} / anno`;
-  els.footprintCompVal.textContent = `${formatInt(compKg)} kg CO₂e / anno`;
-
   const target = getCompensationTarget();
   const targetKg = Math.max(1, target.co2Kg);
+
+  els.footprintTotalVal.textContent = `~${formatTonnesOrKgCo2(totalKg)} / anno`;
+  if (els.footprintCompLabel) {
+    els.footprintCompLabel.textContent = `Obiettivo ${target.label}`;
+  }
+  els.footprintCompVal.textContent = `${formatTonnesOrKgCo2(targetKg)} / anno`;
+  if (els.footprintCompSub) {
+    els.footprintCompSub.textContent = target.shortSub;
+  }
+
   const rawPct = (yearStats.netCo2Kg / targetKg) * 100;
   const clampedPct = Math.max(0, Math.min(100, Math.round(rawPct)));
   els.footprintProgressLabel.textContent = `Compensazione ${target.label} · ${yearNow}`;
   els.footprintProgressPct.textContent = `${rawPct >= 100 ? Math.round(rawPct) : clampedPct}%`;
   renderRiverProgress(els.footprintProgressBar, rawPct, { idPrefix: 'fp', tone: 'teal' });
-  els.footprintProgressDetail.textContent =
-    rawPct >= 100
-      ? `Obiettivo ${target.label} superato! ${formatCo2Delta(yearStats.netCo2Kg, { smart: true })} netti nel ${yearNow} su ${formatTonnesOrKgCo2(targetKg)} (${target.includes.toLowerCase()}).`
-      : `${formatCo2Delta(yearStats.netCo2Kg, { smart: true })} netti nel ${yearNow} su ${formatTonnesOrKgCo2(targetKg)} · ${target.includes}.`;
   if (rawPct >= 100) {
     triggerGoalCelebrationOnce(`personal-footprint-${target.key}-${yearNow}`, els.personalFootprintCard);
   }
@@ -6764,13 +6791,26 @@ function bindEvents() {
     hideMapDetail(els.mapBottomSheet);
     renderUnifiedMap({ fitBounds: false });
   });
-  els.mapFilterMine.addEventListener('click', (e) => {
-    soundFx.playTick();
-    state.mapFilters.onlyMine = !state.mapFilters.onlyMine;
-    spawnTouchParticles(e, 'water', 5);
-    hideMapDetail(els.mapBottomSheet);
-    renderUnifiedMap({ fitBounds: false });
-  });
+  if (els.mapScopeAll) {
+    els.mapScopeAll.addEventListener('click', (e) => {
+      if (!state.mapFilters.onlyMine) return;
+      soundFx.playTick();
+      state.mapFilters.onlyMine = false;
+      spawnTouchParticles(e, 'emerald', 4);
+      hideMapDetail(els.mapBottomSheet);
+      renderUnifiedMap({ fitBounds: false });
+    });
+  }
+  if (els.mapScopeMe) {
+    els.mapScopeMe.addEventListener('click', (e) => {
+      if (state.mapFilters.onlyMine) return;
+      soundFx.playTick();
+      state.mapFilters.onlyMine = true;
+      spawnTouchParticles(e, 'water', 4);
+      hideMapDetail(els.mapBottomSheet);
+      renderUnifiedMap({ fitBounds: false });
+    });
+  }
 }
 
 function registerServiceWorker() {

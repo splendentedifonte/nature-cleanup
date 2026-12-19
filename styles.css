@@ -2295,11 +2295,47 @@ input[type="datetime-local"] {
   transform: scale(1);
 }
 
-.map-filter-pill--scope[aria-pressed="true"] {
+.map-scope-toggle {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  gap: 2px;
+  min-height: 36px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(6, 18, 22, 0.84);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+}
+
+.map-scope-toggle__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 0.68rem;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: rgba(226, 232, 240, 0.62);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
+}
+
+.map-scope-toggle__btn:active { transform: scale(0.95); }
+
+.map-scope-toggle__btn[aria-pressed="true"] {
   background: #f3f0e8;
-  border-color: #ffffff;
-  color: #0b2429;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.45), 0 4px 14px rgba(243, 240, 232, 0.4);
+  color: #081e22;
+  font-weight: 800;
+  box-shadow: 0 2px 8px rgba(243, 240, 232, 0.34);
 }
 
 .map-filter-dot {
@@ -3361,23 +3397,25 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
 .river-svg {
   width: 100%;
   height: auto;
-  aspect-ratio: 320 / 78;
+  aspect-ratio: 320 / 84;
   display: block;
   overflow: visible;
 }
 
 .river-bed {
   fill: none;
-  stroke: rgba(6, 22, 26, 0.86);
-  stroke-width: 12;
+  stroke: rgba(6, 22, 26, 0.88);
+  stroke-width: 12.5;
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .river-bed-rim {
   fill: none;
   stroke: rgba(255, 255, 255, 0.13);
-  stroke-width: 14;
+  stroke-width: 14.5;
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .river-mask-path {
@@ -3385,26 +3423,73 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
   stroke: #ffffff;
   stroke-width: 18;
   stroke-linecap: round;
+  stroke-linejoin: round;
   transition: stroke-dashoffset 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.river-channel-mask-path {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 9.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .river-fill {
   fill: none;
-  stroke-width: 10.5;
+  stroke-width: 11;
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.river-current {
+.river-shimmer {
   fill: none;
-  stroke: rgba(248, 250, 252, 0.46);
-  stroke-width: 2.8;
+  stroke-width: 10;
   stroke-linecap: round;
-  stroke-dasharray: 10 18;
-  animation: riverFlow 1.6s linear infinite;
+  stroke-linejoin: round;
+  opacity: 0.72;
 }
 
-@keyframes riverFlow {
-  from { stroke-dashoffset: 28; }
+.river-glint {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: blur(0.35px);
+}
+
+.river-glint--a {
+  stroke: rgba(224, 242, 254, 0.42);
+  stroke-width: 1.7;
+  stroke-dasharray: 48 92;
+  animation: riverGlintA 3.4s linear infinite;
+}
+
+.river-glint--b {
+  stroke: rgba(255, 255, 255, 0.34);
+  stroke-width: 1.25;
+  stroke-dasharray: 34 86;
+  animation: riverGlintB 2.7s linear infinite;
+}
+
+.river-glint--c {
+  stroke: rgba(153, 246, 228, 0.38);
+  stroke-width: 1.4;
+  stroke-dasharray: 62 118;
+  animation: riverGlintC 4.5s linear infinite;
+}
+
+@keyframes riverGlintA {
+  from { stroke-dashoffset: 140; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes riverGlintB {
+  from { stroke-dashoffset: 120; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes riverGlintC {
+  from { stroke-dashoffset: 180; }
   to { stroke-dashoffset: 0; }
 }
 
@@ -3908,9 +3993,10 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
 /* Touch & Reduced Motion */
 @media (pointer: coarse) {
   .input, .btn, .stepper__btn, .stepper__input, .time-chip, .trend-pill, .equip-pill,
-  .fp-radio-chip span, .user-chip, .icon-btn, .map-filter-pill, .history-item__footer .btn--sm {
+  .fp-radio-chip span, .user-chip, .icon-btn, .map-filter-pill, .map-scope-toggle, .history-item__footer .btn--sm {
     min-height: 44px;
   }
+  .map-scope-toggle__btn { min-height: 38px; }
   .icon-btn, .stepper__btn { min-width: 44px; }
 }
 
@@ -3924,7 +4010,7 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  .ambient-orb, .hero-water-svg-full, .water-fish, .hero-tree-svg, .vapor-line, .fx-leaf, .fx-petal, .fx-firefly, .river-current, .river-tip-halo, .river-node--final-done, .equiv-cell--filled-bottle, .equiv-cell--filled-drop {
+  .ambient-orb, .hero-water-svg-full, .water-fish, .hero-tree-svg, .vapor-line, .fx-leaf, .fx-petal, .fx-firefly, .river-glint, .river-tip-halo, .river-node--final-done, .equiv-cell--filled-bottle, .equiv-cell--filled-drop {
     animation: none !important;
   }
 }
