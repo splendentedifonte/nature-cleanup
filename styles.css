@@ -409,6 +409,36 @@ input[type="datetime-local"] {
   line-height: 1.45;
 }
 
+.auth-beta-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.52rem;
+  margin: -0.15rem 0 0.85rem;
+  padding: 0.6rem 0.74rem;
+  border-radius: 12px;
+  background: rgba(14, 52, 58, 0.62);
+  border: 1px solid rgba(94, 234, 212, 0.24);
+}
+
+.auth-beta-notice[hidden] {
+  display: none;
+}
+
+.auth-beta-notice__icon {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+  color: #5eead4;
+}
+
+.auth-beta-notice__text {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.38;
+  color: rgba(226, 232, 240, 0.88);
+}
+
 .auth-remember-note {
   margin: 0.9rem 0 0;
   font-size: 0.78rem;

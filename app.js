@@ -370,6 +370,7 @@ const els = {
   signupConfirmField: $('signup-confirm-field'),
   signupPasswordConfirm: $('signup-password-confirm'),
   signupConfirmError: $('signup-confirm-error'),
+  signupBetaNotice: $('signup-beta-notice'),
   loginServerError: $('login-server-error'),
   btnLoginSubmit: $('btn-login-submit'),
 
@@ -1716,6 +1717,7 @@ function setAuthMode(mode) {
   els.loginPin.setAttribute('enterkeyhint', isSignup ? 'next' : 'done');
 
   els.signupConfirmField.hidden = !isSignup;
+  if (els.signupBetaNotice) els.signupBetaNotice.hidden = !isSignup;
   els.signupPasswordConfirm.required = isSignup;
   els.signupPasswordConfirm.type = els.loginPin.type;
   if (!isSignup) {
@@ -5137,19 +5139,24 @@ function launchRiverBottle(containerEl) {
 
   const sailMs = Math.max(700, Math.round(targetDist * 6.8));
   const startTime = performance.now();
+  let lastAngle = 22;
+  let lastBobY = 0;
 
   const tickSail = (now) => {
     if (!bottle.isConnected) return;
-    const t = Math.min(1, (now - startTime) / sailMs);
+    const elapsed = now - startTime;
+    const t = Math.min(1, elapsed / sailMs);
     const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
     const dist = targetDist * ease;
     const p = maskPath.getPointAtLength(dist);
-    const d1 = Math.max(0, Math.min(len - 1.5, dist));
-    const p1 = maskPath.getPointAtLength(d1);
-    const p2 = maskPath.getPointAtLength(Math.min(len, d1 + 1.5));
-    const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x) * (180 / Math.PI);
-    const bob = Math.sin(now * 0.012) * 1.1;
-    bottle.setAttribute('transform', `translate(${p.x.toFixed(1)} ${(p.y - 3 + bob).toFixed(1)}) rotate(${(angle * 0.72).toFixed(1)})`);
+
+    // Galleggiamento organico leggermente storto (oscilla morbido tra ~-18° e +25° + su-e-giù di ~2.5-3px, slegato dalla tangente)
+    const floatAngle = 4 + Math.sin(elapsed * 0.0054 + 0.9) * 20.5 + Math.cos(elapsed * 0.0091) * 2.5;
+    const bobY = Math.sin(elapsed * 0.0085) * 2.5 + Math.cos(elapsed * 0.014) * 0.55;
+    const driftX = Math.cos(elapsed * 0.0062) * 0.85;
+    lastAngle = floatAngle;
+    lastBobY = bobY;
+    bottle.setAttribute('transform', `translate(${(p.x + driftX).toFixed(1)} ${(p.y - 2.5 + bobY).toFixed(1)}) rotate(${floatAngle.toFixed(1)})`);
 
     if (t < 1) {
       window.requestAnimationFrame(tickSail);
@@ -5164,9 +5171,9 @@ function launchRiverBottle(containerEl) {
       const tickBinDrop = (tn) => {
         if (!bottle.isConnected) return;
         const dt = Math.min(1, (tn - dropStart) / 340);
-        const dropY = p.y - 7 + dt * 9;
+        const dropY = p.y - 5 + lastBobY * (1 - dt) + dt * 8.5;
         const sc = 1 - dt * 0.68;
-        bottle.setAttribute('transform', `translate(${p.x.toFixed(1)} ${dropY.toFixed(1)}) rotate(${(42 + dt * 48).toFixed(1)}) scale(${sc.toFixed(2)})`);
+        bottle.setAttribute('transform', `translate(${p.x.toFixed(1)} ${dropY.toFixed(1)}) rotate(${(lastAngle + dt * 52).toFixed(1)}) scale(${sc.toFixed(2)})`);
         bottle.style.opacity = String((1 - dt).toFixed(2));
         if (!celebrated && dt >= 0.55) {
           celebrated = true;
@@ -5187,15 +5194,16 @@ function launchRiverBottle(containerEl) {
       const wobbleStart = performance.now();
       const tickWobble = (tn) => {
         if (!bottle.isConnected) return;
-        const elapsed = tn - wobbleStart;
-        if (elapsed < 480) {
-          const rock = Math.sin(elapsed * 0.022) * 10;
-          bottle.setAttribute('transform', `translate(${p.x.toFixed(1)} ${(p.y - 3).toFixed(1)}) rotate(${rock.toFixed(1)})`);
+        const wElapsed = tn - wobbleStart;
+        if (wElapsed < 480) {
+          const rock = lastAngle + Math.sin(wElapsed * 0.017) * 9;
+          const bob = lastBobY * (1 - wElapsed / 480) + Math.sin(wElapsed * 0.013) * 1.4;
+          bottle.setAttribute('transform', `translate(${p.x.toFixed(1)} ${(p.y - 2.5 + bob).toFixed(1)}) rotate(${rock.toFixed(1)})`);
           window.requestAnimationFrame(tickWobble);
         } else {
-          const ft = Math.min(1, (elapsed - 480) / 520);
+          const ft = Math.min(1, (wElapsed - 480) / 520);
           bottle.style.opacity = String((1 - ft).toFixed(2));
-          bottle.setAttribute('transform', `translate(${p.x.toFixed(1)} ${(p.y - 3 + ft * 2.8).toFixed(1)}) scale(${(1 - ft * 0.2).toFixed(2)})`);
+          bottle.setAttribute('transform', `translate(${p.x.toFixed(1)} ${(p.y - 2.5 + ft * 2.8).toFixed(1)}) rotate(${lastAngle.toFixed(1)}) scale(${(1 - ft * 0.2).toFixed(2)})`);
           if (ft < 1) window.requestAnimationFrame(tickWobble);
           else bottle.remove();
         }

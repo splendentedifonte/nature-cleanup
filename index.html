@@ -34,7 +34,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=33">
+  <link rel="stylesheet" href="./styles.css?v=34">
 </head>
 <body>
   <!-- Sfondo atmosferico botanico/lagunare -->
@@ -180,6 +180,17 @@
             <span role="img" aria-label="Errore">⚠️</span>
             <span>Le due password non coincidono.</span>
           </div>
+        </div>
+
+        <div id="signup-beta-notice" class="auth-beta-notice" role="note" hidden>
+          <svg class="auth-beta-notice__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <line x1="12" y1="8" x2="12" y2="12"/>
+            <line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+          <p class="auth-beta-notice__text">
+            L'app è in versione Beta: non usare password che utilizzi anche per dati sensibili o altri servizi. Imposta un PIN semplice dedicato solo a Natura Pulita.
+          </p>
         </div>
 
         <div id="login-server-error" class="ai-feedback ai-feedback--error" role="alert" hidden style="margin-bottom: 1rem;"></div>
@@ -1489,6 +1500,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=33"></script>
+  <script type="module" src="./app.js?v=34"></script>
 </body>
 </html>
