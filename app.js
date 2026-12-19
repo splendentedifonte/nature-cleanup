@@ -481,7 +481,6 @@ const els = {
   reportPlaceSuggestions: $('report-place-suggestions'),
   fieldReportDesc: $('field-report-desc'),
   reportEquipmentPredefined: $('report-equipment-predefined'),
-  reportEquipmentCustom: $('report-equipment-custom'),
   btnOpenCustomEquip: $('btn-open-custom-equip'),
   customEquipInline: $('custom-equip-inline'),
   inputCustomEquip: $('input-custom-equip'),
@@ -4273,50 +4272,52 @@ function findPredefinedEquipmentMatch(raw) {
 }
 
 function renderReportEquipmentUI() {
-  els.reportEquipmentPredefined.replaceChildren(
-    ...PREDEFINED_REPORT_EQUIPMENT.map((label) => {
-      const selected = state.reportSelectedPredefined.has(label);
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'equip-pill';
-      btn.setAttribute('aria-pressed', String(selected));
-      btn.textContent = selected ? `✓ ${label}` : label;
-      btn.addEventListener('click', (e) => {
-        if (state.reportSelectedPredefined.has(label)) {
-          state.reportSelectedPredefined.delete(label);
-        } else {
-          state.reportSelectedPredefined.add(label);
-          spawnTouchParticles(e, 'emerald', 5);
-        }
-        soundFx.playTick();
-        renderReportEquipmentUI();
-      });
-      return btn;
-    })
-  );
+  const predefinedNodes = PREDEFINED_REPORT_EQUIPMENT.map((label) => {
+    const selected = state.reportSelectedPredefined.has(label);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'equip-pill';
+    btn.setAttribute('aria-pressed', String(selected));
+    btn.textContent = selected ? `✓ ${label}` : label;
+    btn.addEventListener('click', (e) => {
+      if (state.reportSelectedPredefined.has(label)) {
+        state.reportSelectedPredefined.delete(label);
+      } else {
+        state.reportSelectedPredefined.add(label);
+        spawnTouchParticles(e, 'emerald', 5);
+      }
+      soundFx.playTick();
+      renderReportEquipmentUI();
+    });
+    return btn;
+  });
 
-  els.reportEquipmentCustom.replaceChildren(
-    ...state.reportCustomEquipment.map((label) => {
-      const pill = document.createElement('span');
-      pill.className = 'equip-pill equip-pill--custom';
+  const customNodes = state.reportCustomEquipment.map((label) => {
+    const pill = document.createElement('span');
+    pill.className = 'equip-pill equip-pill--custom';
 
-      const txt = document.createElement('span');
-      txt.textContent = `✓ ${label}`;
+    const txt = document.createElement('span');
+    txt.textContent = `✓ ${label}`;
 
-      const delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'equip-pill__del';
-      delBtn.setAttribute('aria-label', `Elimina ${label}`);
-      delBtn.textContent = '×';
-      delBtn.addEventListener('click', () => {
-        state.reportCustomEquipment = state.reportCustomEquipment.filter((x) => x !== label);
-        renderReportEquipmentUI();
-      });
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'equip-pill__del';
+    delBtn.setAttribute('aria-label', `Elimina ${label}`);
+    delBtn.textContent = '×';
+    delBtn.addEventListener('click', () => {
+      state.reportCustomEquipment = state.reportCustomEquipment.filter((x) => x !== label);
+      renderReportEquipmentUI();
+    });
 
-      pill.append(txt, delBtn);
-      return pill;
-    })
-  );
+    pill.append(txt, delBtn);
+    return pill;
+  });
+
+  const children = [...predefinedNodes, ...customNodes];
+  if (els.btnOpenCustomEquip) {
+    children.push(els.btnOpenCustomEquip);
+  }
+  els.reportEquipmentPredefined.replaceChildren(...children);
 }
 
 function addCustomEquipmentItem(raw) {

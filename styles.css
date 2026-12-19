@@ -3054,14 +3054,18 @@ input[type="datetime-local"] {
 }
 
 /* Equipment Pills */
-.equip-pills-group,
-.equip-custom-section,
+.equip-pills-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .fp-chip-grid {
   display: flex;
   flex-wrap: wrap;
   gap: 0.36rem;
 }
-.equip-custom-section { margin-top: 0.45rem; align-items: center; }
 
 .equip-pill,
 .fp-radio-chip span {
@@ -3111,7 +3115,8 @@ input[type="datetime-local"] {
 }
 
 .equip-pill--add { border-style: dashed; }
-.custom-equip-inline { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.5rem; }
+.custom-equip-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin-top: 0.55rem; }
+.custom-equip-inline[hidden] { display: none; }
 .custom-equip-inline .input { flex: 1 1 170px; min-height: 42px; }
 
 /* Location */
@@ -5698,6 +5703,12 @@ dialog.modal.modal--tour-preview {
   background: #168F72;
   border-color: #12785F;
   color: #FFFFFF;
+}
+
+:root[data-theme="light"] .equip-pill--custom {
+  background: rgba(27, 126, 163, 0.12);
+  border-color: rgba(27, 126, 163, 0.34);
+  color: #166E90;
 }
 
 :root[data-theme="light"] .equip-pill__del {
