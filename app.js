@@ -345,9 +345,8 @@ const state = {
   uiSoundsEnabled: true,
   difficulty: 'easy',
   theme: 'dark',
-  quickAddItem: null,
-  quickAddEnv: 'Natura',
-  quickAddQty: 1, // 'easy' | 'medium' | 'hard' | 'hardcore'
+  quickAddCounts: {},
+  quickAddEnv: 'Natura', // 'easy' | 'medium' | 'hard' | 'hardcore'
   deferredInstallPrompt: null,
   // Tour guidato interattivo (su richiesta)
   tourActive: false,
@@ -639,9 +638,6 @@ const els = {
   btnCloseQuickAdd: $('btn-close-quick-add'),
   quickAddItems: $('quick-add-items'),
   quickAddEnv: $('quick-add-env'),
-  btnQuickQtyDec: $('btn-quick-qty-dec'),
-  btnQuickQtyInc: $('btn-quick-qty-inc'),
-  quickQtyVal: $('quick-qty-val'),
   btnQuickAddSave: $('btn-quick-add-save'),
   deleteCleanupSummary: $('delete-cleanup-summary'),
   btnCancelDeleteCleanup: $('btn-cancel-delete-cleanup'),
@@ -7484,59 +7480,115 @@ async function handleDeleteAccountSubmit(event) {
   }
 }
 
-function syncQuickAddUI() {
+let quickAddCloseTimer = 0;
+
+function getQuickAddTotalCount() {
+  return Object.values(state.quickAddCounts).reduce((sum, n) => sum + (Number(n) || 0), 0);
+}
+
+function syncQuickAddUI({ bumpedKey = null } = {}) {
   if (els.quickAddItems) {
-    els.quickAddItems.querySelectorAll('[data-quick-item]').forEach((btn) => {
-      btn.setAttribute('aria-pressed', String(btn.dataset.quickItem === state.quickAddItem));
+    els.quickAddItems.querySelectorAll('[data-quick-item]').forEach((card) => {
+      const key = card.dataset.quickItem;
+      const qty = Math.max(0, Math.round(Number(state.quickAddCounts[key]) || 0));
+      const active = qty >= 1;
+      card.setAttribute('aria-pressed', String(active));
+
+      const countEl = card.querySelector('.quick-item-card__count');
+      const resetEl = card.querySelector('.quick-item-card__reset');
+      if (countEl) {
+        countEl.textContent = String(qty);
+        countEl.hidden = !active;
+        if (bumpedKey === key && active && !prefersReducedMotion()) {
+          countEl.classList.remove('is-pop');
+          void countEl.offsetWidth;
+          countEl.classList.add('is-pop');
+        }
+      }
+      if (resetEl) {
+        resetEl.hidden = !active;
+      }
+      if (bumpedKey === key && !prefersReducedMotion()) {
+        card.classList.remove('is-bump');
+        void card.offsetWidth;
+        card.classList.add('is-bump');
+      }
     });
   }
+
   if (els.quickAddEnv) {
     els.quickAddEnv.querySelectorAll('[data-quick-env]').forEach((btn) => {
       btn.setAttribute('aria-pressed', String(btn.dataset.quickEnv === state.quickAddEnv));
     });
   }
-  if (els.quickQtyVal) {
-    els.quickQtyVal.textContent = String(state.quickAddQty);
-  }
-  if (els.btnQuickQtyDec) {
-    els.btnQuickQtyDec.disabled = state.quickAddQty <= 1;
-  }
-  if (els.btnQuickQtyInc) {
-    els.btnQuickQtyInc.disabled = state.quickAddQty >= 99;
-  }
+
+  const total = getQuickAddTotalCount();
   if (els.btnQuickAddSave) {
-    els.btnQuickAddSave.disabled = !(state.quickAddItem && QUICK_ADD_PRESETS[state.quickAddItem] && state.quickAddEnv);
+    els.btnQuickAddSave.disabled = !(total > 0 && state.quickAddEnv);
+    els.btnQuickAddSave.textContent = total > 0 ? `Salva (${total})` : 'Salva';
   }
 }
 
 function openQuickAddSheet() {
   if (!state.auth || state.tourActive || !els.quickAddDialog) return;
-  state.quickAddItem = null;
-  state.quickAddQty = 1;
+  window.clearTimeout(quickAddCloseTimer);
+  quickAddCloseTimer = 0;
+  state.quickAddCounts = {};
   syncQuickAddUI();
+
+  els.quickAddDialog.classList.remove('is-closing', 'is-open');
   if (!els.quickAddDialog.open) {
     els.quickAddDialog.showModal();
   }
   syncScrollLock();
+
+  if (prefersReducedMotion()) {
+    els.quickAddDialog.classList.add('is-open');
+  } else {
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        if (els.quickAddDialog?.open) {
+          els.quickAddDialog.classList.add('is-open');
+        }
+      });
+    });
+  }
 }
 
 function closeQuickAddSheet() {
-  if (els.quickAddDialog?.open) {
-    els.quickAddDialog.close();
+  if (!els.quickAddDialog?.open) {
+    syncScrollLock();
+    return;
   }
-  syncScrollLock();
+  window.clearTimeout(quickAddCloseTimer);
+  if (prefersReducedMotion()) {
+    els.quickAddDialog.classList.remove('is-open', 'is-closing');
+    els.quickAddDialog.close();
+    syncScrollLock();
+    return;
+  }
+  els.quickAddDialog.classList.remove('is-open');
+  els.quickAddDialog.classList.add('is-closing');
+  quickAddCloseTimer = window.setTimeout(() => {
+    quickAddCloseTimer = 0;
+    if (els.quickAddDialog?.open) {
+      els.quickAddDialog.close();
+    }
+    els.quickAddDialog?.classList.remove('is-closing');
+    syncScrollLock();
+  }, 205);
 }
 
 function handleQuickAddSave() {
-  if (!state.auth || !state.quickAddItem) return;
-  const preset = QUICK_ADD_PRESETS[state.quickAddItem];
-  if (!preset) return;
+  if (!state.auth) return;
+  const entries = Object.keys(QUICK_ADD_PRESETS)
+    .map((key) => [key, Math.max(0, Math.min(99, Math.round(Number(state.quickAddCounts[key]) || 0)))])
+    .filter(([, qty]) => qty >= 1);
 
-  const qty = Math.max(1, Math.min(99, Math.round(Number(state.quickAddQty) || 1)));
+  if (entries.length === 0) return;
+
   const envLabel = state.quickAddEnv === 'Urbano' ? 'Urbano' : 'Natura';
   const backendAmbiente = envLabel === 'Urbano' ? 'Urbano' : 'Bosco/Sentiero';
-  const pesoKg = Math.max(0.01, Math.round(preset.unitKg * qty * 100) / 100);
-
   const counts = {
     plastica: 0,
     metallo: 0,
@@ -7544,12 +7596,21 @@ function handleQuickAddSave() {
     mozziconi: 0,
     indifferenziato: 0
   };
-  counts[preset.field] = qty;
+  let rawKg = 0;
+  for (const [key, qty] of entries) {
+    const preset = QUICK_ADD_PRESETS[key];
+    counts[preset.field] += qty;
+    rawKg += preset.unitKg * qty;
+  }
 
+  const pesoKg = Math.max(0.01, Math.round(rawKg * 100) / 100);
   const impact = calculateImpact({
     peso_kg: pesoKg,
     ...counts
   });
+
+  const noteItems = entries.map(([key, qty]) => `${qty}× ${QUICK_ADD_PRESETS[key].label}`).join(', ');
+  const toastItems = entries.map(([key, qty]) => `+${qty} ${QUICK_ADD_PRESETS[key].label}`).join(', ');
 
   const data = {
     dataOra: new Date().toISOString(),
@@ -7567,7 +7628,7 @@ function handleQuickAddSave() {
     acquaSalvataLitri: impact.acqua_litri,
     chiamateIA: 0,
     modalita: 'Foto/Manuale',
-    note: `Aggiunta rapida: ${qty}× ${preset.label} (${envLabel})`
+    note: `Aggiunta rapida: ${noteItems} (${envLabel})`
   };
 
   const tempId = `QA-${Date.now()}`;
@@ -7580,10 +7641,11 @@ function handleQuickAddSave() {
   state.cleanups = [optimisticRecord, ...state.cleanups];
   saveCachedCleanups(state.cleanups);
   renderImpactView();
+  state.quickAddCounts = {};
   closeQuickAddSheet();
   soundFx.playSaveCleanup();
   spawnTouchParticles(els.navBtnNew, 'emerald', 8);
-  showToast(`+${qty} ${preset.label} · ${envLabel}`, 'success');
+  showToast(`${toastItems} · ${envLabel}`, 'success');
 
   // Sincronizza subito in background con Google Sheets (senza bloccare l'UX)
   saveCleanup({
@@ -8004,23 +8066,49 @@ function bindEvents() {
     });
   });
 
-  // Quick Add Bottom Sheet listeners
+  // Quick Add Floating Card listeners (tap-to-count + reset X + animated close)
   if (els.btnCloseQuickAdd) {
     els.btnCloseQuickAdd.addEventListener('click', closeQuickAddSheet);
   }
   if (els.quickAddDialog) {
+    els.quickAddDialog.addEventListener('cancel', (e) => {
+      e.preventDefault();
+      closeQuickAddSheet();
+    });
     els.quickAddDialog.addEventListener('close', syncScrollLock);
     els.quickAddDialog.addEventListener('click', (e) => {
       if (e.target === els.quickAddDialog) closeQuickAddSheet();
     });
   }
   if (els.quickAddItems) {
-    els.quickAddItems.querySelectorAll('[data-quick-item]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+    els.quickAddItems.querySelectorAll('[data-quick-item]').forEach((card) => {
+      const key = card.dataset.quickItem;
+      const incrementItem = () => {
+        if (!key || !QUICK_ADD_PRESETS[key]) return;
+        const curr = Math.max(0, Math.round(Number(state.quickAddCounts[key]) || 0));
+        if (curr >= 99) return;
+        state.quickAddCounts[key] = curr + 1;
         soundFx.playTick();
-        state.quickAddItem = btn.dataset.quickItem || null;
-        syncQuickAddUI();
+        syncQuickAddUI({ bumpedKey: key });
+      };
+      card.addEventListener('click', incrementItem);
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          incrementItem();
+        }
       });
+
+      const resetBtn = card.querySelector('[data-quick-reset]');
+      if (resetBtn) {
+        resetBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (!key) return;
+          delete state.quickAddCounts[key];
+          soundFx.playTick();
+          syncQuickAddUI();
+        });
+      }
     });
   }
   if (els.quickAddEnv) {
@@ -8035,24 +8123,6 @@ function bindEvents() {
         }
         syncQuickAddUI();
       });
-    });
-  }
-  if (els.btnQuickQtyDec) {
-    els.btnQuickQtyDec.addEventListener('click', () => {
-      if (state.quickAddQty > 1) {
-        soundFx.playTick();
-        state.quickAddQty -= 1;
-        syncQuickAddUI();
-      }
-    });
-  }
-  if (els.btnQuickQtyInc) {
-    els.btnQuickQtyInc.addEventListener('click', () => {
-      if (state.quickAddQty < 99) {
-        soundFx.playTick();
-        state.quickAddQty += 1;
-        syncQuickAddUI();
-      }
     });
   }
   if (els.btnQuickAddSave) {
