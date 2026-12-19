@@ -52,9 +52,19 @@ const STORAGE_FOOTPRINT_CACHE_KEY = 'natura_pulita_footprint_cache_v1';
 const STORAGE_SOUNDS_KEY = 'natura_pulita_sounds_v1';
 const STORAGE_DIFFICULTY_KEY = 'natura_pulita_difficulty_v1';
 const STORAGE_THEME_KEY = 'np_theme';
+const STORAGE_QUICK_ENV_KEY = 'np_quick_env';
 const THEME_META_COLORS = {
   dark: '#081e22',
   light: '#F3F7F5'
+};
+
+const QUICK_ADD_PRESETS = {
+  mozzicone:         { label: 'Mozzicone',         field: 'mozziconi',       unitKg: 0.004 },
+  plastica_piccola:  { label: 'Plastica piccola',  field: 'plastica',        unitKg: 0.015 },
+  cartaccia:         { label: 'Cartaccia',         field: 'indifferenziato', unitKg: 0.015 },
+  bottiglia_lattina: { label: 'Bottiglia / Lattina', field: 'plastica',      unitKg: 0.03  },
+  vetro:             { label: 'Vetro',             field: 'vetro',           unitKg: 0.2   },
+  indifferenziato:   { label: 'Indifferenziato',   field: 'indifferenziato', unitKg: 0.05  }
 };
 
 const DIFFICULTY_META = {
@@ -334,7 +344,10 @@ const state = {
   isLoadingData: false,
   uiSoundsEnabled: true,
   difficulty: 'easy',
-  theme: 'dark', // 'easy' | 'medium' | 'hard' | 'hardcore'
+  theme: 'dark',
+  quickAddItem: null,
+  quickAddEnv: 'Natura',
+  quickAddQty: 1, // 'easy' | 'medium' | 'hard' | 'hardcore'
   deferredInstallPrompt: null,
   // Tour guidato interattivo (su richiesta)
   tourActive: false,
@@ -622,6 +635,14 @@ const els = {
   btnConfirmPicker: $('btn-confirm-picker'),
 
   deleteCleanupDialog: $('delete-cleanup-dialog'),
+  quickAddDialog: $('quick-add-dialog'),
+  btnCloseQuickAdd: $('btn-close-quick-add'),
+  quickAddItems: $('quick-add-items'),
+  quickAddEnv: $('quick-add-env'),
+  btnQuickQtyDec: $('btn-quick-qty-dec'),
+  btnQuickQtyInc: $('btn-quick-qty-inc'),
+  quickQtyVal: $('quick-qty-val'),
+  btnQuickAddSave: $('btn-quick-add-save'),
   deleteCleanupSummary: $('delete-cleanup-summary'),
   btnCancelDeleteCleanup: $('btn-cancel-delete-cleanup'),
   btnConfirmDeleteCleanup: $('btn-confirm-delete-cleanup'),
@@ -1827,10 +1848,13 @@ function loadAppPreferences() {
     state.difficulty = DIFFICULTY_META[rawDiff] ? rawDiff : 'easy';
     const rawTheme = localStorage.getItem(STORAGE_THEME_KEY);
     state.theme = rawTheme === 'light' ? 'light' : 'dark';
+    const rawQuickEnv = localStorage.getItem(STORAGE_QUICK_ENV_KEY);
+    state.quickAddEnv = rawQuickEnv === 'Urbano' ? 'Urbano' : 'Natura';
   } catch {
     state.uiSoundsEnabled = true;
     state.difficulty = 'easy';
     state.theme = 'dark';
+    state.quickAddEnv = 'Natura';
   }
   applyTheme(state.theme, { save: false });
   renderDesktopEcosystem();
@@ -7460,6 +7484,127 @@ async function handleDeleteAccountSubmit(event) {
   }
 }
 
+function syncQuickAddUI() {
+  if (els.quickAddItems) {
+    els.quickAddItems.querySelectorAll('[data-quick-item]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.quickItem === state.quickAddItem));
+    });
+  }
+  if (els.quickAddEnv) {
+    els.quickAddEnv.querySelectorAll('[data-quick-env]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.quickEnv === state.quickAddEnv));
+    });
+  }
+  if (els.quickQtyVal) {
+    els.quickQtyVal.textContent = String(state.quickAddQty);
+  }
+  if (els.btnQuickQtyDec) {
+    els.btnQuickQtyDec.disabled = state.quickAddQty <= 1;
+  }
+  if (els.btnQuickQtyInc) {
+    els.btnQuickQtyInc.disabled = state.quickAddQty >= 99;
+  }
+  if (els.btnQuickAddSave) {
+    els.btnQuickAddSave.disabled = !(state.quickAddItem && QUICK_ADD_PRESETS[state.quickAddItem] && state.quickAddEnv);
+  }
+}
+
+function openQuickAddSheet() {
+  if (!state.auth || state.tourActive || !els.quickAddDialog) return;
+  state.quickAddItem = null;
+  state.quickAddQty = 1;
+  syncQuickAddUI();
+  if (!els.quickAddDialog.open) {
+    els.quickAddDialog.showModal();
+  }
+  syncScrollLock();
+}
+
+function closeQuickAddSheet() {
+  if (els.quickAddDialog?.open) {
+    els.quickAddDialog.close();
+  }
+  syncScrollLock();
+}
+
+function handleQuickAddSave() {
+  if (!state.auth || !state.quickAddItem) return;
+  const preset = QUICK_ADD_PRESETS[state.quickAddItem];
+  if (!preset) return;
+
+  const qty = Math.max(1, Math.min(99, Math.round(Number(state.quickAddQty) || 1)));
+  const envLabel = state.quickAddEnv === 'Urbano' ? 'Urbano' : 'Natura';
+  const backendAmbiente = envLabel === 'Urbano' ? 'Urbano' : 'Bosco/Sentiero';
+  const pesoKg = Math.max(0.01, Math.round(preset.unitKg * qty * 100) / 100);
+
+  const counts = {
+    plastica: 0,
+    metallo: 0,
+    vetro: 0,
+    mozziconi: 0,
+    indifferenziato: 0
+  };
+  counts[preset.field] = qty;
+
+  const impact = calculateImpact({
+    peso_kg: pesoKg,
+    ...counts
+  });
+
+  const data = {
+    dataOra: new Date().toISOString(),
+    latitudine: null,
+    longitudine: null,
+    luogo: `Aggiunta rapida (${envLabel})`,
+    ambiente: backendAmbiente,
+    pesoKg,
+    plasticaPz: counts.plastica,
+    metalloPz: counts.metallo,
+    vetroPz: counts.vetro,
+    mozziconiPz: counts.mozziconi,
+    indifferenziatoPz: counts.indifferenziato,
+    co2RisparmiataKg: impact.co2_kg,
+    acquaSalvataLitri: impact.acqua_litri,
+    chiamateIA: 0,
+    modalita: 'Foto/Manuale',
+    note: `Aggiunta rapida: ${qty}× ${preset.label} (${envLabel})`
+  };
+
+  const tempId = `QA-${Date.now()}`;
+  const optimisticRecord = normalizeCleanupRecord({
+    ...data,
+    ID: tempId,
+    Utente: state.auth.nome
+  });
+
+  state.cleanups = [optimisticRecord, ...state.cleanups];
+  saveCachedCleanups(state.cleanups);
+  renderImpactView();
+  closeQuickAddSheet();
+  soundFx.playSaveCleanup();
+  spawnTouchParticles(els.navBtnNew, 'emerald', 8);
+  showToast(`+${qty} ${preset.label} · ${envLabel}`, 'success');
+
+  // Sincronizza subito in background con Google Sheets (senza bloccare l'UX)
+  saveCleanup({
+    nome: state.auth.nome,
+    password: state.auth.password,
+    data
+  })
+    .then((savedRes) => {
+      if (savedRes?.id) {
+        state.cleanups = state.cleanups.map((c) =>
+          c.id === tempId ? { ...c, id: String(savedRes.id) } : c
+        );
+        saveCachedCleanups(state.cleanups);
+      }
+      refreshCleanups({ silent: true });
+    })
+    .catch((err) => {
+      console.warn('Sync aggiunta rapida non riuscita:', err);
+    });
+}
+
 function openAccountDialog({ focusGps = false } = {}) {
   if (!state.auth) return;
   els.accountUsername.value = state.auth.nome;
@@ -7844,16 +7989,75 @@ function bindEvents() {
     els.loginNome.focus();
   });
 
-  // Bottom Navigation (Impatto | + Nuova | Mappa)
+  // Bottom Navigation (Impatto | + Nuova | Mappa) — secondo tap su + apre Aggiunta rapida
   [els.navBtnImpact, els.navBtnNew, els.navBtnMap].forEach((btn) => {
     btn.addEventListener('click', (e) => {
       soundFx.playTick();
       if (btn === els.navBtnNew) {
         spawnTouchParticles(e, 'emerald', 8);
+        if (state.activeView === 'new' && !state.tourActive) {
+          openQuickAddSheet();
+          return;
+        }
       }
       switchView(btn.dataset.view, true);
     });
   });
+
+  // Quick Add Bottom Sheet listeners
+  if (els.btnCloseQuickAdd) {
+    els.btnCloseQuickAdd.addEventListener('click', closeQuickAddSheet);
+  }
+  if (els.quickAddDialog) {
+    els.quickAddDialog.addEventListener('close', syncScrollLock);
+    els.quickAddDialog.addEventListener('click', (e) => {
+      if (e.target === els.quickAddDialog) closeQuickAddSheet();
+    });
+  }
+  if (els.quickAddItems) {
+    els.quickAddItems.querySelectorAll('[data-quick-item]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        soundFx.playTick();
+        state.quickAddItem = btn.dataset.quickItem || null;
+        syncQuickAddUI();
+      });
+    });
+  }
+  if (els.quickAddEnv) {
+    els.quickAddEnv.querySelectorAll('[data-quick-env]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        soundFx.playTick();
+        state.quickAddEnv = btn.dataset.quickEnv === 'Urbano' ? 'Urbano' : 'Natura';
+        try {
+          localStorage.setItem(STORAGE_QUICK_ENV_KEY, state.quickAddEnv);
+        } catch {
+          // ignore
+        }
+        syncQuickAddUI();
+      });
+    });
+  }
+  if (els.btnQuickQtyDec) {
+    els.btnQuickQtyDec.addEventListener('click', () => {
+      if (state.quickAddQty > 1) {
+        soundFx.playTick();
+        state.quickAddQty -= 1;
+        syncQuickAddUI();
+      }
+    });
+  }
+  if (els.btnQuickQtyInc) {
+    els.btnQuickQtyInc.addEventListener('click', () => {
+      if (state.quickAddQty < 99) {
+        soundFx.playTick();
+        state.quickAddQty += 1;
+        syncQuickAddUI();
+      }
+    });
+  }
+  if (els.btnQuickAddSave) {
+    els.btnQuickAddSave.addEventListener('click', handleQuickAddSave);
+  }
 
   // Escape chiude tour guidato o bottom-sheet della mappa unificata
   document.addEventListener('keydown', (e) => {

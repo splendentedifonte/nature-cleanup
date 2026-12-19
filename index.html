@@ -45,7 +45,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=41">
+  <link rel="stylesheet" href="./styles.css?v=42">
 </head>
 <body>
   <!-- Sfondo atmosferico botanico/lagunare -->
@@ -1126,6 +1126,90 @@
     </div>
   </dialog>
 
+  <!-- Dialog nativo: Aggiunta rapida al volo (secondo tap su +) -->
+  <dialog id="quick-add-dialog" class="modal modal--sheet" aria-labelledby="quick-add-title">
+    <div class="quick-sheet__handle" aria-hidden="true"></div>
+    <div class="modal__header quick-sheet__header">
+      <div>
+        <h2 id="quick-add-title" class="modal__title">Aggiunta rapida</h2>
+        <p class="quick-sheet__subtitle">Registra un rifiuto trovato al volo.</p>
+      </div>
+      <button type="button" id="btn-close-quick-add" class="icon-btn icon-btn--subtle" aria-label="Chiudi aggiunta rapida">✕</button>
+    </div>
+
+    <div class="quick-sheet__section">
+      <span class="quick-sheet__label">Cosa hai raccolto</span>
+      <div id="quick-add-items" class="quick-items-grid" role="radiogroup" aria-label="Tipo di rifiuto">
+        <button type="button" class="quick-item-btn" data-quick-item="mozzicone" aria-pressed="false">
+          <svg class="quick-item-btn__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="13" width="16" height="4" rx="1"/>
+            <line x1="7" y1="13" x2="7" y2="17"/>
+            <path d="M20 13v4"/>
+            <path d="M18 10c0-2 2-2 2-4"/>
+          </svg>
+          <span>Mozzicone</span>
+        </button>
+        <button type="button" class="quick-item-btn" data-quick-item="plastica_piccola" aria-pressed="false">
+          <svg class="quick-item-btn__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 7h12l-1 13H7L6 7z"/>
+            <path d="M9 7V5a3 3 0 0 1 6 0v2"/>
+          </svg>
+          <span>Plastica piccola</span>
+        </button>
+        <button type="button" class="quick-item-btn" data-quick-item="cartaccia" aria-pressed="false">
+          <svg class="quick-item-btn__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 3 14 8 19 8"/>
+            <line x1="9" y1="13" x2="15" y2="13"/>
+          </svg>
+          <span>Cartaccia</span>
+        </button>
+        <button type="button" class="quick-item-btn" data-quick-item="bottiglia_lattina" aria-pressed="false">
+          <svg class="quick-item-btn__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 3h4v3l2 3v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V9l2-3V3z"/>
+            <line x1="9" y1="13" x2="15" y2="13"/>
+          </svg>
+          <span>Bottiglia / Lattina</span>
+        </button>
+        <button type="button" class="quick-item-btn" data-quick-item="vetro" aria-pressed="false">
+          <svg class="quick-item-btn__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 21h8"/>
+            <path d="M12 15v6"/>
+            <path d="M7 3h10l-1 7a4 4 0 0 1-8 0L7 3z"/>
+          </svg>
+          <span>Vetro</span>
+        </button>
+        <button type="button" class="quick-item-btn" data-quick-item="indifferenziato" aria-pressed="false">
+          <svg class="quick-item-btn__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="3 6 5 6 21 6"/>
+            <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+          </svg>
+          <span>Indifferenziato</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="quick-sheet__section">
+      <span class="quick-sheet__label">Ambiente</span>
+      <div id="quick-add-env" class="quick-env-toggle" role="group" aria-label="Ambiente raccolta rapida">
+        <button type="button" class="quick-env-btn" data-quick-env="Urbano" aria-pressed="false">Urbano</button>
+        <button type="button" class="quick-env-btn" data-quick-env="Natura" aria-pressed="true">Natura</button>
+      </div>
+    </div>
+
+    <div class="quick-sheet__footer">
+      <div class="quick-stepper" role="group" aria-label="Quantità pezzi">
+        <button type="button" id="btn-quick-qty-dec" class="quick-stepper__btn" aria-label="Riduci quantità">−</button>
+        <span id="quick-qty-val" class="quick-stepper__val tnum" aria-live="polite">1</span>
+        <button type="button" id="btn-quick-qty-inc" class="quick-stepper__btn" aria-label="Aumenta quantità">+</button>
+      </div>
+      <button type="button" id="btn-quick-add-save" class="btn btn--primary quick-sheet__save" disabled>
+        Salva
+      </button>
+    </div>
+  </dialog>
+
   <!-- Dialog nativo: Conferma eliminazione raccolta -->
   <dialog id="delete-cleanup-dialog" class="modal" aria-labelledby="delete-cleanup-title">
     <div class="modal__header">
@@ -1587,6 +1671,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=41"></script>
+  <script type="module" src="./app.js?v=42"></script>
 </body>
 </html>
