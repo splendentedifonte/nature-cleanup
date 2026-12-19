@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Natura Pulita — Raccolta Rifiuti</title>
-  <meta name="description" content="Progressive Web App per tracciare la raccolta di rifiuti nella natura con il gruppo di amici, analizzare foto con IA e visualizzare impatto ambientale e mappa.">
+  <meta name="description" content="Progressive Web App per tracciare la raccolta di rifiuti nella natura con la Community, analizzare foto con IA e visualizzare impatto ambientale e mappa.">
   <meta name="theme-color" content="#081e22">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -34,7 +34,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=25">
+  <link rel="stylesheet" href="./styles.css?v=26">
 </head>
 <body>
   <!-- Sfondo atmosferico botanico/lagunare -->
@@ -941,10 +941,10 @@
           <!-- Obiettivi proporzionali al numero di partecipanti attivi -->
           <div id="community-goals-card" class="card">
             <div class="card__header">
-              <h2 class="card__title">Obiettivi del gruppo</h2>
+              <h2 class="card__title">Obiettivi della Community</h2>
               <div class="card__header-actions">
                 <span id="community-goals-scale-badge" class="card__badge tnum">×1</span>
-                <button type="button" class="info-btn" data-info="community-goals" aria-label="Informazioni su Obiettivi del gruppo">
+                <button type="button" class="info-btn" data-info="community-goals" aria-label="Informazioni su Obiettivi della Community">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
                 </button>
               </div>
@@ -955,7 +955,7 @@
                   <span class="group-goal-item__label">Compensazione CO₂e</span>
                   <strong id="community-goal-kg-pct" class="footprint-progress-pct tnum">0%</strong>
                 </div>
-                <div class="linear-progress" role="progressbar" id="community-goal-kg-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Obiettivo CO₂e gruppo">
+                <div class="linear-progress" role="progressbar" id="community-goal-kg-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Obiettivo CO₂e Community">
                   <div class="linear-progress__fill linear-progress__fill--teal" style="width: 0%;"></div>
                 </div>
                 <p id="community-goal-kg-sub" class="group-goal-item__sub tnum"></p>
@@ -966,7 +966,7 @@
                   <span class="group-goal-item__label">Acqua protetta</span>
                   <strong id="community-goal-water-pct" class="footprint-progress-pct tnum">0%</strong>
                 </div>
-                <div class="linear-progress" role="progressbar" id="community-goal-water-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Obiettivo acqua gruppo">
+                <div class="linear-progress" role="progressbar" id="community-goal-water-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Obiettivo acqua Community">
                   <div class="linear-progress__fill linear-progress__fill--water" style="width: 0%;"></div>
                 </div>
                 <p id="community-goal-water-sub" class="group-goal-item__sub tnum"></p>
@@ -1465,6 +1465,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=25"></script>
+  <script type="module" src="./app.js?v=26"></script>
 </body>
 </html>

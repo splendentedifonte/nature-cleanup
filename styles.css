@@ -428,13 +428,16 @@ input[type="datetime-local"] {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
+  padding-top: calc(var(--header-height) + env(safe-area-inset-top));
 }
 
 .app-header {
-  position: sticky;
+  position: fixed;
   top: 0;
+  left: 0;
+  right: 0;
   z-index: 450;
-  background: rgba(8, 30, 34, 0.9);
+  background: rgba(8, 30, 34, 0.92);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border-bottom: 1px solid var(--glass-border);
@@ -3984,15 +3987,13 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
   margin-top: 0.1rem;
 }
 
+.card--footprint {
+  scroll-margin-top: calc(var(--header-height) + env(safe-area-inset-top) + 12px);
+}
+
 /* Background scroll lock when any modal or guided tour is open */
 html.is-scroll-locked,
 body.is-scroll-locked {
-  overflow: hidden !important;
-  overscroll-behavior: none !important;
-  touch-action: none !important;
-}
-
-body.is-scroll-locked .app-shell {
   overflow: hidden !important;
   overscroll-behavior: none !important;
   touch-action: none !important;
@@ -4038,11 +4039,18 @@ dialog.modal.modal--tour-preview {
   z-index: 2202;
   border-radius: 16px;
   pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
   box-shadow:
     0 0 0 9999px rgba(0, 0, 0, 0.45),
     0 0 0 2px rgba(94, 234, 212, 0.9),
     0 0 18px rgba(43, 182, 154, 0.38);
-  transition: top 0.28s cubic-bezier(0.22, 1, 0.36, 1), left 0.28s cubic-bezier(0.22, 1, 0.36, 1), width 0.28s cubic-bezier(0.22, 1, 0.36, 1), height 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.28s ease;
+  transition: opacity 0.18s ease, top 0.28s cubic-bezier(0.22, 1, 0.36, 1), left 0.28s cubic-bezier(0.22, 1, 0.36, 1), width 0.28s cubic-bezier(0.22, 1, 0.36, 1), height 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.28s ease;
+}
+
+.tour-spotlight.is-ready {
+  opacity: 1;
+  visibility: visible;
 }
 
 .tour-spotlight-nav {
@@ -4069,7 +4077,16 @@ dialog.modal.modal--tour-preview {
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48);
   color: var(--ink-primary);
   outline: none;
-  transition: top 0.26s cubic-bezier(0.22, 1, 0.36, 1), left 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.18s ease, top 0.26s cubic-bezier(0.22, 1, 0.36, 1), left 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tour-tooltip.is-ready {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
 }
 
 .tour-tooltip__head {

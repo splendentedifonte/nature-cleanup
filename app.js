@@ -2776,7 +2776,7 @@ const IMPACT_INFO_CONTENT = {
     ]
   },
   'community-goals': {
-    title: 'Obiettivi del gruppo',
+    title: 'Obiettivi della Community',
     paragraphs: [
       'Mostra l’avanzamento collettivo di tutta la Community rispetto a un obiettivo condiviso.',
       'Il traguardo è la somma dell’obiettivo annuale in modalità <strong>Medium</strong> (hobby e spostamenti) di tutti gli iscritti, sia per la CO₂e evitata sia per l’acqua protetta.'
@@ -2886,7 +2886,7 @@ const TOUR_STEPS = [
     selector: '#nav-btn-impact',
     fixed: true,
     title: 'Impatto',
-    body: 'Qui controlli i tuoi risultati, la tua impronta annuale e il totale del gruppo.'
+    body: 'Qui controlli i tuoi risultati, la tua impronta annuale e il totale della Community.'
   },
   {
     page: 'Navigazione',
@@ -2982,9 +2982,14 @@ const TOUR_STEPS = [
     view: 'impact',
     scope: 'me',
     selector: '#personal-footprint-card',
+    fullCard: true,
     navHighlight: '#nav-btn-impact',
     title: 'La tua impronta e il fiume',
-    body: 'Premi "Aggiorna impronta" per stimare le tue emissioni annuali: il fiume si riempie man mano che le compensi con le raccolte.'
+    body: () => {
+      const hasProfile = Boolean(state.footprintProfile?.profilo);
+      const btnLabel = hasProfile ? 'Aggiorna impronta' : 'Calcola la mia impronta';
+      return `Premi "${btnLabel}" per stimare le tue emissioni annuali: il fiume si riempie man mano che le compensi con le raccolte.`;
+    }
   },
   {
     page: 'Impatto',
@@ -3005,7 +3010,7 @@ const TOUR_STEPS = [
     openAccountPreview: true,
     selector: '#account-difficulty-section',
     fixed: true,
-    navHighlight: '#nav-btn-impact',
+    navHighlight: '#btn-account-settings',
     title: 'Livelli di sfida',
     body: 'Qui scegli quanto della tua impronta vuoi compensare quest’anno (Easy, Medium, Hard o Hardcore). Dal tasto "?" in alto riapri questa guida quando vuoi.'
   }
@@ -3086,14 +3091,14 @@ function positionTourNavSpotlight(step) {
     els.tourNavSpotlight.hidden = true;
     return;
   }
-  const isCenterPlus = step.navHighlight === '#nav-btn-new';
-  const pad = isCenterPlus ? 5 : 4;
+  const isPillNav = step.navHighlight === '#nav-btn-new' || step.navHighlight === '#btn-account-settings';
+  const pad = isPillNav ? 5 : 4;
   els.tourNavSpotlight.hidden = false;
   els.tourNavSpotlight.style.top = `${Math.round(r.top - pad)}px`;
   els.tourNavSpotlight.style.left = `${Math.round(r.left - pad)}px`;
   els.tourNavSpotlight.style.width = `${Math.round(r.width + pad * 2)}px`;
   els.tourNavSpotlight.style.height = `${Math.round(r.height + pad * 2)}px`;
-  els.tourNavSpotlight.style.borderRadius = isCenterPlus ? '999px' : '14px';
+  els.tourNavSpotlight.style.borderRadius = isPillNav ? '999px' : '14px';
 }
 
 function positionTourSpotlight(step) {
@@ -3134,14 +3139,17 @@ function positionTourSpotlight(step) {
     if (!target) return;
     const rect = target.getBoundingClientRect();
     const pad = step.round ? 8 : 6;
+    const padBottom = step.fullCard ? 10 : pad;
     top = step.fixed ? Math.max(6, rect.top - pad) : Math.max(60, rect.top - pad);
     left = Math.max(6, rect.left - pad);
     width = Math.min(vw - 12, rect.width + pad * 2);
     const maxSpotH = step.maxHeight
       ? step.maxHeight
-      : (step.fixed ? vh - 20 : Math.min(vh - 280, 380));
-    height = Math.min(maxSpotH, rect.height + pad * 2);
-    if (!step.fixed && top + height > vh - 78) {
+      : step.fullCard
+        ? Math.min(vh - 150, rect.height + pad + padBottom)
+        : (step.fixed ? vh - 20 : Math.min(vh - 280, 380));
+    height = Math.min(maxSpotH, rect.height + pad + padBottom);
+    if (!step.fixed && !step.fullCard && top + height > vh - 78) {
       top = Math.max(62, vh - 78 - height);
     }
   }
@@ -3221,11 +3229,23 @@ function goToTourStep(index) {
     openTourAccountPreview();
   }
 
+  const bodyText = typeof step.body === 'function' ? step.body() : step.body;
   els.tourStepCounter.textContent = step.page + ' · ' + (clamped + 1) + '/' + TOUR_STEPS.length;
   els.tourTitle.textContent = step.title;
-  els.tourBody.textContent = step.body;
+  els.tourBody.textContent = bodyText;
   els.btnTourPrev.hidden = clamped === 0;
   els.btnTourNext.textContent = clamped === TOUR_STEPS.length - 1 ? 'Fine' : 'Avanti';
+
+  const revealIfReady = () => {
+    if (!state.tourActive) return;
+    positionTourSpotlight(step);
+    window.requestAnimationFrame(() => {
+      if (!state.tourActive) return;
+      positionTourSpotlight(step);
+      els.tourSpotlight.classList.add('is-ready');
+      els.tourTooltip.classList.add('is-ready');
+    });
+  };
 
   clearTourTimers();
   tourProgrammaticScrolling = true;
@@ -3235,22 +3255,33 @@ function goToTourStep(index) {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
+  // Per il passo 1 (o passi fissi), posiziona subito dentro requestAnimationFrame senza flash
+  if (step.fixed) {
+    window.requestAnimationFrame(() => {
+      revealIfReady();
+      tourTimers.push(window.setTimeout(() => {
+        tourProgrammaticScrolling = false;
+        syncBackgroundScrollLock();
+        positionTourSpotlight(step);
+      }, 220));
+    });
+    return;
+  }
+
   tourTimers.push(window.setTimeout(() => {
     if (!state.tourActive) return;
-    if (!step.fixed) {
-      const target = document.querySelector(step.selector);
-      if (target) {
-        target.scrollIntoView({ behavior: 'smooth', block: step.demoLooseEntry ? 'start' : 'center' });
-      }
+    const target = document.querySelector(step.selector);
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: step.demoLooseEntry || step.fullCard ? 'start' : 'center' });
     }
-    positionTourSpotlight(step);
+    revealIfReady();
     tourTimers.push(window.setTimeout(() => positionTourSpotlight(step), 260));
     tourTimers.push(window.setTimeout(() => {
       tourProgrammaticScrolling = false;
       syncBackgroundScrollLock();
       positionTourSpotlight(step);
     }, 520));
-  }, 90));
+  }, 60));
 }
 
 function openTourIntro() {
@@ -3271,6 +3302,8 @@ function closeTourIntro() {
 function startGuidedTour() {
   if (!state.auth || state.tourActive) return;
   state.tourActive = true;
+  els.tourSpotlight.classList.remove('is-ready');
+  els.tourTooltip.classList.remove('is-ready');
   els.tourOverlay.hidden = false;
   syncBackgroundScrollLock();
   window.addEventListener('resize', handleTourResize);
@@ -3290,6 +3323,7 @@ function stopGuidedTour() {
   if (els.tourOverlay) els.tourOverlay.hidden = true;
   if (els.tourNavSpotlight) els.tourNavSpotlight.hidden = true;
   if (els.tourSpotlight) {
+    els.tourSpotlight.classList.remove('is-ready');
     els.tourSpotlight.style.top = '';
     els.tourSpotlight.style.left = '';
     els.tourSpotlight.style.width = '';
@@ -3297,6 +3331,7 @@ function stopGuidedTour() {
     els.tourSpotlight.style.borderRadius = '';
   }
   if (els.tourTooltip) {
+    els.tourTooltip.classList.remove('is-ready');
     els.tourTooltip.style.top = '';
     els.tourTooltip.style.left = '';
   }
@@ -4896,12 +4931,12 @@ function renderCommunityGoalsCard(stats) {
   els.communityGoalKgPct.textContent = `${co2RawPct >= 100 ? Math.round(co2RawPct) : co2Clamped}%`;
   setLinearProgressBar(els.communityGoalKgBar, co2RawPct);
   els.communityGoalKgSub.textContent =
-    `${formatCo2Delta(netCo2, { smart: true })} · Obiettivo gruppo: somma modalità Medium di ${memberCount} ${membersWord} (${formatTonnesOrKgCo2(groupCo2Goal)})`;
+    `${formatCo2Delta(netCo2, { smart: true })} · Obiettivo Community: somma modalità Medium di ${memberCount} ${membersWord} (${formatTonnesOrKgCo2(groupCo2Goal)})`;
 
   els.communityGoalWaterPct.textContent = `${waterRawPct >= 100 ? Math.round(waterRawPct) : waterClamped}%`;
   setLinearProgressBar(els.communityGoalWaterBar, waterRawPct);
   els.communityGoalWaterSub.textContent =
-    `~${formatWaterDisplay(stats.totalWater)} protetti · Obiettivo gruppo: ~${formatWaterDisplay(groupWaterGoal)} (somma modalità Medium di ${memberCount} ${membersWord})`;
+    `~${formatWaterDisplay(stats.totalWater)} protetti · Obiettivo Community: ~${formatWaterDisplay(groupWaterGoal)} (somma modalità Medium di ${memberCount} ${membersWord})`;
 
   if (co2RawPct >= 100) {
     triggerGoalCelebrationOnce(`community-co2-${state.impactTimeFilter}`, els.communityGoalsCard);
