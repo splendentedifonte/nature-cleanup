@@ -3343,6 +3343,70 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
 .gps-guide-list { margin: 0; padding-inline-start: 1.1rem; display: flex; flex-direction: column; gap: 0.3rem; }
 .gps-guide-list code { font-family: var(--font-mono); font-size: 0.74rem; padding: 0.04rem 0.28rem; border-radius: 4px; background: rgba(255, 255, 255, 0.12); color: var(--brand-bright); }
 
+/* Danger Zone inside Account Settings + Delete Account Confirmation */
+.account-danger-zone {
+  margin-top: 1.05rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--divider);
+}
+
+.account-danger-zone__title {
+  margin: 0 0 0.28rem;
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--sem-danger);
+}
+
+.account-danger-zone__hint {
+  margin: 0 0 0.62rem;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+.btn--danger-subtle {
+  background: var(--sem-danger-soft);
+  border: 1px solid var(--sem-danger-border);
+  color: var(--sem-danger);
+}
+
+.btn--danger-subtle:hover:not(:disabled) {
+  background: rgba(185, 60, 77, 0.3);
+  border-color: var(--sem-danger);
+}
+
+.danger-warning-box {
+  margin: 0 0 0.9rem;
+  padding: 0.72rem 0.85rem;
+  border-radius: var(--radius-md);
+  background: var(--sem-danger-soft);
+  border: 1px solid var(--sem-danger-border);
+  color: var(--ink-primary);
+}
+
+.danger-warning-box strong {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--sem-danger);
+  margin-bottom: 0.25rem;
+}
+
+.danger-warning-box p {
+  margin: 0;
+  font-size: 0.79rem;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+
+#btn-confirm-delete-account:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+  filter: saturate(0.55);
+}
+
 /* Touch Micro-Particles & FX Overlay */
 .fx-overlay {
   position: fixed;
@@ -5710,6 +5774,26 @@ dialog.modal.modal--tour-preview {
   background: #FFFFFF;
   border: 1px solid #CBDAD3;
   color: #12785F;
+}
+
+:root[data-theme="light"] .btn--danger-subtle {
+  background: rgba(185, 50, 67, 0.08);
+  border-color: rgba(185, 50, 67, 0.3);
+  color: #B93243;
+}
+
+:root[data-theme="light"] .btn--danger-subtle:hover:not(:disabled) {
+  background: rgba(185, 50, 67, 0.15);
+  border-color: #B93243;
+}
+
+:root[data-theme="light"] .danger-warning-box {
+  background: #FDF1F2;
+  border-color: #ECC0C6;
+}
+
+:root[data-theme="light"] .danger-warning-box p {
+  color: #4B635C;
 }
 
 :root[data-theme="light"] .tour-intro__icon--waste {

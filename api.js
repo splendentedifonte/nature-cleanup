@@ -761,6 +761,20 @@ export async function changePin({ nome, currentPassword, newPassword }) {
 }
 
 /**
+ * Elimina definitivamente l'account autenticato e tutti i suoi dati dai fogli Google.
+ */
+export async function deleteAccount({ nome, password, pin, confirmationPhrase = 'io odio la natura' }) {
+  const secret = String(password ?? pin ?? '').trim();
+  return postGasAction({
+    action: 'deleteAccount',
+    nome: nome.trim(),
+    password: secret,
+    pin: secret,
+    confirmationPhrase: String(confirmationPhrase || '').trim()
+  });
+}
+
+/**
  * Carica il profilo privato "La mia impronta" dell'utente autenticato.
  */
 export async function getFootprintProfile({ nome, password, pin }) {

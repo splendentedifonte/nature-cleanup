@@ -45,7 +45,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=36">
+  <link rel="stylesheet" href="./styles.css?v=37">
 </head>
 <body>
   <!-- Sfondo atmosferico botanico/lagunare -->
@@ -1272,6 +1272,56 @@
         Esci dall'account (Logout)
       </button>
     </div>
+
+    <div class="account-danger-zone">
+      <h3 class="account-danger-zone__title">Zona pericolosa</h3>
+      <p class="account-danger-zone__hint">Elimina in modo definitivo il tuo account, l'impronta personale e tutte le tue raccolte e segnalazioni.</p>
+      <button type="button" id="btn-open-delete-account" class="btn btn--danger-subtle btn--sm btn--full">
+        Elimina account
+      </button>
+    </div>
+  </dialog>
+
+  <!-- Dialog nativo: Conferma eliminazione definitiva account -->
+  <dialog id="delete-account-dialog" class="modal" aria-labelledby="delete-account-title">
+    <div class="modal__header">
+      <h2 id="delete-account-title" class="modal__title">Elimina account</h2>
+      <button type="button" id="btn-close-delete-account" class="icon-btn icon-btn--subtle" aria-label="Chiudi conferma eliminazione">✕</button>
+    </div>
+
+    <div class="danger-warning-box" role="alert">
+      <strong>Azione irreversibile</strong>
+      <p>
+        Procedendo verranno eliminati definitivamente il tuo account, le credenziali di accesso, la tua impronta personale e tutte le raccolte e segnalazioni create da te. Questa operazione non può essere annullata.
+      </p>
+    </div>
+
+    <form id="delete-account-form" novalidate>
+      <div class="field" style="margin-bottom: 0.75rem;">
+        <label for="input-delete-account-phrase">
+          Scrivi <strong>io odio la natura</strong> qui sotto per sbloccare il tasto
+        </label>
+        <input
+          type="text"
+          id="input-delete-account-phrase"
+          class="input"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="none"
+          spellcheck="false"
+          placeholder="io odio la natura"
+        >
+      </div>
+
+      <div id="delete-account-error" class="ai-feedback ai-feedback--error" role="alert" hidden style="margin-bottom: 0.75rem;"></div>
+
+      <div class="modal__actions">
+        <button type="button" id="btn-cancel-delete-account" class="btn btn--secondary btn--sm">Annulla</button>
+        <button type="submit" id="btn-confirm-delete-account" class="btn btn--danger btn--sm" disabled>
+          Elimina definitivamente
+        </button>
+      </div>
+    </form>
   </dialog>
 
   <!-- Dialog nativo: Post-risoluzione segnalazione -> Registra raccolta a nome di chi ha raccolto -->
@@ -1536,6 +1586,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=36"></script>
+  <script type="module" src="./app.js?v=37"></script>
 </body>
 </html>

@@ -10,6 +10,7 @@ import {
   saveReport,
   resolveReport,
   changePin,
+  deleteAccount,
   estimateFootprint,
   updateFootprintWithNote,
   reverseGeocode,
@@ -17,7 +18,7 @@ import {
   extractComuneForCommunity,
   normalizeCleanupRecord,
   normalizeReportRecord
-} from './api.js?v=11';
+} from './api.js?v=12';
 import {
   processPhotoFile,
   getBrowserLocation,
@@ -646,6 +647,14 @@ const els = {
   gpsPermissionBadge: $('gps-permission-badge'),
   btnAccountCheckGps: $('btn-account-check-gps'),
   btnAccountLogout: $('btn-account-logout'),
+  btnOpenDeleteAccount: $('btn-open-delete-account'),
+  deleteAccountDialog: $('delete-account-dialog'),
+  btnCloseDeleteAccount: $('btn-close-delete-account'),
+  deleteAccountForm: $('delete-account-form'),
+  inputDeleteAccountPhrase: $('input-delete-account-phrase'),
+  deleteAccountError: $('delete-account-error'),
+  btnCancelDeleteAccount: $('btn-cancel-delete-account'),
+  btnConfirmDeleteAccount: $('btn-confirm-delete-account'),
 
   resolveReportDialog: $('resolve-report-dialog'),
   resolveReportCollectorText: $('resolve-report-collector-text'),
@@ -6882,6 +6891,103 @@ async function refreshGpsPermissionStatus() {
   els.gpsPermissionBadge.className = 'card__badge';
 }
 
+function resetSessionToAuthScreen() {
+  hideMapDetail(els.mapBottomSheet);
+  clearAuth();
+  state.impactScope = 'me';
+  state.impactTimeFilter = 'all';
+  state.impactSelectedYear = getCurrentCalendarYear();
+  state.personalHistoryExpanded = false;
+  state.personalReportsExpanded = false;
+  state.mapFilters = { cleanups: true, openReports: true, resolvedReports: true, onlyMine: false };
+  state.mapHasInitialFit = false;
+  resetCleanupForm();
+  resetReportForm();
+  state.authMode = 'login';
+  if (els.loginNome) els.loginNome.value = '';
+  if (els.loginPin) els.loginPin.value = '';
+  if (els.signupPasswordConfirm) els.signupPasswordConfirm.value = '';
+  showAuthScreen();
+  syncScrollLock();
+}
+
+const DELETE_ACCOUNT_PHRASE = 'io odio la natura';
+
+function isDeleteAccountPhraseValid() {
+  return String(els.inputDeleteAccountPhrase?.value || '').trim().toLowerCase() === DELETE_ACCOUNT_PHRASE;
+}
+
+function openDeleteAccountDialog() {
+  if (!state.auth || !els.deleteAccountDialog) return;
+  if (els.accountDialog?.open) els.accountDialog.close();
+  if (els.inputDeleteAccountPhrase) {
+    els.inputDeleteAccountPhrase.value = '';
+    els.inputDeleteAccountPhrase.disabled = false;
+  }
+  if (els.btnConfirmDeleteAccount) {
+    els.btnConfirmDeleteAccount.disabled = true;
+  }
+  if (els.btnCancelDeleteAccount) {
+    els.btnCancelDeleteAccount.disabled = false;
+  }
+  if (els.btnCloseDeleteAccount) {
+    els.btnCloseDeleteAccount.disabled = false;
+  }
+  if (els.deleteAccountError) {
+    els.deleteAccountError.textContent = '';
+    els.deleteAccountError.hidden = true;
+  }
+  els.deleteAccountDialog.showModal();
+  syncScrollLock();
+  els.inputDeleteAccountPhrase?.focus();
+}
+
+function closeDeleteAccountDialog() {
+  if (els.deleteAccountDialog?.open) {
+    els.deleteAccountDialog.close();
+  }
+  syncScrollLock();
+}
+
+async function handleDeleteAccountSubmit(event) {
+  event.preventDefault();
+  if (!state.auth || !isDeleteAccountPhraseValid()) return;
+
+  const idleHtml = 'Elimina definitivamente';
+  setButtonLoading(els.btnConfirmDeleteAccount, true, 'Elimino...', idleHtml);
+  if (els.btnCancelDeleteAccount) els.btnCancelDeleteAccount.disabled = true;
+  if (els.btnCloseDeleteAccount) els.btnCloseDeleteAccount.disabled = true;
+  if (els.inputDeleteAccountPhrase) els.inputDeleteAccountPhrase.disabled = true;
+  if (els.deleteAccountError) els.deleteAccountError.hidden = true;
+
+  try {
+    await deleteAccount({
+      nome: state.auth.nome,
+      password: state.auth.password,
+      confirmationPhrase: els.inputDeleteAccountPhrase.value.trim()
+    });
+    closeDeleteAccountDialog();
+    resetSessionToAuthScreen();
+    showToast('Account e dati eliminati definitivamente.', 'success');
+    els.loginNome?.focus();
+  } catch (err) {
+    if (els.deleteAccountError) {
+      els.deleteAccountError.textContent =
+        err?.message || 'Errore di rete: impossibile completare l’eliminazione. Il tuo account non è stato modificato.';
+      els.deleteAccountError.hidden = false;
+    }
+    showToast(err?.message || 'Impossibile eliminare l’account. Riprova.', 'error');
+  } finally {
+    setButtonLoading(els.btnConfirmDeleteAccount, false, '', idleHtml);
+    if (els.btnCancelDeleteAccount) els.btnCancelDeleteAccount.disabled = false;
+    if (els.btnCloseDeleteAccount) els.btnCloseDeleteAccount.disabled = false;
+    if (els.inputDeleteAccountPhrase) els.inputDeleteAccountPhrase.disabled = false;
+    if (els.btnConfirmDeleteAccount) {
+      els.btnConfirmDeleteAccount.disabled = !isDeleteAccountPhraseValid();
+    }
+  }
+}
+
 function openAccountDialog({ focusGps = false } = {}) {
   if (!state.auth) return;
   els.accountUsername.value = state.auth.nome;
@@ -7202,6 +7308,40 @@ function bindEvents() {
     els.logoutDialog.showModal();
   });
 
+  if (els.btnOpenDeleteAccount) {
+    els.btnOpenDeleteAccount.addEventListener('click', () => {
+      soundFx.playTick();
+      openDeleteAccountDialog();
+    });
+  }
+  if (els.btnCloseDeleteAccount) {
+    els.btnCloseDeleteAccount.addEventListener('click', closeDeleteAccountDialog);
+  }
+  if (els.btnCancelDeleteAccount) {
+    els.btnCancelDeleteAccount.addEventListener('click', closeDeleteAccountDialog);
+  }
+  if (els.deleteAccountDialog) {
+    els.deleteAccountDialog.addEventListener('close', syncScrollLock);
+    els.deleteAccountDialog.addEventListener('click', (e) => {
+      if (e.target === els.deleteAccountDialog && !els.btnCancelDeleteAccount?.disabled) {
+        closeDeleteAccountDialog();
+      }
+    });
+  }
+  if (els.inputDeleteAccountPhrase) {
+    els.inputDeleteAccountPhrase.addEventListener('input', () => {
+      if (els.btnConfirmDeleteAccount) {
+        els.btnConfirmDeleteAccount.disabled = !isDeleteAccountPhraseValid();
+      }
+      if (els.deleteAccountError) {
+        els.deleteAccountError.hidden = true;
+      }
+    });
+  }
+  if (els.deleteAccountForm) {
+    els.deleteAccountForm.addEventListener('submit', handleDeleteAccountSubmit);
+  }
+
   // Delete cleanup confirmation dialog
   els.btnCancelDeleteCleanup.addEventListener('click', () => {
     state.pendingDeleteCleanupId = null;
@@ -7228,18 +7368,7 @@ function bindEvents() {
 
   els.btnConfirmLogout.addEventListener('click', () => {
     els.logoutDialog.close();
-    hideMapDetail(els.mapBottomSheet);
-    clearAuth();
-    state.impactScope = 'me';
-    state.impactTimeFilter = 'all';
-    state.impactSelectedYear = getCurrentCalendarYear();
-    state.personalHistoryExpanded = false;
-    state.personalReportsExpanded = false;
-    state.mapFilters = { cleanups: true, openReports: true, resolvedReports: true, onlyMine: false };
-    state.mapHasInitialFit = false;
-    resetCleanupForm();
-    resetReportForm();
-    showAuthScreen();
+    resetSessionToAuthScreen();
     els.loginNome.focus();
   });
 

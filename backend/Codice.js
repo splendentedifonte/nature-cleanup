@@ -577,6 +577,144 @@ function cambiaPinUtente(nome, currentPassword, newPassword) {
   return { ok: true, utente: found.nome };
 }
 
+/**
+ * Elimina fisicamente (dal basso verso l'alto, senza lasciare righe vuote)
+ * tutte le righe appartenenti a un utente in un dato foglio.
+ */
+function deleteRowsOwnedByUserBottomUp(sheet, headerName, targetLower, fallbackColIdx) {
+  if (!sheet) return 0;
+  const rows = sheet.getDataRange().getValues();
+  if (!rows || rows.length <= 1) return 0;
+
+  const headers = rows[0].map(function (h) { return String(h || '').trim(); });
+  let colIdx = headers.indexOf(headerName);
+  if (colIdx === -1 && typeof fallbackColIdx === 'number') {
+    colIdx = fallbackColIdx;
+  }
+  if (colIdx === -1) return 0;
+
+  let removed = 0;
+  for (let i = rows.length - 1; i >= 1; i--) {
+    const owner = String(rows[i][colIdx] || '').trim().toLowerCase();
+    if (owner && owner === targetLower) {
+      sheet.deleteRow(i + 1);
+      removed++;
+    }
+  }
+  return removed;
+}
+
+/**
+ * Rimuove definitivamente account e tutti i dati dell'utente autenticato:
+ * - Segnalazioni dell'utente
+ * - Raccolte dell'utente (preservando le raccolte di altri utenti e scollegando
+ *   eventuali tag [SEG:id|DA:utente] che puntavano all'utente eliminato)
+ * - ProfiloImpatto / Impronta dell'utente
+ * - Utenti (credenziali)
+ */
+function eliminaAccountUtente(utenteValido) {
+  setupSheets();
+  const targetLower = String(utenteValido || '').trim().toLowerCase();
+  if (!targetLower) {
+    return { ok: false, errorCode: 'UNAUTHORIZED', error: 'Utente non valido.' };
+  }
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const deletedReportIds = {};
+
+  // 1. Segnalazioni: raccoglie gli ID dell'utente ed elimina dal basso verso l'alto
+  let removedSegnalazioni = 0;
+  const segSheet = ss.getSheetByName(SHEET_SEGNALAZIONI);
+  if (segSheet) {
+    const segRows = segSheet.getDataRange().getValues();
+    if (segRows && segRows.length > 1) {
+      const segHeaders = segRows[0].map(function (h) { return String(h || '').trim(); });
+      const segUserIdx = segHeaders.indexOf('Utente');
+      const segIdIdx = segHeaders.indexOf('ID');
+      if (segUserIdx !== -1) {
+        for (let i = segRows.length - 1; i >= 1; i--) {
+          const owner = String(segRows[i][segUserIdx] || '').trim().toLowerCase();
+          if (owner && owner === targetLower) {
+            if (segIdIdx !== -1) {
+              const repId = String(segRows[i][segIdIdx] || '').trim();
+              if (repId) deletedReportIds[repId] = true;
+            }
+            segSheet.deleteRow(i + 1);
+            removedSegnalazioni++;
+          }
+        }
+      }
+    }
+  }
+
+  // 2. Raccolte: elimina solo quelle dell'utente (bottom-up); su quelle di ALTRI utenti
+  //    preserva la raccolta intatta ma scollega eventuali riferimenti [SEG:...|DA:utente]
+  let removedRaccolte = 0;
+  let unlinkedSharedNotes = 0;
+  const racSheet = ss.getSheetByName(SHEET_RACCOLTE);
+  if (racSheet) {
+    const racRows = racSheet.getDataRange().getValues();
+    if (racRows && racRows.length > 1) {
+      const racHeaders = racRows[0].map(function (h) { return String(h || '').trim(); });
+      const racUserIdx = racHeaders.indexOf('Utente');
+      const racNoteIdx = racHeaders.indexOf('Note');
+      const segTagRe = /\[SEG:([^|\]]+)(?:\|DA:([^\]]+))?\]/i;
+      if (racUserIdx !== -1) {
+        for (let i = racRows.length - 1; i >= 1; i--) {
+          const owner = String(racRows[i][racUserIdx] || '').trim().toLowerCase();
+          if (owner && owner === targetLower) {
+            racSheet.deleteRow(i + 1);
+            removedRaccolte++;
+          } else if (racNoteIdx !== -1) {
+            const rawNote = String(racRows[i][racNoteIdx] || '');
+            const m = rawNote.match(segTagRe);
+            if (m) {
+              const tagId = String(m[1] || '').trim();
+              const tagReporter = String(m[2] || '').trim().toLowerCase();
+              if (tagReporter === targetLower || (tagId && deletedReportIds[tagId])) {
+                const cleanedNote = rawNote.replace(/\s*\[SEG:[^\]]+\]\s*/gi, ' ').trim();
+                racSheet.getRange(i + 1, racNoteIdx + 1).setValue(cleanedNote);
+                unlinkedSharedNotes++;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // 3. ProfiloImpatto (e eventuale foglio legacy 'Impronta')
+  let removedImpronta = deleteRowsOwnedByUserBottomUp(
+    ss.getSheetByName(SHEET_PROFILO_IMPATTO),
+    'Utente',
+    targetLower,
+    0
+  );
+  const legacyImpSheet = ss.getSheetByName('Impronta');
+  if (legacyImpSheet) {
+    removedImpronta += deleteRowsOwnedByUserBottomUp(legacyImpSheet, 'Utente', targetLower, 0);
+  }
+
+  // 4. Utenti (rimosso per ultimo così eventuali errori precedenti non lasciano dati orfani)
+  const removedUtenti = deleteRowsOwnedByUserBottomUp(
+    ss.getSheetByName(SHEET_UTENTI),
+    'Nome',
+    targetLower,
+    0
+  );
+
+  return {
+    ok: true,
+    deleted: {
+      utenti: removedUtenti,
+      profiloImpatto: removedImpronta,
+      raccolte: removedRaccolte,
+      segnalazioni: removedSegnalazioni,
+      unlinkedSharedNotes: unlinkedSharedNotes
+    }
+  };
+}
+
 /* ============================================================================
  * CALCOLO IMPATTO LATO SERVER (PER UPDATE SICURO)
  * ============================================================================ */
@@ -1091,6 +1229,18 @@ function doPost(e) {
         code: 'UNAUTHORIZED',
         error: 'Nome utente o password non validi.'
       });
+    }
+
+    if (body.action === 'deleteAccount' || body.action === 'delete_account') {
+      const phrase = String(body.confirmationPhrase || '').trim().toLowerCase();
+      if (phrase && phrase !== 'io odio la natura') {
+        return jsonResponse({
+          ok: false,
+          errorCode: 'INVALID_CONFIRMATION',
+          error: 'Frase di conferma non valida.'
+        });
+      }
+      return jsonResponse(eliminaAccountUtente(utenteValido));
     }
 
     if (body.action === 'login') {
