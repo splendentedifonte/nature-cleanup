@@ -284,6 +284,7 @@ const state = {
   activeView: 'new', // 'impact' | 'new' | 'map'
   impactScope: 'me', // 'me' | 'community'
   impactTimeFilter: 'all', // 'today' | 'week' | 'month' | 'year' | 'all'
+  impactSelectedYear: new Date().getFullYear(),
   equivTab: 'bottles', // 'bottles' | 'water' | 'car'
   celebratedGoals: new Set(),
   newEntryMode: 'cleanup', // 'cleanup' | 'report'
@@ -492,6 +493,10 @@ const els = {
   // Scheda Impatto unificata (Sinistra — Io | Community)
   tabImpactMe: $('tab-impact-me'),
   tabImpactCommunity: $('tab-impact-community'),
+  impactYearPickerWrap: $('impact-year-picker-wrap'),
+  btnYearPrev: $('btn-year-prev'),
+  btnYearNext: $('btn-year-next'),
+  impactYearLabel: $('impact-year-label'),
   impactWaterCard: $('impact-water-card'),
   impactWaterFill: $('impact-water-fill'),
   impactWaterFishLayer: $('impact-water-fish-layer'),
@@ -4603,24 +4608,32 @@ const TIME_PERIOD_LABELS = {
   all: 'Sempre'
 };
 
-function getPeriodStartMs(period, now = new Date()) {
+function getCurrentCalendarYear() {
+  return new Date().getFullYear();
+}
+
+function getPeriodBounds(period, selectedYear = null, now = new Date()) {
   if (!period || period === 'all') return null;
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
 
   if (period === 'today') {
-    return start.getTime();
+    return { startMs: start.getTime(), endMs: null };
   }
   if (period === 'week') {
     // Settimana europea: da Lunedì 00:00
     const daysSinceMonday = (start.getDay() + 6) % 7;
     start.setDate(start.getDate() - daysSinceMonday);
-    return start.getTime();
+    return { startMs: start.getTime(), endMs: null };
   }
   if (period === 'month') {
-    return new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0).getTime();
+    return { startMs: new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0).getTime(), endMs: null };
   }
   if (period === 'year') {
-    return new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0).getTime();
+    const yr = Number.isInteger(selectedYear) ? selectedYear : now.getFullYear();
+    return {
+      startMs: new Date(yr, 0, 1, 0, 0, 0, 0).getTime(),
+      endMs: new Date(yr + 1, 0, 1, 0, 0, 0, 0).getTime()
+    };
   }
   return null;
 }
@@ -4635,15 +4648,77 @@ function sortByNewestFirst(records) {
   });
 }
 
-function filterRecordsByPeriod(records, period) {
-  const startMs = getPeriodStartMs(period);
-  if (startMs === null) return sortByNewestFirst(records);
+function filterRecordsByPeriod(records, period, selectedYear = null) {
+  const bounds = getPeriodBounds(period, selectedYear);
+  if (!bounds) return sortByNewestFirst(records);
   return sortByNewestFirst(
     records.filter((r) => {
       const ts = Date.parse(r.timestamp);
-      return Number.isFinite(ts) && ts >= startMs;
+      if (!Number.isFinite(ts)) return false;
+      if (ts < bounds.startMs) return false;
+      if (bounds.endMs !== null && ts >= bounds.endMs) return false;
+      return true;
     })
   );
+}
+
+function getAvailableImpactYears() {
+  const currentYear = getCurrentCalendarYear();
+  const years = new Set([currentYear]);
+  const isCommunity = state.impactScope === 'community';
+  const cleanupsSrc = isCommunity ? state.cleanups : getPersonalCleanups();
+  const reportsSrc = isCommunity ? state.reports : getPersonalReports();
+  for (const list of [cleanupsSrc, reportsSrc]) {
+    for (const item of list) {
+      const ts = Date.parse(item?.timestamp);
+      if (!Number.isFinite(ts)) continue;
+      const yr = new Date(ts).getFullYear();
+      if (yr >= 2000 && yr <= currentYear) {
+        years.add(yr);
+      }
+    }
+  }
+  return [...years].sort((a, b) => a - b);
+}
+
+function syncImpactYearPicker() {
+  const currentYear = getCurrentCalendarYear();
+  const availableYears = getAvailableImpactYears();
+  if (!availableYears.includes(state.impactSelectedYear)) {
+    // Se l'anno salvato non esiste nello scope attuale, torna all'anno disponibile più vicino (o corrente)
+    const fallback = availableYears.find((y) => y >= state.impactSelectedYear) ?? currentYear;
+    state.impactSelectedYear = Math.min(currentYear, fallback);
+  }
+  const idx = availableYears.indexOf(state.impactSelectedYear);
+  const isYearMode = state.impactTimeFilter === 'year';
+
+  if (els.impactYearPickerWrap) {
+    els.impactYearPickerWrap.classList.toggle('is-open', isYearMode);
+    els.impactYearPickerWrap.setAttribute('aria-hidden', String(!isYearMode));
+  }
+  if (els.impactYearLabel) {
+    els.impactYearLabel.textContent = String(state.impactSelectedYear);
+  }
+  if (els.btnYearPrev) {
+    els.btnYearPrev.disabled = !isYearMode || idx <= 0;
+  }
+  if (els.btnYearNext) {
+    els.btnYearNext.disabled = !isYearMode || idx >= availableYears.length - 1 || state.impactSelectedYear >= currentYear;
+  }
+  return availableYears;
+}
+
+function stepImpactYear(delta) {
+  if (state.impactTimeFilter !== 'year') return;
+  const availableYears = getAvailableImpactYears();
+  const idx = availableYears.indexOf(state.impactSelectedYear);
+  if (idx < 0) return;
+  const nextIdx = idx + delta;
+  if (nextIdx < 0 || nextIdx >= availableYears.length) return;
+  state.impactSelectedYear = availableYears[nextIdx];
+  state.personalHistoryExpanded = false;
+  state.personalReportsExpanded = false;
+  renderImpactView();
 }
 
 function getPersonalCleanups() {
@@ -4655,7 +4730,7 @@ function getPersonalCleanups() {
 }
 
 function getFilteredPersonalCleanups() {
-  return filterRecordsByPeriod(getPersonalCleanups(), state.impactTimeFilter);
+  return filterRecordsByPeriod(getPersonalCleanups(), state.impactTimeFilter, state.impactSelectedYear);
 }
 
 function getPersonalReports() {
@@ -4664,11 +4739,11 @@ function getPersonalReports() {
 }
 
 function getFilteredPersonalReports() {
-  return filterRecordsByPeriod(getPersonalReports(), state.impactTimeFilter);
+  return filterRecordsByPeriod(getPersonalReports(), state.impactTimeFilter, state.impactSelectedYear);
 }
 
 function getFilteredCommunityCleanups() {
-  return filterRecordsByPeriod(state.cleanups, state.impactTimeFilter);
+  return filterRecordsByPeriod(state.cleanups, state.impactTimeFilter, state.impactSelectedYear);
 }
 
 function syncTimeFilterChips(scope, activePeriod) {
@@ -5430,11 +5505,14 @@ function renderCommunityGoalsCard(stats) {
   els.communityGoalWaterSub.textContent =
     `~${formatWaterDisplay(stats.totalWater)} protetti · Obiettivo Community: ~${formatWaterDisplay(groupWaterGoal)} (somma modalità Medium di ${memberCount} ${membersWord})`;
 
+  const goalPeriodKey = state.impactTimeFilter === 'year'
+    ? `year-${state.impactSelectedYear}`
+    : state.impactTimeFilter;
   if (co2RawPct >= 100) {
-    triggerGoalCelebrationOnce(`community-co2-${state.impactTimeFilter}`, els.communityGoalsCard);
+    triggerGoalCelebrationOnce(`community-co2-${goalPeriodKey}`, els.communityGoalsCard);
   }
   if (waterRawPct >= 100) {
-    triggerGoalCelebrationOnce(`community-water-${state.impactTimeFilter}`, els.communityGoalsCard);
+    triggerGoalCelebrationOnce(`community-water-${goalPeriodKey}`, els.communityGoalsCard);
   }
 }
 
@@ -5448,6 +5526,7 @@ function renderImpactView() {
   els.tabImpactMe.setAttribute('aria-pressed', String(!isCommunity));
   els.tabImpactCommunity.setAttribute('aria-pressed', String(isCommunity));
   syncTimeFilterChips('impact', state.impactTimeFilter);
+  syncImpactYearPicker();
 
   const records = isCommunity ? getFilteredCommunityCleanups() : getFilteredPersonalCleanups();
   const stats = computeSummaryStats(records);
@@ -6378,10 +6457,11 @@ function renderHistoryInto({
    La mia impronta annuale (Privata — Card Personale + Dialog Ibrido + IA)
    ========================================================================== */
 
-function getCurrentYearPersonalNetCo2Kg() {
-  const yearMine = filterRecordsByPeriod(getPersonalCleanups(), 'year');
+function getPersonalNetCo2KgForYear(year = getCurrentCalendarYear()) {
+  const targetYear = Number.isInteger(year) ? year : getCurrentCalendarYear();
+  const yearMine = filterRecordsByPeriod(getPersonalCleanups(), 'year', targetYear);
   const stats = computeSummaryStats(yearMine);
-  const footprintAiCalls = state.footprintProfile?.chiamateIA || 0;
+  const footprintAiCalls = targetYear === getCurrentCalendarYear() ? (state.footprintProfile?.chiamateIA || 0) : 0;
   const totalAiCalls = stats.totalAiCalls + footprintAiCalls;
   const net = calculateNetImpact({
     co2Kg: stats.totalCo2,
@@ -6462,8 +6542,9 @@ function renderPersonalFootprintCard() {
   els.footprintFilledState.hidden = false;
 
   const totalKg = fp.totaleCO2eKgAnno || 0;
-  const yearNow = new Date().getFullYear();
-  const yearStats = getCurrentYearPersonalNetCo2Kg();
+  const currentYear = getCurrentCalendarYear();
+  const displayYear = state.impactTimeFilter === 'year' ? state.impactSelectedYear : currentYear;
+  const yearStats = getPersonalNetCo2KgForYear(displayYear);
 
   const target = getCompensationTarget();
   const targetKg = Math.max(1, target.co2Kg);
@@ -6480,11 +6561,11 @@ function renderPersonalFootprintCard() {
   const rawPct = (yearStats.netCo2Kg / targetKg) * 100;
   const clampedPct = Math.max(0, Math.min(100, Math.round(rawPct)));
   renderFootprintSpeciesBadge(clampedPct);
-  els.footprintProgressLabel.textContent = `Compensazione ${target.label} · ${yearNow}`;
+  els.footprintProgressLabel.textContent = `Compensazione ${target.label} · ${displayYear}`;
   els.footprintProgressPct.textContent = `${rawPct >= 100 ? Math.round(rawPct) : clampedPct}%`;
   renderRiverProgress(els.footprintProgressBar, rawPct, { idPrefix: 'fp', tone: 'teal' });
   if (rawPct >= 100) {
-    triggerGoalCelebrationOnce(`personal-footprint-${target.key}-${yearNow}`, els.personalFootprintCard);
+    triggerGoalCelebrationOnce(`personal-footprint-${target.key}-${displayYear}`, els.personalFootprintCard);
   }
 
   const aiFootprint = calculateAiFootprint(fp.chiamateIA || 0);
@@ -7151,6 +7232,7 @@ function bindEvents() {
     clearAuth();
     state.impactScope = 'me';
     state.impactTimeFilter = 'all';
+    state.impactSelectedYear = getCurrentCalendarYear();
     state.personalHistoryExpanded = false;
     state.personalReportsExpanded = false;
     state.mapFilters = { cleanups: true, openReports: true, resolvedReports: true, onlyMine: false };
@@ -7492,12 +7574,29 @@ function bindEvents() {
     chip.addEventListener('click', (e) => {
       soundFx.playTick();
       spawnTouchParticles(e, 'emerald', 4);
-      state.impactTimeFilter = chip.dataset.period || 'all';
+      const nextPeriod = chip.dataset.period || 'all';
+      if (nextPeriod === 'year' && state.impactTimeFilter !== 'year') {
+        state.impactSelectedYear = getCurrentCalendarYear();
+      }
+      state.impactTimeFilter = nextPeriod;
       state.personalHistoryExpanded = false;
       state.personalReportsExpanded = false;
       renderImpactView();
     });
   });
+
+  if (els.btnYearPrev) {
+    els.btnYearPrev.addEventListener('click', () => {
+      soundFx.playTick();
+      stepImpactYear(-1);
+    });
+  }
+  if (els.btnYearNext) {
+    els.btnYearNext.addEventListener('click', () => {
+      soundFx.playTick();
+      stepImpactYear(1);
+    });
+  }
 
   // Mappa unificata: pillole filtro flottanti
   els.mapFilterCleanups.addEventListener('click', (e) => {

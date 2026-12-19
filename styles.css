@@ -1159,6 +1159,81 @@ input[type="datetime-local"] {
   box-shadow: 0 2px 10px rgba(15, 27, 24, 0.35);
 }
 
+/* Contextual Year Picker (shown smoothly below time bar when "Anno" is active) */
+.year-picker-wrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  margin-block: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition: grid-template-rows 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, margin-block 0.22s ease;
+}
+
+.year-picker-wrap.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  margin-block-start: -0.28rem;
+  margin-block-end: 0.74rem;
+  pointer-events: auto;
+}
+
+.year-picker-inner {
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  padding: 2px 0;
+}
+
+.year-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 3px 5px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--glass-border);
+  background: rgba(16, 44, 48, 0.76);
+}
+
+.year-picker__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-primary);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, transform 0.14s ease;
+}
+
+.year-picker__btn:hover:not(:disabled) {
+  background: rgba(94, 234, 212, 0.16);
+  color: var(--brand-bright);
+}
+
+.year-picker__btn:active:not(:disabled) {
+  transform: scale(0.9);
+}
+
+.year-picker__btn:disabled {
+  opacity: 0.28;
+  cursor: default;
+  pointer-events: none;
+}
+
+.year-picker__label {
+  min-width: 3.6rem;
+  text-align: center;
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+  letter-spacing: 0.01em;
+}
+
 /* ==========================================================================
    3-Column Hero Card (Acqua Seamless Wave | Rimossi Statico | CO2e Dinamico)
    ========================================================================== */
@@ -5035,6 +5110,30 @@ dialog.modal.modal--tour-preview {
   box-shadow: 0 2px 8px rgba(22, 143, 114, 0.24);
 }
 
+:root[data-theme="light"] .year-picker {
+  background: #FFFFFF;
+  border-color: #D5E2DC;
+  box-shadow: 0 2px 8px rgba(16, 35, 30, 0.06);
+}
+
+:root[data-theme="light"] .year-picker__btn {
+  color: #10231E;
+}
+
+:root[data-theme="light"] .year-picker__btn:hover:not(:disabled) {
+  background: #EAF1EE;
+  color: #12785F;
+}
+
+:root[data-theme="light"] .year-picker__btn:disabled {
+  color: #5A726B;
+  opacity: 0.3;
+}
+
+:root[data-theme="light"] .year-picker__label {
+  color: #10231E;
+}
+
 /* Light Hero Card (Water Wave + Fish, Center, CO2e Tree) */
 :root[data-theme="light"] .hero-tile--center {
   background: #FFFFFF;
@@ -5670,6 +5769,7 @@ dialog.modal.modal--tour-preview {
   }
   .map-scope-toggle__btn { min-height: 38px; }
   .theme-toggle__btn { min-height: 36px; }
+  .year-picker__btn { width: 36px; height: 36px; }
   .icon-btn, .stepper__btn { min-width: 44px; }
 }
 

@@ -45,7 +45,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=35">
+  <link rel="stylesheet" href="./styles.css?v=36">
 </head>
 <body>
   <!-- Sfondo atmosferico botanico/lagunare -->
@@ -746,6 +746,21 @@
           <button type="button" class="time-chip" data-period="month" aria-pressed="false">Mese</button>
           <button type="button" class="time-chip" data-period="year" aria-pressed="false">Anno</button>
           <button type="button" class="time-chip" data-period="all" aria-pressed="true">Sempre</button>
+        </div>
+
+        <!-- Selettore anno contestuale (visibile solo quando è selezionato "Anno") -->
+        <div id="impact-year-picker-wrap" class="year-picker-wrap" aria-hidden="true">
+          <div class="year-picker-inner">
+            <div class="year-picker" role="group" aria-label="Seleziona anno">
+              <button type="button" id="btn-year-prev" class="year-picker__btn" aria-label="Anno precedente" disabled>
+                <svg class="ui-icon ui-icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+              </button>
+              <span id="impact-year-label" class="year-picker__label tnum" aria-live="polite">2026</span>
+              <button type="button" id="btn-year-next" class="year-picker__btn" aria-label="Anno successivo" disabled>
+                <svg class="ui-icon ui-icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
+            </div>
+          </div>
         </div>
 
         <!-- Hero Card condivisa a 3 parametri: Acqua (loop seamless) | Rimossi | CO2e -->
@@ -1521,6 +1536,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=35"></script>
+  <script type="module" src="./app.js?v=36"></script>
 </body>
 </html>
