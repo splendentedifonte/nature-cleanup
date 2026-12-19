@@ -58,6 +58,13 @@ const THEME_META_COLORS = {
   light: '#F3F7F5'
 };
 
+const QUICK_ADD_VALID_ENVS = ['Bosco/Sentiero', 'Fiume/Lago', 'Mare/Costa', 'Urbano'];
+
+function normalizeQuickAddEnv(raw) {
+  const val = String(raw || '').trim();
+  return QUICK_ADD_VALID_ENVS.includes(val) ? val : 'Bosco/Sentiero';
+}
+
 const QUICK_ADD_PRESETS = {
   mozzicone:         { label: 'Mozzicone',         field: 'mozziconi',       unitKg: 0.004 },
   plastica_piccola:  { label: 'Plastica piccola',  field: 'plastica',        unitKg: 0.015 },
@@ -346,7 +353,7 @@ const state = {
   difficulty: 'easy',
   theme: 'dark',
   quickAddCounts: {},
-  quickAddEnv: 'Natura', // 'easy' | 'medium' | 'hard' | 'hardcore'
+  quickAddEnv: 'Bosco/Sentiero', // 'easy' | 'medium' | 'hard' | 'hardcore'
   deferredInstallPrompt: null,
   // Tour guidato interattivo (su richiesta)
   tourActive: false,
@@ -1845,12 +1852,12 @@ function loadAppPreferences() {
     const rawTheme = localStorage.getItem(STORAGE_THEME_KEY);
     state.theme = rawTheme === 'light' ? 'light' : 'dark';
     const rawQuickEnv = localStorage.getItem(STORAGE_QUICK_ENV_KEY);
-    state.quickAddEnv = rawQuickEnv === 'Urbano' ? 'Urbano' : 'Natura';
+    state.quickAddEnv = normalizeQuickAddEnv(rawQuickEnv);
   } catch {
     state.uiSoundsEnabled = true;
     state.difficulty = 'easy';
     state.theme = 'dark';
-    state.quickAddEnv = 'Natura';
+    state.quickAddEnv = 'Bosco/Sentiero';
   }
   applyTheme(state.theme, { save: false });
   renderDesktopEcosystem();
@@ -3894,7 +3901,7 @@ const TOUR_STEPS = [
     fixed: true,
     round: true,
     title: 'Aggiunta rapida al volo',
-    body: 'Se sei già in Nuova Raccolta, tocca di nuovo + per aprire l’Aggiunta rapida: tocca più volte un rifiuto (mozziconi, cartaccia, ecc.) per contarli, scegli Urbano o Natura e salva al volo.'
+    body: 'Se sei già in Nuova Raccolta, tocca di nuovo + per aprire l’Aggiunta rapida: tocca più volte un rifiuto (mozziconi, cartaccia, ecc.) per contarli, scegli l’ambiente e salva al volo.'
   },
   {
     page: 'Segnalazione',
@@ -7639,8 +7646,8 @@ function handleQuickAddSave() {
 
   if (entries.length === 0) return;
 
-  const envLabel = state.quickAddEnv === 'Urbano' ? 'Urbano' : 'Natura';
-  const backendAmbiente = envLabel === 'Urbano' ? 'Urbano' : 'Bosco/Sentiero';
+  const envLabel = normalizeQuickAddEnv(state.quickAddEnv);
+  const backendAmbiente = envLabel;
   const counts = {
     plastica: 0,
     metallo: 0,
@@ -8167,7 +8174,7 @@ function bindEvents() {
     els.quickAddEnv.querySelectorAll('[data-quick-env]').forEach((btn) => {
       btn.addEventListener('click', () => {
         soundFx.playTick();
-        state.quickAddEnv = btn.dataset.quickEnv === 'Urbano' ? 'Urbano' : 'Natura';
+        state.quickAddEnv = normalizeQuickAddEnv(btn.dataset.quickEnv);
         try {
           localStorage.setItem(STORAGE_QUICK_ENV_KEY, state.quickAddEnv);
         } catch {

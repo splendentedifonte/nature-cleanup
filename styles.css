@@ -3615,18 +3615,19 @@ dialog.modal.modal--quick-float.is-closing {
 }
 
 .quick-env-btn {
-  display: inline-flex;
+  position: relative;
+  overflow: hidden;
+  display: flex;
   align-items: center;
-  justify-content: center;
   gap: 8px;
-  min-height: 42px;
-  padding: 0.45rem 0.75rem;
+  min-height: 44px;
+  padding: 0.48rem 0.68rem;
   border-radius: var(--radius-md);
   border: 1px solid var(--glass-border);
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.04);
   color: var(--ink-secondary);
   font-family: var(--font-sans);
-  font-size: 0.84rem;
+  font-size: 0.81rem;
   font-weight: 700;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -3639,10 +3640,9 @@ dialog.modal.modal--quick-float.is-closing {
 }
 
 .quick-env-btn[aria-pressed="true"] {
-  background: var(--brand-primary);
-  border-color: var(--brand-primary);
-  color: var(--ink-on-accent);
-  box-shadow: var(--glow-emerald);
+  background: rgba(43, 182, 154, 0.18);
+  border-color: var(--brand-bright);
+  color: var(--brand-bright);
 }
 
 .quick-sheet__footer {
@@ -6097,9 +6097,9 @@ dialog.modal.modal--tour-preview {
 }
 
 :root[data-theme="light"] .quick-env-btn[aria-pressed="true"] {
-  background: #168F72;
-  border-color: #12785F;
-  color: #FFFFFF;
+  background: rgba(22, 143, 114, 0.12);
+  border-color: #168F72;
+  color: #12785F;
 }
 
 :root[data-theme="light"] .tour-intro__icon--waste {
