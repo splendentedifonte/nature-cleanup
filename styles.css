@@ -102,6 +102,8 @@ html {
   -webkit-text-size-adjust: 100%;
   scroll-padding-top: 72px;
   background-color: var(--bg-deep);
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
 }
 
 body {
@@ -113,13 +115,15 @@ body {
   background-attachment: fixed;
   min-height: 100dvh;
   overflow-x: hidden;
+  scrollbar-gutter: stable;
   overscroll-behavior-y: contain;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 body.is-map-view {
-  overflow: hidden;
+  overflow-x: hidden;
+  overscroll-behavior: none;
 }
 
 /* Subtle fixed ambient botanical light orbs */
@@ -436,6 +440,7 @@ input[type="datetime-local"] {
   top: 0;
   left: 0;
   right: 0;
+  width: 100%;
   z-index: 450;
   background: rgba(8, 30, 34, 0.92);
   backdrop-filter: blur(18px);
@@ -445,6 +450,7 @@ input[type="datetime-local"] {
 }
 
 .app-header__inner {
+  width: 100%;
   max-width: var(--max-width);
   margin: 0 auto;
   height: var(--header-height);
@@ -644,7 +650,9 @@ input[type="datetime-local"] {
 .bottom-nav {
   position: fixed;
   bottom: 0;
-  inset-inline: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
   z-index: 500;
   background: rgba(8, 30, 34, 0.94);
   backdrop-filter: blur(20px);
@@ -654,6 +662,7 @@ input[type="datetime-local"] {
 }
 
 .bottom-nav__list {
+  width: 100%;
   max-width: var(--max-width);
   margin: 0 auto;
   height: var(--nav-height);
@@ -3991,10 +4000,18 @@ dialog.modal::backdrop { background: rgba(2, 10, 9, 0.68); backdrop-filter: blur
   scroll-margin-top: calc(var(--header-height) + env(safe-area-inset-top) + 12px);
 }
 
-/* Background scroll lock when any modal or guided tour is open */
-html.is-scroll-locked,
+/* Background scroll lock when any modal or guided tour is open
+   Keep html scrollbar-gutter stable (never collapse desktop scrollbar or add padding-right) */
+html.is-scroll-locked {
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+  overscroll-behavior: none !important;
+  touch-action: none !important;
+}
+
 body.is-scroll-locked {
   overflow: hidden !important;
+  padding-right: 0 !important;
   overscroll-behavior: none !important;
   touch-action: none !important;
 }
