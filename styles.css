@@ -1270,11 +1270,16 @@ input[type="datetime-local"] {
   position: absolute;
   width: var(--fish-w, 22px);
   height: auto;
-  color: rgba(224, 242, 254, 0.68);
+  color: var(--fish-body, #8BB8E8);
   pointer-events: none;
   will-change: transform, opacity;
-  filter: drop-shadow(0 1px 2px rgba(8, 30, 34, 0.35));
+  filter: drop-shadow(0 1px 2px rgba(6, 22, 28, 0.42));
 }
+
+.water-fish--coral { --fish-body: #E08E79; --fish-fin: #F0B5A5; }
+.water-fish--amber { --fish-body: #DFB46C; --fish-fin: #F0D199; }
+.water-fish--aqua  { --fish-body: #6CC4C4; --fish-fin: #A5E0DF; }
+.water-fish--sky   { --fish-body: #8BB8E8; --fish-fin: #BDD7F5; }
 
 .water-fish--ltr {
   left: -28px;

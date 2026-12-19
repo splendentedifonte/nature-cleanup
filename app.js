@@ -849,21 +849,33 @@ const soundFx = {
   }
 };
 
-const SVG_FISH_HTML = '<svg viewBox="0 0 28 14" width="22" height="11" fill="currentColor" aria-hidden="true"><path d="M2 7c3.5-4.2 10.5-5.5 16.5-2.6L25 1.8l-1.8 5.2L25 12.2l-6.5-2.6C12.5 12.5 5.5 11.2 2 7Zm5.2-1.1a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Z"/></svg>';
+const SVG_FISH_HTML = '<svg viewBox="0 0 28 14" width="22" height="11" fill="none" aria-hidden="true"><path d="M18.2 7 L25.6 1.8 L23.5 7 L25.6 12.2 Z" fill="var(--fish-fin, currentColor)"/><path d="M11 3.6 Q14.2 1.2 16.5 3.8 Z" fill="var(--fish-fin, currentColor)" opacity="0.9"/><path d="M2 7 C5.5 2.6 12.6 1.5 19.2 4.6 L19.2 9.4 C12.6 12.5 5.5 11.4 2 7 Z" fill="var(--fish-body, currentColor)"/><path d="M11.6 8.6 Q14 10.6 15.6 9 Z" fill="var(--fish-fin, currentColor)" opacity="0.85"/><circle cx="7.2" cy="6.6" r="1.1" fill="#081e22" opacity="0.72"/></svg>';
+
+const FISH_PALETTE_CLASSES = [
+  'water-fish--coral',
+  'water-fish--amber',
+  'water-fish--aqua',
+  'water-fish--sky'
+];
 
 function triggerWaterEasterEgg() {
   soundFx.playWaterBubbles();
   if (prefersReducedMotion() || !els.impactWaterFishLayer) return;
   const layer = els.impactWaterFishLayer;
+  const palette = FISH_PALETTE_CLASSES.slice();
+  for (let i = palette.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [palette[i], palette[j]] = [palette[j], palette[i]];
+  }
   const configs = [
-    { bottom: 4,  w: 19, dur: 2.5, delay: 0,    dir: 'rtl', op: 0.8 },
-    { bottom: 15, w: 22, dur: 2.9, delay: 0.22, dir: 'ltr', op: 0.74 },
-    { bottom: 27, w: 17, dur: 2.4, delay: 0.45, dir: 'rtl', op: 0.82 },
-    { bottom: 40, w: 20, dur: 2.8, delay: 0.68, dir: 'ltr', op: 0.7 }
+    { bottom: 4,  w: 20, dur: 2.5, delay: 0,    dir: 'rtl', op: 0.88, tone: palette[0] },
+    { bottom: 15, w: 23, dur: 2.9, delay: 0.22, dir: 'ltr', op: 0.84, tone: palette[1] },
+    { bottom: 27, w: 18, dur: 2.4, delay: 0.45, dir: 'rtl', op: 0.90, tone: palette[2] },
+    { bottom: 40, w: 21, dur: 2.8, delay: 0.68, dir: 'ltr', op: 0.85, tone: palette[3] }
   ];
   for (const cfg of configs) {
     const fish = document.createElement('span');
-    fish.className = `water-fish water-fish--${cfg.dir}`;
+    fish.className = `water-fish water-fish--${cfg.dir} ${cfg.tone}`;
     fish.innerHTML = SVG_FISH_HTML;
     fish.style.bottom = `${cfg.bottom}px`;
     fish.style.setProperty('--fish-w', `${cfg.w}px`);
