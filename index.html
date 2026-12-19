@@ -45,7 +45,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=43">
+  <link rel="stylesheet" href="./styles.css?v=44">
 </head>
 <body>
   <!-- Sfondo atmosferico botanico/lagunare -->
@@ -740,26 +740,28 @@
           </button>
         </div>
 
-        <!-- Filtri temporali su una sola riga scorrevole -->
-        <div class="time-filter-bar" role="group" aria-label="Filtro temporale" data-time-scope="impact">
-          <button type="button" class="time-chip" data-period="today" aria-pressed="false">Oggi</button>
-          <button type="button" class="time-chip" data-period="week" aria-pressed="false">Settimana</button>
-          <button type="button" class="time-chip" data-period="month" aria-pressed="false">Mese</button>
-          <button type="button" class="time-chip" data-period="year" aria-pressed="false">Anno</button>
-          <button type="button" class="time-chip" data-period="all" aria-pressed="true">Sempre</button>
-        </div>
+        <div id="impact-period-controls">
+          <!-- Filtri temporali su una sola riga scorrevole -->
+          <div class="time-filter-bar" role="group" aria-label="Filtro temporale" data-time-scope="impact">
+            <button type="button" class="time-chip" data-period="today" aria-pressed="false">Oggi</button>
+            <button type="button" class="time-chip" data-period="week" aria-pressed="false">Settimana</button>
+            <button type="button" class="time-chip" data-period="month" aria-pressed="false">Mese</button>
+            <button type="button" class="time-chip" data-period="year" aria-pressed="false">Anno</button>
+            <button type="button" class="time-chip" data-period="all" aria-pressed="true">Sempre</button>
+          </div>
 
-        <!-- Selettore anno contestuale (visibile solo quando è selezionato "Anno") -->
-        <div id="impact-year-picker-wrap" class="year-picker-wrap" aria-hidden="true">
-          <div class="year-picker-inner">
-            <div class="year-picker" role="group" aria-label="Seleziona anno">
-              <button type="button" id="btn-year-prev" class="year-picker__btn" aria-label="Anno precedente" disabled>
-                <svg class="ui-icon ui-icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
-              </button>
-              <span id="impact-year-label" class="year-picker__label tnum" aria-live="polite">2026</span>
-              <button type="button" id="btn-year-next" class="year-picker__btn" aria-label="Anno successivo" disabled>
-                <svg class="ui-icon ui-icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
+          <!-- Selettore anno contestuale (visibile solo quando è selezionato "Anno") -->
+          <div id="impact-year-picker-wrap" class="year-picker-wrap" aria-hidden="true">
+            <div class="year-picker-inner">
+              <div class="year-picker" role="group" aria-label="Seleziona anno">
+                <button type="button" id="btn-year-prev" class="year-picker__btn" aria-label="Anno precedente" disabled>
+                  <svg class="ui-icon ui-icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
+                <span id="impact-year-label" class="year-picker__label tnum" aria-live="polite">2026</span>
+                <button type="button" id="btn-year-next" class="year-picker__btn" aria-label="Anno successivo" disabled>
+                  <svg class="ui-icon ui-icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -1644,7 +1646,7 @@
     <div id="tour-nav-spotlight" class="tour-spotlight-nav" aria-hidden="true" hidden></div>
     <div id="tour-tooltip" class="tour-tooltip">
       <div class="tour-tooltip__head">
-        <span id="tour-step-counter" class="tour-tooltip__step tnum">1 / 13</span>
+        <span id="tour-step-counter" class="tour-tooltip__step tnum">1 / 15</span>
         <button type="button" id="btn-tour-skip" class="tour-tooltip__skip">Salta</button>
       </div>
       <h3 id="tour-title" class="tour-tooltip__title"></h3>
@@ -1677,6 +1679,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=43"></script>
+  <script type="module" src="./app.js?v=44"></script>
 </body>
 </html>

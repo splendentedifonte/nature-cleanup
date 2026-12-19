@@ -3887,6 +3887,16 @@ const TOUR_STEPS = [
     body: 'Imposta il luogo con GPS o mappa, controlla il riepilogo (sacchi e oggetti sfusi) e premi Salva.'
   },
   {
+    page: 'Raccolta',
+    view: 'new',
+    entryMode: 'cleanup',
+    selector: '#nav-btn-new',
+    fixed: true,
+    round: true,
+    title: 'Aggiunta rapida al volo',
+    body: 'Se sei già in Nuova Raccolta, tocca di nuovo + per aprire l’Aggiunta rapida: tocca più volte un rifiuto (mozziconi, cartaccia, ecc.) per contarli, scegli Urbano o Natura e salva al volo.'
+  },
+  {
     page: 'Segnalazione',
     view: 'new',
     entryMode: 'report',
@@ -3931,6 +3941,19 @@ const TOUR_STEPS = [
     page: 'Impatto',
     view: 'impact',
     scope: 'me',
+    demoYearPicker: true,
+    selector: '#impact-period-controls',
+    navHighlight: '#nav-btn-impact',
+    title: 'Filtri periodo e cronologia',
+    body: () => {
+      const yr = getCurrentCalendarYear();
+      return `Filtra i dati tra Oggi, Settimana, Mese, Anno o Sempre. Selezionando Anno compare il selettore < ${yr} > per consultare i risultati e le pulizie degli anni precedenti.`;
+    }
+  },
+  {
+    page: 'Impatto',
+    view: 'impact',
+    scope: 'me',
     selector: '#personal-footprint-card',
     fullCard: true,
     navHighlight: '#nav-btn-impact',
@@ -3961,8 +3984,8 @@ const TOUR_STEPS = [
     selector: '#account-difficulty-section',
     fixed: true,
     navHighlight: '#btn-account-settings',
-    title: 'Livelli di sfida',
-    body: 'Qui scegli la tua sfida tra Axolotl (Easy), Vaquita (Medium), Ibis eremita (Hard) e Pangolino (Hardcore) in base a quanta impronta vuoi compensare. Dal tasto "?" in alto riapri questa guida quando vuoi.'
+    title: 'Sfida e Impostazioni',
+    body: 'Da qui scegli la tua sfida e il tuo animale (Axolotl, Vaquita, Ibis eremita o Pangolino), cambi Tema (Scuro / Chiaro), gestisci suoni, GPS e il tuo account (compreso Logout ed eliminazione). Dal tasto "?" in alto riapri questa guida quando vuoi.'
   }
 ];
 
@@ -3993,6 +4016,28 @@ function restoreTourDemoEntry() {
   state.tourDemoBackup = null;
   renderEntriesList();
   updateLiveImpactPreview();
+}
+
+function ensureTourDemoYearPicker() {
+  if (!state.tourYearBackup) {
+    state.tourYearBackup = {
+      filter: state.impactTimeFilter,
+      year: state.impactSelectedYear
+    };
+  }
+  state.impactTimeFilter = 'year';
+  state.impactSelectedYear = getCurrentCalendarYear();
+  renderImpactView();
+}
+
+function restoreTourDemoYearPicker() {
+  if (!state.tourYearBackup) return;
+  state.impactTimeFilter = state.tourYearBackup.filter;
+  state.impactSelectedYear = state.tourYearBackup.year;
+  state.tourYearBackup = null;
+  if (state.activeView === 'impact') {
+    renderImpactView();
+  }
 }
 
 function openTourAccountPreview() {
@@ -4160,6 +4205,9 @@ function goToTourStep(index) {
   if (!step.demoLooseEntry) {
     restoreTourDemoEntry();
   }
+  if (!step.demoYearPicker) {
+    restoreTourDemoYearPicker();
+  }
   if (!step.openAccountPreview) {
     closeTourAccountPreview();
   }
@@ -4175,6 +4223,9 @@ function goToTourStep(index) {
 
   if (step.demoLooseEntry) {
     ensureTourDemoEntry();
+  }
+  if (step.demoYearPicker) {
+    ensureTourDemoYearPicker();
   }
   if (step.openAccountPreview) {
     openTourAccountPreview();
@@ -4268,6 +4319,7 @@ function stopGuidedTour() {
   tourProgrammaticScrolling = false;
   clearTourTimers();
   restoreTourDemoEntry();
+  restoreTourDemoYearPicker();
   closeTourAccountPreview();
   window.removeEventListener('resize', handleTourResize);
   window.removeEventListener('scroll', handleTourResize);

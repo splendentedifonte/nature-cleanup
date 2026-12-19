@@ -1,13 +1,13 @@
-const CACHE_NAME = 'natura-pulita-v43';
+const CACHE_NAME = 'natura-pulita-v44';
 
 const APP_SHELL = [
   './',
   './index.html',
-  './styles.css?v=43',
+  './styles.css?v=44',
   './impact.js?v=11',
   './api.js?v=12',
   './media.js?v=8',
-  './app.js?v=43',
+  './app.js?v=44',
   './manifest.json',
   './icon.svg',
   './icon-192.png',

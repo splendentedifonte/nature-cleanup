@@ -6120,6 +6120,14 @@ dialog.modal.modal--tour-preview {
   color: #12785F;
 }
 
+:root[data-theme="light"] .tour-tooltip__skip {
+  color: #4B635C;
+}
+
+:root[data-theme="light"] .tour-tooltip__skip:hover {
+  color: #10231E;
+}
+
 :root[data-theme="light"] .toast {
   background: #10231E;
   color: #FFFFFF;
