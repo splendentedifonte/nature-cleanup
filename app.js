@@ -52,11 +52,111 @@ const STORAGE_SOUNDS_KEY = 'natura_pulita_sounds_v1';
 const STORAGE_DIFFICULTY_KEY = 'natura_pulita_difficulty_v1';
 
 const DIFFICULTY_META = {
-  easy:     { label: 'Easy',     shortSub: 'Hobby ed extra',             includes: 'Solo Hobby & Extra',                  description: 'Punti a compensare solo i tuoi hobby e gli extra.',                 fallbackCo2: 65 },
-  medium:   { label: 'Medium',   shortSub: 'Hobby e spostamenti',        includes: 'Hobby + Spostamenti',                 description: 'Punti a compensare i tuoi hobby + i tuoi spostamenti.',             fallbackCo2: 900 },
-  hard:     { label: 'Hard',     shortSub: 'Hobby, trasporti e cibo',    includes: 'Hobby + Spostamenti + Alimentazione', description: 'Punti a compensare hobby, spostamenti e alimentazione.',            fallbackCo2: 2200 },
-  hardcore: { label: 'Hardcore', shortSub: 'Tutta l’impronta',           includes: '100% della tua impronta annuale',     description: 'Punti a compensare tutta la tua impronta annuale.',                 fallbackCo2: 4200 }
+  easy: {
+    label: 'Easy',
+    species: 'Axolotl',
+    shortSub: 'Hobby ed extra',
+    includes: 'Solo Hobby & Extra',
+    description: 'Punti a compensare solo i tuoi hobby e gli extra.',
+    fact: 'Vive solo in alcuni canali del Messico ed è in pericolo critico in natura.',
+    fallbackCo2: 65
+  },
+  medium: {
+    label: 'Medium',
+    species: 'Vaquita',
+    shortSub: 'Hobby e spostamenti',
+    includes: 'Hobby + Spostamenti',
+    description: 'Punti a compensare i tuoi hobby + i tuoi spostamenti.',
+    fact: 'È il cetaceo più raro al mondo: ne restano pochissimi esemplari.',
+    fallbackCo2: 900
+  },
+  hard: {
+    label: 'Hard',
+    species: 'Ibis eremita',
+    shortSub: 'Hobby, spostamenti e cibo',
+    includes: 'Hobby + Spostamenti + Alimentazione',
+    description: 'Punti a compensare hobby, spostamenti e alimentazione.',
+    fact: 'Era scomparso dall’Europa, oggi sta tornando grazie a progetti di reintroduzione.',
+    fallbackCo2: 2200
+  },
+  hardcore: {
+    label: 'Hardcore',
+    species: 'Pangolino',
+    shortSub: 'Tutta la tua impronta',
+    includes: '100% della tua impronta annuale',
+    description: 'Punti a compensare tutta la tua impronta annuale.',
+    fact: 'È il mammifero più trafficato al mondo, protetto dalle sue caratteristiche scaglie.',
+    fallbackCo2: 4200
+  }
 };
+
+// Silhouette SVG minimali e animate delle 4 specie a rischio (viewBox 88x52)
+const SPECIES_SVGS = {
+  // Easy — Axolotl (testa tondeggiante + branchie a ciuffo laterali + coda a pinna)
+  easy: `<svg class="sp-svg" viewBox="0 0 88 52" fill="none" aria-hidden="true">
+    <g class="sp-tail">
+      <path d="M 8 27 C 16 19, 27 21, 34 26 C 27 33, 16 34, 8 27 Z" fill="currentColor" opacity="0.48"/>
+      <path d="M 10 27 Q 22 25 34 27" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+    </g>
+    <path d="M 30 27 C 35 20, 48 20, 56 24 C 60 26, 60 32, 55 34 C 48 36, 36 35, 30 27 Z" fill="currentColor"/>
+    <path d="M 38 33 L 35 40 M 49 33 L 52 40 M 38 22 L 35 17" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+    <g class="sp-gills-t" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+      <path d="M 55 21 L 49 12 M 58 20 L 55 10 M 61 20 L 62 11"/>
+    </g>
+    <g class="sp-gills-b" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+      <path d="M 55 33 L 49 42 M 58 34 L 56 44 M 61 34 L 62 43"/>
+    </g>
+    <ellipse cx="66" cy="27" rx="11.5" ry="9" fill="currentColor"/>
+    <circle cx="71.5" cy="24.5" r="1.6" fill="#081e22"/>
+    <path d="M 68.5 30 Q 73 32 76 29.5" stroke="#081e22" stroke-width="1.5" stroke-linecap="round"/>
+  </svg>`,
+
+  // Medium — Vaquita (cetaceo compatto, muso arrotondato, pinna dorsale alta e bolle)
+  medium: `<svg class="sp-svg" viewBox="0 0 88 52" fill="none" aria-hidden="true">
+    <circle class="sp-bubble-1" cx="73" cy="14" r="2.2" stroke="currentColor" stroke-width="1.4" opacity="0.75"/>
+    <circle class="sp-bubble-2" cx="79" cy="20" r="1.4" fill="currentColor" opacity="0.65"/>
+    <g class="sp-vaquita-body">
+      <path d="M 14 31 C 19 29, 24 27, 30 25 C 36 22, 41 19, 44 12 C 47 16, 48 20, 51 21 C 61 21, 71 24, 74 29 C 75 32, 72 35, 66 36 C 55 38, 40 37, 29 33 C 23 32, 18 33, 14 31 Z" fill="currentColor"/>
+      <path d="M 15 30 L 8 24 C 10 28, 10 31, 8 36 L 15 32 Z" fill="currentColor"/>
+      <path d="M 52 33 C 49 38, 45 41, 43 40 C 44 37, 46 34, 48 33 Z" fill="currentColor" opacity="0.82"/>
+      <circle cx="67.5" cy="28.5" r="2.6" fill="#081e22" opacity="0.55"/>
+      <circle cx="67.8" cy="28.3" r="1.1" fill="#f8fafc"/>
+    </g>
+  </svg>`,
+
+  // Hard — Ibis eremita (becco lungo ricurvo verso il basso + cresta dietro la nuca + planata)
+  hard: `<svg class="sp-svg" viewBox="0 0 88 52" fill="none" aria-hidden="true">
+    <g class="sp-ibis-body">
+      <g class="sp-ibis-wing">
+        <path d="M 27 28 C 34 15, 48 10, 58 14 C 52 21, 45 26, 38 29 Z" fill="currentColor" opacity="0.72"/>
+      </g>
+      <path d="M 12 31 L 26 27 C 34 24, 46 24, 56 26 C 60 25, 63 23, 66 23 C 69 23, 70 26, 68 28 C 63 32, 50 35, 36 34 L 16 36 Z" fill="currentColor"/>
+      <path d="M 67 25 C 74 26, 79 30, 82 37" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+      <path d="M 62 23 L 57 17 M 64 22 L 60 15 M 66 22 L 64 16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="66" cy="25.2" r="1.2" fill="#081e22"/>
+    </g>
+  </svg>`,
+
+  // Hardcore — Pangolino (muso affusolato, coda lunga, dorso arcuato a scaglie geometriche)
+  hardcore: `<svg class="sp-svg" viewBox="0 0 88 52" fill="none" aria-hidden="true">
+    <g class="sp-pangolin-body">
+      <path d="M 10 38 C 18 39, 27 36, 33 32 C 38 22, 52 17, 63 23 C 68 26, 70 31, 68 35 L 36 37 C 26 40, 17 41, 10 38 Z" fill="currentColor"/>
+      <path d="M 41 24 L 45 27 L 41 30 M 49 22 L 53 26 L 49 30 M 57 23 L 61 27 L 57 31 M 45 28 L 49 32 L 45 35 M 53 28 L 57 32 L 53 35" stroke="#081e22" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.72"/>
+      <path d="M 43 36 L 41 42 M 58 35 L 59 42" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>
+      <g class="sp-pangolin-head">
+        <path d="M 65 26 C 72 27, 77 31, 80 35 C 76 37, 70 36, 65 34 Z" fill="currentColor"/>
+        <circle cx="72" cy="31" r="1.15" fill="#081e22"/>
+      </g>
+    </g>
+  </svg>`
+};
+
+// Sfera corazzata del Pangolino quando si appallottola nell'easter egg
+const SVG_PANGOLIN_BALL = `<svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+  <circle cx="24" cy="24" r="18" fill="currentColor"/>
+  <path d="M 13 18 L 19 22 L 14 28 M 20 12 L 26 17 L 20 23 M 28 14 L 34 20 L 28 26 M 18 26 L 25 30 L 20 36 M 27 26 L 34 31 L 28 36" stroke="#081e22" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.75"/>
+  <circle cx="24" cy="24" r="18" stroke="#ccfbf1" stroke-width="1.5" opacity="0.5"/>
+</svg>`;
 
 // Uniform linear SVG icons for dynamic UI
 const SVG_SPARKLE = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>';
@@ -397,6 +497,9 @@ const els = {
 
   // La mia impronta annuale (Slot Io + Dialog)
   personalFootprintCard: $('personal-footprint-card'),
+  footprintSpeciesBtn: $('footprint-species-btn'),
+  footprintSpeciesMeter: $('footprint-species-meter'),
+  footprintSpeciesLabel: $('footprint-species-label'),
   footprintEmptyState: $('footprint-empty-state'),
   footprintFilledState: $('footprint-filled-state'),
   btnOpenFootprintStart: $('btn-open-footprint-start'),
@@ -719,6 +822,9 @@ const SVG_FISH_HTML = '<svg viewBox="0 0 28 14" width="22" height="11" fill="cur
 
 function triggerWaterEasterEgg() {
   soundFx.playWaterBubbles();
+  if (state.difficulty === 'easy') {
+    triggerAxolotlEasterEgg(els.impactWaterCard);
+  }
   if (prefersReducedMotion() || !els.impactWaterFishLayer) return;
   const layer = els.impactWaterFishLayer;
   const configs = [
@@ -822,6 +928,9 @@ function triggerGoalCelebrationOnce(goalKey, cardEl) {
 
 function triggerTreeEasterEgg(originEl, mode = 'bloom') {
   soundFx.playWoodyChime();
+  if (mode === 'bloom' && state.difficulty === 'hard') {
+    triggerIbisEasterEgg(els.impactCo2Card);
+  }
   if (els.impactCo2Card && mode === 'bloom') {
     els.impactCo2Card.classList.remove('is-tree-pop');
     void els.impactCo2Card.offsetWidth;
@@ -829,6 +938,134 @@ function triggerTreeEasterEgg(originEl, mode = 'bloom') {
     window.setTimeout(() => els.impactCo2Card.classList.remove('is-tree-pop'), 460);
   }
   spawnFallingLeaves(originEl, mode === 'fall' ? 6 : 5, mode);
+}
+
+/* ==========================================================================
+   Species-Specific Silent Easter Eggs (Axolotl, Vaquita, Ibis, Pangolino)
+   ========================================================================== */
+
+function triggerAxolotlEasterEgg(anchorEl = null) {
+  if (state.difficulty !== 'easy' || prefersReducedMotion() || !els.fxOverlay) return;
+  const target = anchorEl || els.impactWaterCard || els.footprintSpeciesBtn;
+  if (!target) return;
+  const r = target.getBoundingClientRect();
+  if (r.width === 0 || r.height === 0) return;
+
+  const axo = document.createElement('span');
+  axo.className = 'fx-species-el fx-species-axolotl';
+  axo.innerHTML = SPECIES_SVGS.easy;
+  const x = Math.min(window.innerWidth - 36, Math.max(36, r.left + r.width * 0.5));
+  const y = Math.min(window.innerHeight - 36, Math.max(40, r.bottom - r.height * 0.28));
+  axo.style.left = `${Math.round(x)}px`;
+  axo.style.top = `${Math.round(y)}px`;
+  els.fxOverlay.appendChild(axo);
+  window.setTimeout(() => axo.remove(), 2200);
+}
+
+function triggerVaquitaEasterEgg(anchorEl = null) {
+  if (state.difficulty !== 'medium' || prefersReducedMotion() || !els.fxOverlay) return;
+  const riverVisible = els.footprintProgressBar && els.footprintProgressBar.getBoundingClientRect().width > 0;
+  const target = anchorEl || (riverVisible ? els.footprintProgressBar : els.footprintSpeciesBtn);
+  if (!target) return;
+  const r = target.getBoundingClientRect();
+  if (r.width === 0 || r.height === 0) return;
+
+  const cx = Math.min(window.innerWidth - 48, Math.max(48, r.left + r.width * 0.52));
+  const cy = Math.min(window.innerHeight - 40, Math.max(48, r.top + r.height * 0.48));
+
+  const vaq = document.createElement('span');
+  vaq.className = 'fx-species-el fx-species-vaquita';
+  vaq.innerHTML = SPECIES_SVGS.medium;
+  vaq.style.left = `${Math.round(cx)}px`;
+  vaq.style.top = `${Math.round(cy)}px`;
+  els.fxOverlay.appendChild(vaq);
+  window.setTimeout(() => vaq.remove(), 1650);
+
+  for (let i = 0; i < 3; i++) {
+    const b = document.createElement('span');
+    b.className = 'fx-species-bubble';
+    b.style.left = `${Math.round(cx + (i - 1) * 16)}px`;
+    b.style.top = `${Math.round(cy + 4)}px`;
+    b.style.setProperty('--b-s', `${5 + i * 2}px`);
+    b.style.setProperty('--b-x', `${(i - 1) * 12}px`);
+    b.style.setProperty('--b-d', `${(0.15 + i * 0.14).toFixed(2)}s`);
+    els.fxOverlay.appendChild(b);
+    window.setTimeout(() => b.remove(), 1650);
+  }
+}
+
+function triggerIbisEasterEgg(anchorEl = null) {
+  if (state.difficulty !== 'hard' || prefersReducedMotion() || !els.fxOverlay) return;
+  const target = anchorEl || els.impactCo2Card || els.personalFootprintCard;
+  if (!target) return;
+  const r = target.getBoundingClientRect();
+  if (r.width === 0 || r.height === 0) return;
+
+  const ibis = document.createElement('span');
+  ibis.className = 'fx-species-el fx-species-ibis';
+  ibis.innerHTML = SPECIES_SVGS.hard;
+  const cx = Math.min(window.innerWidth - 40, Math.max(40, r.left + r.width * 0.5));
+  const cy = Math.min(window.innerHeight - 40, Math.max(54, r.top + 28));
+  ibis.style.left = `${Math.round(cx)}px`;
+  ibis.style.top = `${Math.round(cy)}px`;
+  els.fxOverlay.appendChild(ibis);
+  window.setTimeout(() => ibis.remove(), 1650);
+}
+
+function triggerPangolinEasterEgg() {
+  if (state.difficulty !== 'hardcore' || prefersReducedMotion() || !els.fxOverlay || !els.footprintSpeciesMeter) return;
+  const r = els.footprintSpeciesMeter.getBoundingClientRect();
+  if (r.width === 0 || r.height === 0) return;
+
+  els.footprintSpeciesBtn?.classList.add('is-pangolin-rolling');
+  const ball = document.createElement('span');
+  ball.className = 'fx-species-el fx-species-pangolin-roll';
+  ball.innerHTML = SVG_PANGOLIN_BALL;
+  ball.style.left = `${Math.round(r.left + r.width / 2)}px`;
+  ball.style.top = `${Math.round(r.top + r.height / 2)}px`;
+  els.fxOverlay.appendChild(ball);
+
+  window.setTimeout(() => {
+    ball.remove();
+    els.footprintSpeciesBtn?.classList.remove('is-pangolin-rolling');
+  }, 1480);
+}
+
+function triggerActiveSpeciesEasterEgg() {
+  if (state.difficulty === 'easy') triggerAxolotlEasterEgg();
+  else if (state.difficulty === 'medium') triggerVaquitaEasterEgg();
+  else if (state.difficulty === 'hard') triggerIbisEasterEgg();
+  else if (state.difficulty === 'hardcore') triggerPangolinEasterEgg();
+}
+
+function hydrateSpeciesCards() {
+  if (!els.difficultySelector) return;
+  els.difficultySelector.querySelectorAll('[data-species-art]').forEach((slot) => {
+    const key = slot.dataset.speciesArt;
+    if (SPECIES_SVGS[key] && !slot.dataset.hydrated) {
+      slot.innerHTML = SPECIES_SVGS[key];
+      slot.dataset.hydrated = '1';
+    }
+  });
+}
+
+function renderFootprintSpeciesBadge(pct = 0) {
+  if (!els.footprintSpeciesMeter || !els.footprintSpeciesLabel) return;
+  const key = DIFFICULTY_META[state.difficulty] ? state.difficulty : 'easy';
+  const meta = DIFFICULTY_META[key];
+  const clamped = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+  const svg = SPECIES_SVGS[key] || SPECIES_SVGS.easy;
+
+  if (els.footprintSpeciesMeter.dataset.speciesKey !== key) {
+    els.footprintSpeciesMeter.dataset.speciesKey = key;
+    els.footprintSpeciesMeter.innerHTML =
+      `<span class="species-meter__base">${svg}</span>` +
+      `<span class="species-meter__fill">${svg}</span>`;
+  }
+  els.footprintSpeciesMeter.style.setProperty('--species-fill', `${clamped}%`);
+  els.footprintSpeciesMeter.classList.toggle('is-water', key === 'medium');
+  els.footprintSpeciesMeter.classList.toggle('is-complete', clamped >= 100);
+  els.footprintSpeciesLabel.textContent = `Sfida ${meta.species} · ${meta.label}`;
 }
 
 function prefersReducedMotion() {
@@ -1036,12 +1273,13 @@ function getCompensationTarget(level = state.difficulty) {
 
 function syncDifficultyUI() {
   if (!els.difficultySelector) return;
+  hydrateSpeciesCards();
   els.difficultySelector.querySelectorAll('.difficulty-btn').forEach((btn) => {
     btn.setAttribute('aria-pressed', String(btn.dataset.difficulty === state.difficulty));
   });
   if (els.difficultyDesc) {
     const meta = DIFFICULTY_META[state.difficulty] || DIFFICULTY_META.easy;
-    els.difficultyDesc.textContent = meta.description;
+    els.difficultyDesc.textContent = meta.fact;
   }
 }
 
@@ -3022,7 +3260,7 @@ const TOUR_STEPS = [
     fixed: true,
     navHighlight: '#btn-account-settings',
     title: 'Livelli di sfida',
-    body: 'Qui scegli quanto della tua impronta vuoi compensare quest’anno (Easy, Medium, Hard o Hardcore). Dal tasto "?" in alto riapri questa guida quando vuoi.'
+    body: 'Qui scegli la tua sfida tra Axolotl (Easy), Vaquita (Medium), Ibis eremita (Hard) e Pangolino (Hardcore) in base a quanta impronta vuoi compensare. Dal tasto "?" in alto riapri questa guida quando vuoi.'
   }
 ];
 
@@ -4720,6 +4958,9 @@ function spawnRiverCelebration(containerEl, svgEndPt) {
 
 function launchPaperBoat(containerEl) {
   soundFx.playWaterRustle();
+  if (state.difficulty === 'medium') {
+    window.setTimeout(() => triggerVaquitaEasterEgg(containerEl), 380);
+  }
   if (prefersReducedMotion() || !containerEl) return;
   const svg = containerEl.querySelector('.river-svg');
   const maskPath = containerEl.querySelector('.river-mask-path');
@@ -5972,6 +6213,7 @@ function renderPersonalFootprintCard() {
   if (!fp || !fp.profilo) {
     els.footprintEmptyState.hidden = false;
     els.footprintFilledState.hidden = true;
+    renderFootprintSpeciesBadge(0);
     return;
   }
 
@@ -5996,6 +6238,7 @@ function renderPersonalFootprintCard() {
 
   const rawPct = (yearStats.netCo2Kg / targetKg) * 100;
   const clampedPct = Math.max(0, Math.min(100, Math.round(rawPct)));
+  renderFootprintSpeciesBadge(clampedPct);
   els.footprintProgressLabel.textContent = `Compensazione ${target.label} · ${yearNow}`;
   els.footprintProgressPct.textContent = `${rawPct >= 100 ? Math.round(rawPct) : clampedPct}%`;
   renderRiverProgress(els.footprintProgressBar, rawPct, { idPrefix: 'fp', tone: 'teal' });
@@ -6577,14 +6820,29 @@ function bindEvents() {
   });
 
   if (els.difficultySelector) {
+    hydrateSpeciesCards();
     els.difficultySelector.querySelectorAll('.difficulty-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const lvl = btn.dataset.difficulty;
-        if (!lvl || lvl === state.difficulty) return;
+        if (!lvl || !DIFFICULTY_META[lvl]) return;
+        // Breve animazione one-shot di saluto sulla silhouette scelta
+        btn.classList.remove('is-greet');
+        void btn.offsetWidth;
+        btn.classList.add('is-greet');
+        window.setTimeout(() => btn.classList.remove('is-greet'), 720);
+
+        if (lvl === state.difficulty) return;
         soundFx.playTick();
         saveDifficultyPref(lvl);
-        showToast(`Livello sfida impostato su ${DIFFICULTY_META[lvl].label}.`, 'success');
+        const m = DIFFICULTY_META[lvl];
+        showToast(`Sfida impostata: ${m.species} (${m.label}).`, 'success');
       });
+    });
+  }
+
+  if (els.footprintSpeciesBtn) {
+    els.footprintSpeciesBtn.addEventListener('click', () => {
+      triggerActiveSpeciesEasterEgg();
     });
   }
 

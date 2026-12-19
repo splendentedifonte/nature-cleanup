@@ -34,7 +34,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=28">
+  <link rel="stylesheet" href="./styles.css?v=29">
 </head>
 <body>
   <!-- Sfondo atmosferico botanico/lagunare -->
@@ -803,6 +803,11 @@
             </button>
           </div>
 
+          <button type="button" id="footprint-species-btn" class="footprint-species-bar" aria-label="Specie della sfida attuale, tocca per animarla">
+            <span id="footprint-species-meter" class="species-meter" style="--species-fill: 0%;" aria-hidden="true"></span>
+            <span id="footprint-species-label" class="footprint-species-bar__label">Sfida Axolotl · Easy</span>
+          </button>
+
           <div id="footprint-empty-state" class="footprint-empty">
             <p class="footprint-empty__text">
               Stima la tua impronta annuale in 1 minuto e confronta la quota hobby/extra con la CO₂e evitata quest'anno.
@@ -1103,12 +1108,27 @@
     <div id="account-difficulty-section" class="account-section">
       <h3 class="account-section__title">Livello di sfida</h3>
       <div class="field" style="margin-bottom: 0;">
-        <label>Compensazione annuale</label>
         <div id="difficulty-selector" class="difficulty-grid" role="group" aria-label="Livello di sfida">
-          <button type="button" class="difficulty-btn" data-difficulty="easy" aria-pressed="true">Easy</button>
-          <button type="button" class="difficulty-btn" data-difficulty="medium" aria-pressed="false">Medium</button>
-          <button type="button" class="difficulty-btn" data-difficulty="hard" aria-pressed="false">Hard</button>
-          <button type="button" class="difficulty-btn" data-difficulty="hardcore" aria-pressed="false">Hardcore</button>
+          <button type="button" class="difficulty-btn species-card" data-difficulty="easy" aria-pressed="true">
+            <span class="species-card__title">Axolotl (Easy)</span>
+            <span class="species-card__art" data-species-art="easy" aria-hidden="true"></span>
+            <span class="species-card__sub">Hobby ed extra</span>
+          </button>
+          <button type="button" class="difficulty-btn species-card" data-difficulty="medium" aria-pressed="false">
+            <span class="species-card__title">Vaquita (Medium)</span>
+            <span class="species-card__art" data-species-art="medium" aria-hidden="true"></span>
+            <span class="species-card__sub">Hobby e spostamenti</span>
+          </button>
+          <button type="button" class="difficulty-btn species-card" data-difficulty="hard" aria-pressed="false">
+            <span class="species-card__title">Ibis eremita (Hard)</span>
+            <span class="species-card__art" data-species-art="hard" aria-hidden="true"></span>
+            <span class="species-card__sub">Hobby, spostamenti e cibo</span>
+          </button>
+          <button type="button" class="difficulty-btn species-card" data-difficulty="hardcore" aria-pressed="false">
+            <span class="species-card__title">Pangolino (Hardcore)</span>
+            <span class="species-card__art" data-species-art="hardcore" aria-hidden="true"></span>
+            <span class="species-card__sub">Tutta la tua impronta</span>
+          </button>
         </div>
         <p id="difficulty-desc" class="field__hint difficulty-desc"></p>
       </div>
@@ -1465,6 +1485,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=28"></script>
+  <script type="module" src="./app.js?v=29"></script>
 </body>
 </html>
