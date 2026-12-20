@@ -63,6 +63,9 @@ const STORAGE_SOUNDS_KEY = 'natura_pulita_sounds_v1';
 const STORAGE_DIFFICULTY_KEY = 'natura_pulita_difficulty_v1';
 const STORAGE_THEME_KEY = 'np_theme';
 const STORAGE_ONBOARDING_KEY = 'natura_pulita_onboarding_v1';
+const STORAGE_QUICK_ADD_USED_KEY = 'natura_pulita_quick_add_used_v1';
+const SESSION_FIRST_HINT_DISMISSED_KEY = 'natura_pulita_first_hint_dismissed_v1';
+const SESSION_QUICK_HINT_DISMISSED_KEY = 'natura_pulita_quick_hint_dismissed_v1';
 const THEME_META_COLORS = {
   dark: '#081e22',
   light: '#F3F7F5'
@@ -342,6 +345,7 @@ const state = {
   isSaving: false,
   isSavingReport: false,
   isLoadingData: false,
+  hasSyncedInitialData: false,
   uiSoundsEnabled: true,
   difficulty: 'easy',
   theme: 'dark',
@@ -410,6 +414,14 @@ const els = {
   navBtnImpact: $('nav-btn-impact'),
   navBtnNew: $('nav-btn-new'),
   navBtnMap: $('nav-btn-map'),
+  navCenterRapidLabel: $('nav-center-rapid-label'),
+  navCenterSrLabel: $('nav-center-sr-label'),
+  navHintFirst: $('nav-hint-first'),
+  btnNavHintFirstGo: $('btn-nav-hint-first-go'),
+  btnNavHintFirstClose: $('btn-nav-hint-first-close'),
+  navHintQuick: $('nav-hint-quick'),
+  btnNavHintQuickGo: $('btn-nav-hint-quick-go'),
+  btnNavHintQuickClose: $('btn-nav-hint-quick-close'),
 
   // Nuova Raccolta / Segnalazione (+)
   headingNew: $('heading-new'),
@@ -2276,6 +2288,8 @@ async function refreshCleanups({ silent = false } = {}) {
       els.ptrIndicator.style.height = '0px';
       if (els.ptrLabel) els.ptrLabel.textContent = 'Trascina per aggiornare';
     }
+    state.hasSyncedInitialData = true;
+    syncNavHintBubbles();
   }
 }
 
@@ -2359,8 +2373,109 @@ function initPullToRefresh() {
 }
 
 /* ==========================================================================
-   Navigation (3-tab bottom bar: Impatto | + Nuova | Mappa)
+   Navigation (3-tab bottom bar: Impatto | + / Rapida | Mappa) & Hint Bubbles
    ========================================================================== */
+
+function readUserFlagMap(storage, key) {
+  try {
+    const raw = storage.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function setUserFlagMap(storage, key, nome, val) {
+  const userKey = String(nome || '').trim().toLowerCase();
+  if (!userKey) return;
+  try {
+    const map = readUserFlagMap(storage, key);
+    if (val) map[userKey] = true;
+    else delete map[userKey];
+    storage.setItem(key, JSON.stringify(map));
+  } catch {
+    // Storage non disponibile
+  }
+}
+
+function hasUsedQuickAddForUser(nome) {
+  const userKey = String(nome || '').trim().toLowerCase();
+  if (!userKey) return false;
+  return Boolean(readUserFlagMap(localStorage, STORAGE_QUICK_ADD_USED_KEY)[userKey]);
+}
+
+function markQuickAddUsedForUser(nome, used = true) {
+  setUserFlagMap(localStorage, STORAGE_QUICK_ADD_USED_KEY, nome, used);
+}
+
+function isSessionHintDismissed(storageKey, nome) {
+  const userKey = String(nome || '').trim().toLowerCase();
+  if (!userKey) return false;
+  return Boolean(readUserFlagMap(sessionStorage, storageKey)[userKey]);
+}
+
+function dismissSessionHint(storageKey, nome) {
+  setUserFlagMap(sessionStorage, storageKey, nome, true);
+}
+
+let navZapBurstTimer = 0;
+function triggerNavZapBurst() {
+  if (!els.navBtnNew || prefersReducedMotion()) return;
+  window.clearTimeout(navZapBurstTimer);
+  els.navBtnNew.classList.remove('is-zap-burst');
+  void els.navBtnNew.offsetWidth;
+  els.navBtnNew.classList.add('is-zap-burst');
+  navZapBurstTimer = window.setTimeout(() => {
+    navZapBurstTimer = 0;
+    els.navBtnNew?.classList.remove('is-zap-burst');
+  }, 420);
+}
+
+function syncNavHintBubbles() {
+  if (!els.navHintFirst || !els.navHintQuick || !els.navBtnNew) return;
+  const hideAll = () => {
+    els.navHintFirst.hidden = true;
+    els.navHintQuick.hidden = true;
+    els.navBtnNew.classList.remove('is-first-nudge');
+  };
+
+  if (!state.auth || els.appShell?.hidden || state.tourActive) {
+    hideAll();
+    return;
+  }
+
+  // Mai mostrare durante onboarding o con qualsiasi dialog/modale o bottom-sheet mappa aperti
+  const onboardingStep = getOnboardingStepForUser(state.auth.nome);
+  const onboardingPending = (onboardingStep === 'welcome' || onboardingStep === 'footprint') && !state.footprintProfile?.profilo;
+  const hasOpenDialog = Boolean(document.querySelector('dialog[open]'));
+  const hasMapSheet = state.activeView === 'map' && Boolean(els.mapBottomSheet && !els.mapBottomSheet.hidden);
+  if (onboardingPending || hasOpenDialog || hasMapSheet) {
+    hideAll();
+    return;
+  }
+
+  const nome = state.auth.nome;
+  const isZeroActivity =
+    state.hasSyncedInitialData &&
+    getPersonalCleanups().length === 0 &&
+    getPersonalReports().length === 0;
+
+  const showFirst =
+    (state.activeView === 'impact' || state.activeView === 'map') &&
+    isZeroActivity &&
+    !isSessionHintDismissed(SESSION_FIRST_HINT_DISMISSED_KEY, nome);
+
+  const showQuick =
+    !showFirst &&
+    state.activeView === 'new' &&
+    !hasUsedQuickAddForUser(nome) &&
+    !isSessionHintDismissed(SESSION_QUICK_HINT_DISMISSED_KEY, nome);
+
+  els.navHintFirst.hidden = !showFirst;
+  els.navHintQuick.hidden = !showQuick;
+  els.navBtnNew.classList.toggle('is-first-nudge', showFirst);
+}
 
 function switchView(view, moveFocus = true) {
   const validView = view === 'impact' || view === 'map' ? view : 'new';
@@ -2377,6 +2492,12 @@ function switchView(view, moveFocus = true) {
   els.navBtnImpact.setAttribute('aria-current', isImpact ? 'page' : 'false');
   els.navBtnNew.setAttribute('aria-current', isNew ? 'page' : 'false');
   els.navBtnMap.setAttribute('aria-current', isMap ? 'page' : 'false');
+
+  const centerLabel = isNew ? 'Aggiunta rapida' : 'Nuova raccolta';
+  els.navBtnNew.setAttribute('aria-label', centerLabel);
+  if (els.navCenterSrLabel) {
+    els.navCenterSrLabel.textContent = centerLabel;
+  }
 
   document.body.classList.toggle('is-map-view', isMap);
 
@@ -2397,6 +2518,8 @@ function switchView(view, moveFocus = true) {
       renderImpactView();
     }
   }
+
+  syncNavHintBubbles();
 
   if (moveFocus) {
     if (!isMap) {
@@ -3794,6 +3917,8 @@ function syncScrollLock() {
     document.body.style.overflow = '';
     document.body.style.touchAction = '';
   }
+
+  syncNavHintBubbles();
 }
 
 function initScrollLockGuard() {
@@ -3910,7 +4035,7 @@ const TOUR_STEPS = [
     fixed: true,
     round: true,
     title: 'Aggiunta rapida al volo',
-    body: 'Se sei già in Nuova Raccolta, tocca di nuovo + per aprire l’Aggiunta rapida: tocca più volte un rifiuto (mozziconi, bottiglia PET, lattina alluminio, cartaccia, ecc.) per contarli, premi × per azzerare una singola voce e tocca Salva.'
+    body: 'Quando sei su Nuova Raccolta il tasto + si trasforma nel fulmine "Rapida": toccalo per aprire l’Aggiunta rapida, tocca più volte un rifiuto (mozziconi, bottiglia PET, lattina alluminio, cartaccia, ecc.) per contarli, premi × per azzerare una singola voce e tocca Salva.'
   },
   {
     page: 'Segnalazione',
@@ -6702,6 +6827,7 @@ function hideMapDetail(detailEl) {
   detailEl.hidden = true;
   detailEl.replaceChildren();
   state.mapSelectedItem = null;
+  syncNavHintBubbles();
 }
 
 function showCleanupMapDetail(detailEl, c, { privacyMode = false } = {}) {
@@ -6781,6 +6907,7 @@ function showCleanupMapDetail(detailEl, c, { privacyMode = false } = {}) {
   detailEl.replaceChildren(frag);
   detailEl.hidden = false;
   detailEl.scrollTop = 0;
+  syncNavHintBubbles();
 }
 
 function showReportMapDetail(detailEl, r) {
@@ -6886,6 +7013,7 @@ function showReportMapDetail(detailEl, r) {
   detailEl.replaceChildren(frag);
   detailEl.hidden = false;
   detailEl.scrollTop = 0;
+  syncNavHintBubbles();
 }
 
 function buildReportPinIcon(isResolved) {
@@ -8390,6 +8518,7 @@ function resetSessionToAuthScreen() {
   state.communityContributorsExpanded = false;
   state.mapFilters = { cleanups: true, openReports: true, resolvedReports: true, onlyMine: false };
   state.mapHasInitialFit = false;
+  state.hasSyncedInitialData = false;
   resetCleanupForm();
   resetReportForm();
   state.authMode = 'login';
@@ -8457,6 +8586,7 @@ async function handleDeleteAccountSubmit(event) {
       confirmationPhrase: els.inputDeleteAccountPhrase.value.trim()
     });
     setOnboardingStepForUser(deletedUserName, null);
+    markQuickAddUsedForUser(deletedUserName, false);
     closeDeleteAccountDialog();
     resetSessionToAuthScreen();
     showToast('Account e dati eliminati definitivamente.', 'success');
@@ -8524,6 +8654,8 @@ function syncQuickAddUI({ bumpedKey = null } = {}) {
 
 function openQuickAddSheet() {
   if (!state.auth || state.tourActive || !els.quickAddDialog) return;
+  markQuickAddUsedForUser(state.auth.nome, true);
+  triggerNavZapBurst();
   window.clearTimeout(quickAddCloseTimer);
   quickAddCloseTimer = 0;
   state.quickAddCounts = {};
@@ -8615,6 +8747,7 @@ function handleQuickAddSave() {
   state.cleanups = [optimisticRecord, ...state.cleanups];
   saveCachedCleanups(state.cleanups);
   renderImpactView();
+  syncNavHintBubbles();
   state.quickAddCounts = {};
   closeQuickAddSheet();
   soundFx.playSaveCleanup();
@@ -8837,6 +8970,7 @@ function bindEvents() {
       state.cleanups = res.cleanups;
       state.reports = res.reports || [];
       state.footprintProfile = res.footprintProfile ?? null;
+      state.hasSyncedInitialData = true;
       saveCachedCleanups(state.cleanups);
       saveCachedReports(state.reports);
       saveCachedFootprint(state.footprintProfile);
@@ -9042,7 +9176,40 @@ function bindEvents() {
     els.loginNome.focus();
   });
 
-  // Bottom Navigation (Impatto | + Nuova | Mappa) — secondo tap su + apre Aggiunta rapida
+  // Bottom Navigation (Impatto | + / Rapida | Mappa) — secondo tap sul fulmine apre Aggiunta rapida
+  if (els.btnNavHintFirstGo) {
+    els.btnNavHintFirstGo.addEventListener('click', () => {
+      soundFx.playTick();
+      switchView('new', true);
+    });
+  }
+  if (els.btnNavHintFirstClose) {
+    els.btnNavHintFirstClose.addEventListener('click', (e) => {
+      e.stopPropagation();
+      soundFx.playTick();
+      if (state.auth) {
+        dismissSessionHint(SESSION_FIRST_HINT_DISMISSED_KEY, state.auth.nome);
+      }
+      syncNavHintBubbles();
+    });
+  }
+  if (els.btnNavHintQuickGo) {
+    els.btnNavHintQuickGo.addEventListener('click', () => {
+      soundFx.playTick();
+      openQuickAddSheet();
+    });
+  }
+  if (els.btnNavHintQuickClose) {
+    els.btnNavHintQuickClose.addEventListener('click', (e) => {
+      e.stopPropagation();
+      soundFx.playTick();
+      if (state.auth) {
+        dismissSessionHint(SESSION_QUICK_HINT_DISMISSED_KEY, state.auth.nome);
+      }
+      syncNavHintBubbles();
+    });
+  }
+
   [els.navBtnImpact, els.navBtnNew, els.navBtnMap].forEach((btn) => {
     btn.addEventListener('click', (e) => {
       soundFx.playTick();

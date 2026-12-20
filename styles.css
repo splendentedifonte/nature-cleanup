@@ -643,7 +643,7 @@ input[type="datetime-local"] {
   width: 100%;
   max-width: var(--max-width);
   margin: 0 auto;
-  padding: 0.8rem 0.85rem calc(var(--nav-height) + env(safe-area-inset-bottom) + 2.2rem);
+  padding: 0.8rem 0.85rem calc(var(--nav-height) + env(safe-area-inset-bottom) + 3.6rem);
 }
 
 .view-header {
@@ -748,12 +748,16 @@ input[type="datetime-local"] {
 }
 
 .nav-tab--center {
+  width: 72px;
   min-width: 72px;
+  height: 100%;
   padding: 0;
   gap: 0;
+  overflow: visible;
 }
 
 .nav-plus-fab {
+  position: relative;
   width: 48px;
   height: 48px;
   border-radius: 50%;
@@ -763,21 +767,175 @@ input[type="datetime-local"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), width 0.22s ease, height 0.22s ease, box-shadow 0.22s ease, filter 0.2s ease;
 }
 
-.nav-plus-fab svg {
-  width: 24px;
-  height: 24px;
+.nav-plus-fab::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(94, 234, 212, 0.42);
+  opacity: 0;
+  transform: scale(0.92);
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.nav-fab-icon {
+  position: absolute;
+  width: 23px;
+  height: 23px;
+  pointer-events: none;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 210ms ease;
+}
+
+.nav-fab-icon--plus {
   stroke-width: 2.7;
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+.nav-fab-icon--bolt {
+  width: 21px;
+  height: 21px;
+  stroke-width: 2.1;
+  fill: currentColor;
+  fill-opacity: 0.16;
+  opacity: 0;
+  transform: scale(0.5) rotate(-18deg);
+}
+
+.nav-tab--center[aria-current="page"] .nav-plus-fab {
+  width: 42px;
+  height: 42px;
+  transform: translateY(-7px);
+  box-shadow: 0 0 0 2.5px rgba(94, 234, 212, 0.34), 0 5px 18px rgba(43, 182, 154, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+.nav-tab--center[aria-current="page"] .nav-plus-fab::after {
+  opacity: 1;
+  transform: scale(1);
+  animation: fabRingIdle 4.6s ease-in-out infinite;
+}
+
+.nav-tab--center[aria-current="page"] .nav-fab-icon--plus {
+  opacity: 0;
+  transform: scale(0.6) rotate(45deg);
+}
+
+.nav-tab--center[aria-current="page"] .nav-fab-icon--bolt {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+  animation: fabBoltGlint 4.6s ease-in-out infinite;
 }
 
 .nav-tab--center:active .nav-plus-fab {
   transform: scale(0.9);
 }
 
-.nav-tab--center[aria-current="page"] .nav-plus-fab {
-  box-shadow: 0 0 0 3px rgba(94, 234, 212, 0.32), 0 4px 20px rgba(43, 182, 154, 0.5);
+.nav-tab--center[aria-current="page"]:active .nav-plus-fab {
+  transform: translateY(-7px) scale(0.91);
+}
+
+/* Micro-impulso energico al tap quando apre l'Aggiunta rapida */
+.nav-tab--center.is-zap-burst .nav-plus-fab {
+  animation: fabZapTap 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.nav-tab--center.is-zap-burst .nav-plus-fab::after {
+  animation: fabZapRing 400ms ease-out forwards;
+}
+
+/* Alone respiro lento attorno al + solo quando il fumetto "primo rifiuto" è attivo */
+.nav-tab--center.is-first-nudge .nav-plus-fab::after {
+  inset: -6px;
+  border-color: rgba(94, 234, 212, 0.52);
+  animation: fabFirstBreath 3.4s ease-in-out infinite;
+}
+
+.nav-tab__rapid-label {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.025em;
+  line-height: 1;
+  color: var(--brand-bright);
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  transition: opacity 220ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nav-tab--center[aria-current="page"] .nav-tab__rapid-label {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+@keyframes fabRingIdle {
+  0%, 78%, 100% {
+    opacity: 0.42;
+    transform: scale(1);
+  }
+  88% {
+    opacity: 0.85;
+    transform: scale(1.13);
+  }
+}
+
+@keyframes fabBoltGlint {
+  0%, 78%, 100% {
+    transform: scale(1) rotate(0deg);
+    filter: brightness(1);
+  }
+  87% {
+    transform: scale(1.1) rotate(-4deg);
+    filter: brightness(1.18);
+  }
+  93% {
+    transform: scale(0.98) rotate(2deg);
+    filter: brightness(1.04);
+  }
+}
+
+@keyframes fabZapTap {
+  0% {
+    transform: translateY(-7px) scale(0.92);
+    filter: brightness(1);
+  }
+  45% {
+    transform: translateY(-7px) scale(1.13);
+    filter: brightness(1.22);
+  }
+  100% {
+    transform: translateY(-7px) scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes fabZapRing {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.98);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.42);
+  }
+}
+
+@keyframes fabFirstBreath {
+  0%, 100% {
+    opacity: 0.22;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 0.68;
+    transform: scale(1.15);
+  }
 }
 
 .nav-tab__center-label {
@@ -787,6 +945,94 @@ input[type="datetime-local"] {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Fumetti discreti sospesi sopra il tasto centrale della bottom bar */
+.nav-hint-bubble {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 510;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24rem;
+  max-width: calc(100vw - 24px);
+  padding: 0.34rem 0.36rem 0.34rem 0.78rem;
+  border-radius: 999px;
+  background: rgba(12, 42, 46, 0.95);
+  border: 1px solid rgba(94, 234, 212, 0.32);
+  color: var(--ink-primary);
+  box-shadow: 0 8px 24px rgba(2, 12, 15, 0.44), 0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  animation: navHintIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nav-hint-bubble::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  background: rgba(12, 42, 46, 0.95);
+  border-right: 1px solid rgba(94, 234, 212, 0.32);
+  border-bottom: 1px solid rgba(94, 234, 212, 0.32);
+  transform: translate(-50%, -5px) rotate(45deg);
+  pointer-events: none;
+}
+
+.nav-hint-bubble__action {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 0.77rem;
+  font-weight: 700;
+  line-height: 1.25;
+  padding: 0.14rem 0.12rem;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nav-hint-bubble__close {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.nav-hint-bubble__close:hover,
+.nav-hint-bubble__close:active {
+  background: rgba(255, 255, 255, 0.18);
+  color: var(--ink-primary);
+}
+
+.nav-hint-bubble__close svg {
+  width: 13px;
+  height: 13px;
+}
+
+@keyframes navHintIn {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
 }
 
 /* ==========================================================================
@@ -5714,7 +5960,43 @@ dialog.modal.modal--tour-preview {
 }
 
 :root[data-theme="light"] .nav-tab--center[aria-current="page"] .nav-plus-fab {
-  box-shadow: 0 0 0 3px rgba(22, 143, 114, 0.24), 0 4px 16px rgba(22, 143, 114, 0.42);
+  box-shadow: 0 0 0 2.5px rgba(22, 143, 114, 0.26), 0 4px 16px rgba(22, 143, 114, 0.42);
+}
+
+:root[data-theme="light"] .nav-plus-fab::after {
+  border-color: rgba(22, 143, 114, 0.42);
+}
+
+:root[data-theme="light"] .nav-tab--center.is-first-nudge .nav-plus-fab::after {
+  border-color: rgba(22, 143, 114, 0.52);
+}
+
+:root[data-theme="light"] .nav-tab__rapid-label {
+  color: #12785F;
+}
+
+:root[data-theme="light"] .nav-hint-bubble {
+  background: rgba(255, 255, 255, 0.98);
+  border-color: rgba(22, 143, 114, 0.34);
+  color: #10231E;
+  box-shadow: 0 8px 24px rgba(16, 35, 30, 0.13), 0 1px 3px rgba(16, 35, 30, 0.06);
+}
+
+:root[data-theme="light"] .nav-hint-bubble::after {
+  background: rgba(255, 255, 255, 0.98);
+  border-right-color: rgba(22, 143, 114, 0.34);
+  border-bottom-color: rgba(22, 143, 114, 0.34);
+}
+
+:root[data-theme="light"] .nav-hint-bubble__close {
+  background: #EAF1EE;
+  color: #4B635C;
+}
+
+:root[data-theme="light"] .nav-hint-bubble__close:hover,
+:root[data-theme="light"] .nav-hint-bubble__close:active {
+  background: #D9E7E1;
+  color: #10231E;
 }
 
 /* Light Cards, Info Buttons, Badges & Buttons */
@@ -7577,8 +7859,18 @@ dialog.modal.modal--tour-preview {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  .ambient-orb, .hero-water-svg-full, .water-fish, .hero-tree-svg, .vapor-line, .fx-leaf, .fx-petal, .fx-firefly, .river-glint, .river-tip-halo, .river-node--final-done, .river-bin--done, .river-bin.is-catch, .branch-sap-shimmer, .branch-tip-halo, .branch-seed-node.is-node-pulse, .branch-leaf--alive .branch-leaf-bloom, .branch-leaf--alive .branch-leaf-sway, .branch-leaf--alive.is-rustle .branch-leaf-sway, .branch-particle, .equiv-cell--filled-bottle, .equiv-cell--filled-drop, .sp-part, .sp-bubble-1, .sp-bubble-2, .fx-species-bubble, .fx-vaquita-ripple, .fx-vaquita-drop, .eco-reed, .eco-lily, .eco-lake-bubble, .eco-current, .eco-fish-school, .eco-cloud, .eco-fern, .eco-sighting, .eco-sighting__inner, .eco-micro-bubble, .eco-micro-ripple, .eco-micro-shoal, .eco-micro-wave, .eco-micro-wave path, .eco-micro-flock, .eco-micro-bird, .eco-micro-veil, .eco-micro-leaf {
+  .ambient-orb, .hero-water-svg-full, .water-fish, .hero-tree-svg, .vapor-line, .fx-leaf, .fx-petal, .fx-firefly, .river-glint, .river-tip-halo, .river-node--final-done, .river-bin--done, .river-bin.is-catch, .branch-sap-shimmer, .branch-tip-halo, .branch-seed-node.is-node-pulse, .branch-leaf--alive .branch-leaf-bloom, .branch-leaf--alive .branch-leaf-sway, .branch-leaf--alive.is-rustle .branch-leaf-sway, .branch-particle, .equiv-cell--filled-bottle, .equiv-cell--filled-drop, .sp-part, .sp-bubble-1, .sp-bubble-2, .fx-species-bubble, .fx-vaquita-ripple, .fx-vaquita-drop, .eco-reed, .eco-lily, .eco-lake-bubble, .eco-current, .eco-fish-school, .eco-cloud, .eco-fern, .eco-sighting, .eco-sighting__inner, .eco-micro-bubble, .eco-micro-ripple, .eco-micro-shoal, .eco-micro-wave, .eco-micro-wave path, .eco-micro-flock, .eco-micro-bird, .eco-micro-veil, .eco-micro-leaf, .nav-plus-fab::after, .nav-fab-icon--bolt, .nav-tab--center.is-first-nudge .nav-plus-fab::after, .nav-tab--center.is-zap-burst .nav-plus-fab, .nav-tab--center.is-zap-burst .nav-plus-fab::after, .nav-hint-bubble {
     animation: none !important;
+  }
+  .nav-fab-icon--plus,
+  .nav-fab-icon--bolt {
+    transform: none !important;
+  }
+  .nav-tab--center[aria-current="page"] .nav-fab-icon--plus {
+    transform: none !important;
+  }
+  .nav-tab--center[aria-current="page"] .nav-fab-icon--bolt {
+    transform: none !important;
   }
   .eco-sighting-layer,
   .eco-micro-layer,

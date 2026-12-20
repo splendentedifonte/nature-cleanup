@@ -45,7 +45,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=51">
+  <link rel="stylesheet" href="./styles.css?v=52">
 </head>
 <body>
   <!-- Sfondo atmosferico botanico/lagunare -->
@@ -1063,8 +1063,34 @@
       </section>
     </main>
 
-    <!-- Barra di navigazione inferiore mobile-first (3 schede: Impatto | + | Mappa) -->
+    <!-- Barra di navigazione inferiore mobile-first (3 schede: Impatto | + / Rapida | Mappa) -->
     <nav class="bottom-nav" aria-label="Navigazione principale">
+      <!-- Fumetto discreto per utenti a 0 raccolte/segnalazioni (solo su Impatto o Mappa) -->
+      <div id="nav-hint-first" class="nav-hint-bubble nav-hint-bubble--first" role="status" hidden>
+        <button type="button" id="btn-nav-hint-first-go" class="nav-hint-bubble__action">
+          Registra il tuo primo rifiuto
+        </button>
+        <button type="button" id="btn-nav-hint-first-close" class="nav-hint-bubble__close" aria-label="Chiudi suggerimento">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Fumetto one-shot per scoprire l'Aggiunta rapida (solo su Nuova Raccolta, prima del 1° utilizzo) -->
+      <div id="nav-hint-quick" class="nav-hint-bubble nav-hint-bubble--quick" role="status" hidden>
+        <button type="button" id="btn-nav-hint-quick-go" class="nav-hint-bubble__action">
+          Tocca il fulmine per l’aggiunta rapida
+        </button>
+        <button type="button" id="btn-nav-hint-quick-close" class="nav-hint-bubble__close" aria-label="Chiudi suggerimento aggiunta rapida">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+
       <div class="bottom-nav__list bottom-nav__list--three">
         <button type="button" id="nav-btn-impact" class="nav-tab nav-tab--secondary" aria-current="false" data-view="impact">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1074,14 +1100,18 @@
           <span>Impatto</span>
         </button>
 
-        <button type="button" id="nav-btn-new" class="nav-tab nav-tab--center" aria-current="page" data-view="new" aria-label="Nuova raccolta o segnalazione">
+        <button type="button" id="nav-btn-new" class="nav-tab nav-tab--center" aria-current="page" data-view="new" aria-label="Aggiunta rapida">
           <span class="nav-plus-fab" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+            <svg class="nav-fab-icon nav-fab-icon--plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
               <line x1="12" y1="5" x2="12" y2="19"/>
               <line x1="5" y1="12" x2="19" y2="12"/>
             </svg>
+            <svg class="nav-fab-icon nav-fab-icon--bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M13 2.5 4.8 13.3h6.4L10.3 21.5 19.2 10.7h-6.4L13 2.5Z"/>
+            </svg>
           </span>
-          <span class="nav-tab__center-label">Nuova</span>
+          <span id="nav-center-rapid-label" class="nav-tab__rapid-label" aria-hidden="true">Rapida</span>
+          <span id="nav-center-sr-label" class="nav-tab__center-label">Aggiunta rapida</span>
         </button>
 
         <button type="button" id="nav-btn-map" class="nav-tab nav-tab--secondary" aria-current="false" data-view="map">
@@ -1703,6 +1733,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=51"></script>
+  <script type="module" src="./app.js?v=52"></script>
 </body>
 </html>
