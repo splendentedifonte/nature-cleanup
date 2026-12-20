@@ -6734,17 +6734,314 @@ dialog.modal.modal--tour-preview {
   color: #78350f;
 }
 
+/* ==========================================================================
+   Ramo Vivo / Rinsecchito SVG per "CO₂e evitata" (in coppia col Fiume)
+   ========================================================================== */
+
+:root {
+  --branch-dead-wood: #6b5e54;
+  --branch-dead-stroke: #4d423a;
+  --branch-dead-crack: rgba(26, 20, 16, 0.58);
+  --branch-dead-bud: #6f6257;
+  --branch-dead-bud-stroke: #463c35;
+  --branch-live-wood: #286a56;
+  --branch-live-stroke: #133d31;
+  --branch-sap-a: #10b981;
+  --branch-sap-b: #34d399;
+  --branch-sap-c: #a7f3d0;
+  --branch-leaf-0: #34d399;
+  --branch-leaf-1: #5eead4;
+  --branch-leaf-2: #4ade80;
+  --branch-leaf-3: #22c55e;
+  --branch-leaf-stroke: rgba(6, 36, 28, 0.62);
+  --branch-leaf-vein: rgba(236, 253, 245, 0.65);
+  --branch-particle-a: #a7f3d0;
+  --branch-particle-b: #fef3c7;
+  --branch-tick-todo: rgba(243, 240, 232, 0.28);
+  --branch-tick-done: #5eead4;
+}
+
+:root[data-theme="light"] {
+  --branch-dead-wood: #968779;
+  --branch-dead-stroke: #6f6155;
+  --branch-dead-crack: rgba(74, 60, 48, 0.48);
+  --branch-dead-bud: #918274;
+  --branch-dead-bud-stroke: #685b4f;
+  --branch-live-wood: #1f7a5c;
+  --branch-live-stroke: #134e3a;
+  --branch-sap-a: #059669;
+  --branch-sap-b: #10b981;
+  --branch-sap-c: #6ee7b7;
+  --branch-leaf-0: #16a34a;
+  --branch-leaf-1: #10b981;
+  --branch-leaf-2: #22c55e;
+  --branch-leaf-3: #0d9488;
+  --branch-leaf-stroke: rgba(15, 58, 43, 0.45);
+  --branch-leaf-vein: rgba(240, 253, 244, 0.78);
+  --branch-particle-a: #10b981;
+  --branch-particle-b: #d97706;
+  --branch-tick-todo: rgba(16, 35, 30, 0.24);
+  --branch-tick-done: #0f766e;
+}
+
+.branch-progress {
+  width: 100%;
+  margin-block: 0.18rem 0.1rem;
+  overflow: visible;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+.branch-svg {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 320 / 92;
+  display: block;
+  overflow: visible;
+}
+
+.branch-dead-bark {
+  fill: var(--branch-dead-wood);
+  stroke: var(--branch-dead-stroke);
+  stroke-width: 0.9;
+  stroke-linejoin: round;
+  opacity: 0.76;
+}
+
+.branch-dead-twig {
+  fill: none;
+  stroke: var(--branch-dead-wood);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.72;
+}
+
+.branch-dead-crack {
+  fill: none;
+  stroke: var(--branch-dead-crack);
+  stroke-width: 0.75;
+  stroke-linecap: round;
+}
+
+.branch-live-bark {
+  fill: var(--branch-live-wood);
+  stroke: var(--branch-live-stroke);
+  stroke-width: 0.9;
+  stroke-linejoin: round;
+}
+
+.branch-live-twig {
+  fill: none;
+  stroke: var(--branch-live-wood);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke-dashoffset 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.branch-live-twig-sap {
+  fill: none;
+  stroke: var(--branch-sap-b);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.85;
+  transition: stroke-dashoffset 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.branch-sap-vein {
+  fill: none;
+  stroke-width: 2.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 2.5px rgba(52, 211, 153, 0.55));
+  transition: stroke-dashoffset 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.branch-sap-shimmer {
+  fill: none;
+  stroke: var(--branch-sap-c);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-dasharray: 16 74;
+  opacity: 0.78;
+  animation: branchSapFlow 3.2s linear infinite;
+}
+
+@keyframes branchSapFlow {
+  from { stroke-dashoffset: 90; }
+  to { stroke-dashoffset: 0; }
+}
+
+.branch-seed-node {
+  fill: var(--branch-sap-b);
+  stroke: var(--branch-live-stroke);
+  stroke-width: 1;
+  transform-box: fill-box;
+  transform-origin: center;
+  filter: drop-shadow(0 0 3px rgba(52, 211, 153, 0.65));
+}
+
+.branch-seed-node.is-node-pulse {
+  animation: branchSeedBeat 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes branchSeedBeat {
+  0%   { transform: scale(1); filter: drop-shadow(0 0 3px rgba(52, 211, 153, 0.6)); }
+  40%  { transform: scale(1.65); filter: drop-shadow(0 0 9px rgba(167, 243, 208, 0.98)); }
+  100% { transform: scale(1); filter: drop-shadow(0 0 3px rgba(52, 211, 153, 0.6)); }
+}
+
+.branch-tip-halo {
+  fill: var(--branch-sap-b);
+  opacity: 0.36;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: branchTipPulse 2.1s ease-in-out infinite;
+}
+
+.branch-tip {
+  fill: var(--branch-sap-c);
+  filter: drop-shadow(0 0 4px rgba(52, 211, 153, 0.92));
+}
+
+@keyframes branchTipPulse {
+  0%, 100% { transform: scale(0.82); opacity: 0.42; }
+  50%      { transform: scale(1.38); opacity: 0.14; }
+}
+
+.branch-tick-line {
+  stroke: var(--branch-tick-todo);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+}
+
+.branch-tick-line--done {
+  stroke: var(--branch-tick-done);
+}
+
+.branch-label {
+  fill: var(--ink-muted);
+  font-size: 9px;
+  font-weight: 700;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.branch-label--done {
+  fill: var(--ink-primary);
+  font-weight: 800;
+}
+
+/* Foglie sbocciate vs gemme secche */
+.branch-leaf-anchor {
+  pointer-events: none;
+}
+
+.branch-leaf-bloom {
+  transform-origin: 0px 0px;
+}
+
+.branch-leaf--dead .branch-leaf-bloom {
+  transform: scale(0.28);
+  opacity: 0.78;
+}
+
+.branch-leaf--dead .branch-leaf-shape {
+  fill: var(--branch-dead-bud);
+  stroke: var(--branch-dead-bud-stroke);
+  stroke-width: 1.1;
+}
+
+.branch-leaf--dead .branch-leaf-vein {
+  opacity: 0;
+}
+
+.branch-leaf--alive .branch-leaf-bloom {
+  animation: branchLeafBloom 0.56s cubic-bezier(0.34, 1.56, 0.64, 1) var(--bloom-delay, 0ms) both;
+}
+
+.branch-leaf-sway {
+  transform-origin: 0px 0px;
+}
+
+.branch-leaf--alive .branch-leaf-sway {
+  animation: branchLeafSway var(--sway-dur, 4.2s) ease-in-out var(--sway-delay, 0s) infinite;
+}
+
+.branch-leaf--alive.is-rustle .branch-leaf-sway {
+  animation: branchLeafRustle 0.65s cubic-bezier(0.22, 1, 0.36, 1) var(--rustle-delay, 0ms);
+}
+
+.branch-leaf-shape {
+  stroke: var(--branch-leaf-stroke);
+  stroke-width: 0.65;
+  stroke-linejoin: round;
+}
+
+.branch-leaf--alive.branch-leaf--t0 .branch-leaf-shape { fill: var(--branch-leaf-0); }
+.branch-leaf--alive.branch-leaf--t1 .branch-leaf-shape { fill: var(--branch-leaf-1); }
+.branch-leaf--alive.branch-leaf--t2 .branch-leaf-shape { fill: var(--branch-leaf-2); }
+.branch-leaf--alive.branch-leaf--t3 .branch-leaf-shape { fill: var(--branch-leaf-3); }
+
+.branch-leaf-vein {
+  fill: none;
+  stroke: var(--branch-leaf-vein);
+  stroke-width: 0.6;
+  stroke-linecap: round;
+}
+
+@keyframes branchLeafBloom {
+  0%   { transform: scale(0.24); opacity: 0.45; }
+  68%  { transform: scale(1.16); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes branchLeafSway {
+  0%, 100% { transform: rotate(0deg); }
+  50%      { transform: rotate(var(--sway-deg, 4.5deg)); }
+}
+
+@keyframes branchLeafRustle {
+  0%   { transform: rotate(0deg) scale(1); }
+  28%  { transform: rotate(calc(var(--sway-deg, 5deg) * 2.4)) scale(1.12); }
+  62%  { transform: rotate(calc(var(--sway-deg, 5deg) * -1.5)) scale(1.04); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+
+/* Particelle naturali (solo parte viva) e impulso linfa al tap */
+.branch-particle {
+  pointer-events: none;
+  animation: branchParticleRise var(--bp-dur, 2.6s) ease-out forwards;
+}
+
+.branch-particle--a { fill: var(--branch-particle-a); }
+.branch-particle--b { fill: var(--branch-particle-b); }
+
+@keyframes branchParticleRise {
+  0%   { transform: translate(0px, 0px) scale(0.5); opacity: 0; }
+  18%  { opacity: 0.82; transform: translate(calc(var(--bp-dx, 4px) * 0.3), -4px) scale(1); }
+  75%  { opacity: 0.55; }
+  100% { transform: translate(var(--bp-dx, 4px), var(--bp-dy, -22px)) scale(0.35); opacity: 0; }
+}
+
+.branch-pulse-orb {
+  fill: #ecfdf5;
+  filter: drop-shadow(0 0 5px rgba(52, 211, 153, 0.95));
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  .ambient-orb, .hero-water-svg-full, .water-fish, .hero-tree-svg, .vapor-line, .fx-leaf, .fx-petal, .fx-firefly, .river-glint, .river-tip-halo, .river-node--final-done, .river-bin--done, .river-bin.is-catch, .equiv-cell--filled-bottle, .equiv-cell--filled-drop, .sp-part, .sp-bubble-1, .sp-bubble-2, .fx-species-bubble, .fx-vaquita-ripple, .fx-vaquita-drop, .eco-reed, .eco-lily, .eco-lake-bubble, .eco-current, .eco-fish-school, .eco-cloud, .eco-fern, .eco-sighting, .eco-sighting__inner, .eco-micro-bubble, .eco-micro-ripple, .eco-micro-shoal, .eco-micro-wave, .eco-micro-wave path, .eco-micro-flock, .eco-micro-bird, .eco-micro-veil, .eco-micro-leaf {
+  .ambient-orb, .hero-water-svg-full, .water-fish, .hero-tree-svg, .vapor-line, .fx-leaf, .fx-petal, .fx-firefly, .river-glint, .river-tip-halo, .river-node--final-done, .river-bin--done, .river-bin.is-catch, .branch-sap-shimmer, .branch-tip-halo, .branch-seed-node.is-node-pulse, .branch-leaf--alive .branch-leaf-bloom, .branch-leaf--alive .branch-leaf-sway, .branch-leaf--alive.is-rustle .branch-leaf-sway, .branch-particle, .equiv-cell--filled-bottle, .equiv-cell--filled-drop, .sp-part, .sp-bubble-1, .sp-bubble-2, .fx-species-bubble, .fx-vaquita-ripple, .fx-vaquita-drop, .eco-reed, .eco-lily, .eco-lake-bubble, .eco-current, .eco-fish-school, .eco-cloud, .eco-fern, .eco-sighting, .eco-sighting__inner, .eco-micro-bubble, .eco-micro-ripple, .eco-micro-shoal, .eco-micro-wave, .eco-micro-wave path, .eco-micro-flock, .eco-micro-bird, .eco-micro-veil, .eco-micro-leaf {
     animation: none !important;
   }
   .eco-sighting-layer,
-  .eco-micro-layer {
+  .eco-micro-layer,
+  .branch-particles-layer {
     display: none !important;
   }
 }

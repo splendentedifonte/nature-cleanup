@@ -3702,7 +3702,7 @@ const IMPACT_INFO_CONTENT = {
     title: 'La mia impronta',
     paragraphs: [
       'È la tua area privata, mai visibile agli altri utenti. Rispondendo a poche domande in 1 minuto stimi la tua impronta annuale di CO₂e (inclusi +1.800 kg medi per beni, servizi e infrastrutture) e l’indice convenzionale di impronta idrica grigia.',
-      'Le due tracce sono indipendenti: il <strong>fiume</strong> misura l’avanzamento sull’<strong>acqua grigia protetta</strong>, mentre la barra dedicata sotto misura la <strong>CO₂e evitata</strong> rispetto al livello scelto nelle Impostazioni (Easy, Medium, Hard o Hardcore). Tocca il fiume per una piccola sorpresa.'
+      'Le due tracce sono indipendenti: il <strong>fiume</strong> misura l’avanzamento sull’<strong>acqua grigia protetta</strong>, mentre il <strong>ramo vivo</strong> sotto misura la <strong>CO₂e evitata</strong> rispetto al livello scelto nelle Impostazioni (Easy, Medium, Hard o Hardcore). Tocca il fiume o il ramo per una piccola sorpresa.'
     ]
   },
   equiv: {
@@ -5791,18 +5791,25 @@ function renderVisualEquivalences(stats) {
 }
 
 /* ==========================================================================
-   Organic Irregular Winding River + Cracked Bottle to Trash Bin Easter Egg
+   Organic Irregular Winding River + Cigarette Butt to Trash Bin Easter Egg
    ========================================================================== */
 
 // Corso d'acqua naturale asimmetrico: tratto iniziale teso -> doppia ansa stretta -> meandro ampio lento -> curva finale verso la foce
 const RIVER_PATH_D = 'M 14 28 C 38 26, 56 29, 76 26 C 92 23, 98 46, 114 48 C 129 50, 132 22, 150 20 C 178 17, 186 64, 224 62 C 250 61, 260 36, 282 32 C 292 30, 299 34, 306 38';
 const RIVER_MILESTONES = [25, 50, 75, 100];
 
-const SVG_RIVER_CRACKED_BOTTLE =
-  '<path d="M -8 -3.4 L 2.1 -3.4 L 4.4 -1.7 L 7.8 -1.7 L 7.8 1.7 L 4.4 1.7 L 2.1 3.4 L -8 3.4 C -9 3.4 -9.5 2.7 -9.5 1.7 L -9.5 -1.7 C -9.5 -2.7 -9 -3.4 -8 -3.4 Z" fill="rgba(167, 243, 208, 0.9)" stroke="#081e22" stroke-width="1" stroke-linejoin="round"/>' +
-  '<path d="M -6.8 -1.6 L 1.2 -1.6" stroke="#f8fafc" stroke-width="0.85" stroke-linecap="round" opacity="0.62"/>' +
-  '<rect x="7.5" y="-2" width="1.9" height="4" rx="0.55" fill="#7dd3fc" stroke="#081e22" stroke-width="0.7"/>' +
-  '<path d="M -2.6 -3.3 L -1.1 -0.6 L -3 0.9 L -0.8 3.3 M -1.1 -0.6 L 1.4 0.35" stroke="#081e22" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" fill="none"/>';
+// Mozzicone di sigaretta stilizzato: filtro ocra/arancione + cilindretto carta chiaro leggermente stropicciato + piccola punta scura di cenere
+const SVG_RIVER_CIGARETTE_BUTT =
+  '<rect x="-10" y="-2.5" width="7.2" height="5" rx="1.2" fill="#de8a38" stroke="#2c1a0e" stroke-width="0.85"/>' +
+  '<circle cx="-8.2" cy="-0.8" r="0.5" fill="#9c4c14" opacity="0.72"/>' +
+  '<circle cx="-6.3" cy="1" r="0.55" fill="#9c4c14" opacity="0.68"/>' +
+  '<circle cx="-4.8" cy="-0.9" r="0.45" fill="#9c4c14" opacity="0.7"/>' +
+  '<line x1="-2.9" y1="-2.4" x2="-2.9" y2="2.4" stroke="#f5c97a" stroke-width="0.75"/>' +
+  '<path d="M -2.8 -2.4 L 6.4 -2.2 L 7.1 0 L 6.3 2.3 L -2.8 2.4 Z" fill="#f2ede1" stroke="#2c2a26" stroke-width="0.82" stroke-linejoin="round"/>' +
+  '<path d="M 0.2 -2.2 L 1.2 0.2 L 0.5 2.2 M 3.5 -2.1 L 4.3 0.7" stroke="#c8beab" stroke-width="0.7" stroke-linecap="round" fill="none"/>' +
+  '<path d="M 6.1 -2.2 L 8.9 -1.9 L 9.8 -0.5 L 9.1 1.4 L 6.1 2.2 L 6.8 0.1 Z" fill="#3a3d42" stroke="#1e2024" stroke-width="0.78" stroke-linejoin="round"/>' +
+  '<circle cx="8" cy="-0.4" r="0.55" fill="#7c828c"/>' +
+  '<circle cx="7.4" cy="0.9" r="0.45" fill="#646a73"/>';
 
 function spawnRiverCelebration(containerEl, svgEndPt) {
   if (prefersReducedMotion() || !els.fxOverlay || !containerEl) return;
@@ -5877,7 +5884,7 @@ function launchRiverBottle(containerEl) {
   const ns = 'http://www.w3.org/2000/svg';
   const bottle = document.createElementNS(ns, 'g');
   bottle.setAttribute('class', 'river-bottle');
-  bottle.innerHTML = SVG_RIVER_CRACKED_BOTTLE;
+  bottle.innerHTML = SVG_RIVER_CIGARETTE_BUTT;
   svg.appendChild(bottle);
 
   const sailMs = Math.max(700, Math.round(targetDist * 6.8));
@@ -6091,6 +6098,435 @@ function renderRiverProgress(containerEl, rawPct, { idPrefix = 'fp', tone = 'tea
       }
     }
   }
+}
+
+/* ==========================================================================
+   Living / Withered Organic Branch SVG for "CO₂e evitata"
+   ========================================================================== */
+
+// Ramo principale organico e irregolare (monotono in X da 14 a 304, mai dritto né sinusoide)
+const BRANCH_PATH_D = 'M 14 54 C 42 56, 60 44, 88 46 C 118 48, 134 60, 166 54 C 198 48, 218 38, 250 43 C 274 47, 288 44, 304 40';
+const BRANCH_MILESTONES = [25, 50, 75, 100];
+
+// 4 rametti secondari sporgenti in posizioni asimmetriche (ancorati sul ramo principale)
+const BRANCH_TWIGS = [
+  { id: 't0', startPct: 16, endPct: 26, dx1: 11, dy1: -8, dx2: 24, dy2: -21, strokeW: 2.5 },
+  { id: 't1', startPct: 41, endPct: 51, dx1: 10, dy1: 8,  dx2: 23, dy2: 18,  strokeW: 2.3 },
+  { id: 't2', startPct: 64, endPct: 74, dx1: 10, dy1: -9, dx2: 21, dy2: -19, strokeW: 2.0 },
+  { id: 't3', startPct: 83, endPct: 91, dx1: 8,  dy1: 7,  dx2: 17, dy2: 14,  strokeW: 1.65 }
+];
+
+// 3 sagome foglia organiche (base al punto 0,0 -> crescita verso destra)
+const BRANCH_LEAF_SHAPES = [
+  {
+    blade: 'M 0 0 C 3 -4.6, 10.5 -4.4, 15 0 C 10.5 4.4, 3 4.6, 0 0 Z',
+    vein: 'M 1.4 0 Q 7.5 -0.4 13.4 0'
+  },
+  {
+    blade: 'M 0 0 C 2.5 -5.4, 9.2 -5.8, 13.8 -0.8 C 10 4.6, 3.2 4.8, 0 0 Z',
+    vein: 'M 1.2 0 Q 6.8 -0.8 12.2 -0.6'
+  },
+  {
+    blade: 'M 0 0 C 4 -3.6, 11.4 -3.2, 16.2 0.4 C 11.2 3.8, 4 4, 0 0 Z',
+    vein: 'M 1.4 0 Q 8 0.3 14.5 0.4'
+  }
+];
+
+// 16 foglie/germogli distribuiti in modo organico e irregolare su ramo principale e rametti secondari
+const BRANCH_LEAVES = [
+  { pct: 6,  host: 'main', angle: -52, scale: 0.88, shape: 0, tint: 0, sway: 4.5, dur: 4.1 },
+  { pct: 12, host: 'main', angle: 46,  scale: 0.94, shape: 1, tint: 1, sway: -4.2, dur: 4.6 },
+  { pct: 19, host: 't0', u: 0.52, angle: -82, scale: 0.84, shape: 2, tint: 2, sway: 5.2, dur: 3.8 },
+  { pct: 24, host: 't0', u: 0.96, angle: -34, scale: 1.06, shape: 0, tint: 3, sway: 4.0, dur: 4.4 },
+  { pct: 29, host: 'main', angle: 54,  scale: 1.02, shape: 1, tint: 0, sway: -4.8, dur: 3.9 },
+  { pct: 34, host: 'main', angle: -42, scale: 1.12, shape: 2, tint: 1, sway: 3.8, dur: 4.8 },
+  { pct: 40, host: 'main', angle: -58, scale: 0.86, shape: 0, tint: 2, sway: 4.6, dur: 4.2 },
+  { pct: 46, host: 't1', u: 0.54, angle: 74,  scale: 0.90, shape: 1, tint: 3, sway: -5.0, dur: 3.7 },
+  { pct: 51, host: 't1', u: 0.96, angle: 28,  scale: 1.04, shape: 2, tint: 0, sway: -3.9, dur: 4.5 },
+  { pct: 56, host: 'main', angle: -46, scale: 1.10, shape: 0, tint: 1, sway: 4.3, dur: 4.0 },
+  { pct: 62, host: 'main', angle: 48,  scale: 0.92, shape: 1, tint: 2, sway: -4.4, dur: 4.7 },
+  { pct: 68, host: 't2', u: 0.52, angle: -76, scale: 0.86, shape: 2, tint: 0, sway: 5.1, dur: 3.6 },
+  { pct: 73, host: 't2', u: 0.96, angle: -24, scale: 1.04, shape: 0, tint: 3, sway: 3.9, dur: 4.3 },
+  { pct: 79, host: 'main', angle: -40, scale: 0.98, shape: 1, tint: 1, sway: 4.7, dur: 4.4 },
+  { pct: 87, host: 't3', u: 0.92, angle: 34,  scale: 0.92, shape: 2, tint: 2, sway: -4.6, dur: 3.9 },
+  { pct: 95, host: 'main', angle: -18, scale: 1.08, shape: 0, tint: 3, sway: 4.2, dur: 4.2 }
+];
+
+const branchParticleTimers = new WeakMap();
+
+function ratioForBranchPct(pct) {
+  const clamped = Math.min(100, Math.max(0, Number(pct) || 0));
+  return 0.024 + (clamped / 100) * 0.976;
+}
+
+function buildTaperedBarkFromPath(pathEl, len) {
+  const steps = 42;
+  const upper = [];
+  const lower = [];
+  const cracks = [];
+
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps;
+    const d = len * u;
+    const p = pathEl.getPointAtLength(d);
+    const pPrev = pathEl.getPointAtLength(Math.max(0, d - 1.2));
+    const pNext = pathEl.getPointAtLength(Math.min(len, d + 1.2));
+    const tx = pNext.x - pPrev.x;
+    const ty = pNext.y - pPrev.y;
+    const mag = Math.hypot(tx, ty) || 1;
+    const nx = -ty / mag;
+    const ny = tx / mag;
+
+    // Assottigliamento naturale dalla base sinistra (5.4px) verso la punta destra (1.2px) con leggere irregolarità organiche
+    const knot = Math.sin(u * 23.5) * 0.35 + Math.cos(u * 13.2) * 0.25;
+    const halfW = Math.max(1.15, (5.4 * (1 - u * 0.77)) + knot * (1 - u * 0.6));
+    upper.push(`${(p.x + nx * halfW).toFixed(1)} ${(p.y + ny * halfW).toFixed(1)}`);
+    lower.unshift(`${(p.x - nx * halfW).toFixed(1)} ${(p.y - ny * halfW).toFixed(1)}`);
+
+    // Screpolature discrete nella corteccia secca
+    if (i > 2 && i < steps - 3 && i % 4 === 0) {
+      const side = (i % 8 === 0) ? 0.38 : -0.36;
+      const sx = p.x + nx * (halfW * side);
+      const sy = p.y + ny * (halfW * side);
+      const ex = sx + (tx / mag) * (7.5 - u * 3.5) + nx * (side * 1.1);
+      const ey = sy + (ty / mag) * (7.5 - u * 3.5) + ny * (side * 1.1);
+      cracks.push(`M ${sx.toFixed(1)} ${sy.toFixed(1)} L ${ex.toFixed(1)} ${ey.toFixed(1)}`);
+    }
+  }
+
+  return {
+    barkD: `M ${upper[0]} L ${upper.slice(1).join(' L ')} L ${lower.join(' L ')} Z`,
+    cracksD: cracks.join(' ')
+  };
+}
+
+function evalQuadPoint(p0, pc, p1, u) {
+  const inv = 1 - u;
+  return {
+    x: inv * inv * p0.x + 2 * inv * u * pc.x + u * u * p1.x,
+    y: inv * inv * p0.y + 2 * inv * u * pc.y + u * u * p1.y
+  };
+}
+
+function spawnBranchParticle(containerEl, { burst = false } = {}) {
+  if (prefersReducedMotion() || !containerEl || !containerEl.isConnected) return;
+  const pct = Number(containerEl.dataset.branchPct) || 0;
+  // Regola fondamentale: a 0% nessuna particella; particelle SOLO lungo la porzione viva [0%, pct%]
+  if (pct <= 0) return;
+  const svg = containerEl.querySelector('.branch-svg');
+  const mainPath = containerEl.querySelector('.branch-centerline');
+  const layer = containerEl.querySelector('.branch-particles-layer');
+  if (!svg || !mainPath || !layer || typeof mainPath.getTotalLength !== 'function') return;
+  if (!burst && layer.childElementCount >= 7) return;
+
+  const len = mainPath.getTotalLength();
+  if (len <= 0) return;
+  const liveRatio = ratioForBranchPct(pct);
+  const spawnU = Math.random() * liveRatio;
+  const pt = mainPath.getPointAtLength(len * spawnU);
+
+  const ns = 'http://www.w3.org/2000/svg';
+  const dot = document.createElementNS(ns, 'circle');
+  const r = (0.85 + Math.random() * 0.72).toFixed(2);
+  const tintCls = Math.random() < 0.65 ? 'branch-particle--a' : 'branch-particle--b';
+  const durMs = burst ? (1400 + Math.round(Math.random() * 700)) : (2100 + Math.round(Math.random() * 1100));
+  const dx = ((Math.random() - 0.45) * (burst ? 16 : 11)).toFixed(1);
+  const dy = (-(burst ? 18 : 13) - Math.random() * (burst ? 14 : 11)).toFixed(1);
+
+  dot.setAttribute('class', `branch-particle ${tintCls}`);
+  dot.setAttribute('cx', pt.x.toFixed(1));
+  dot.setAttribute('cy', (pt.y - 1.5 + (Math.random() - 0.5) * 4).toFixed(1));
+  dot.setAttribute('r', r);
+  dot.style.setProperty('--bp-dx', `${dx}px`);
+  dot.style.setProperty('--bp-dy', `${dy}px`);
+  dot.style.setProperty('--bp-dur', `${(durMs / 1000).toFixed(2)}s`);
+  layer.appendChild(dot);
+  window.setTimeout(() => dot.remove(), durMs + 120);
+}
+
+function syncBranchParticleLoop(containerEl, pct) {
+  const prevTimer = branchParticleTimers.get(containerEl);
+  if (prevTimer) {
+    window.clearInterval(prevTimer);
+    branchParticleTimers.delete(containerEl);
+  }
+  if (prefersReducedMotion() || pct <= 0) return;
+
+  // Piccolo avvio iniziale morbido + flusso continuo leggero solo sulla parte viva
+  window.setTimeout(() => spawnBranchParticle(containerEl), 350);
+  const timerId = window.setInterval(() => {
+    if (!containerEl.isConnected) {
+      window.clearInterval(timerId);
+      branchParticleTimers.delete(containerEl);
+      return;
+    }
+    if (containerEl.closest('[hidden]')) return;
+    spawnBranchParticle(containerEl);
+  }, 620);
+  branchParticleTimers.set(containerEl, timerId);
+}
+
+function triggerBranchSapPulse(containerEl) {
+  if (!containerEl) return;
+  soundFx.playTick();
+  const pct = Number(containerEl.dataset.branchPct) || 0;
+  const svg = containerEl.querySelector('.branch-svg');
+  if (!svg) return;
+
+  if (prefersReducedMotion()) return;
+
+  // A 0%: solo un piccolo battito luminoso sul nodo base, nessuna particella sulla zona secca
+  if (pct <= 0) {
+    const seed = svg.querySelector('.branch-seed-node');
+    if (seed) {
+      seed.classList.remove('is-node-pulse');
+      void seed.getBoundingClientRect();
+      seed.classList.add('is-node-pulse');
+      window.setTimeout(() => seed.classList.remove('is-node-pulse'), 720);
+    }
+    return;
+  }
+
+  const mainPath = svg.querySelector('.branch-centerline');
+  if (!mainPath || typeof mainPath.getTotalLength !== 'function') return;
+  const len = mainPath.getTotalLength();
+  if (len <= 0) return;
+
+  const liveRatio = ratioForBranchPct(pct);
+  const targetDist = len * liveRatio;
+
+  // Impulso di linfa luminoso dalla base (0%) fino alla punta raggiunta (pct%)
+  const prevOrb = svg.querySelector('.branch-pulse-orb');
+  if (prevOrb) prevOrb.remove();
+  const ns = 'http://www.w3.org/2000/svg';
+  const orb = document.createElementNS(ns, 'circle');
+  orb.setAttribute('class', 'branch-pulse-orb');
+  orb.setAttribute('r', '3.4');
+  svg.appendChild(orb);
+
+  const pulseMs = Math.max(420, Math.round(targetDist * 2.6));
+  const startTs = performance.now();
+  const tickPulse = (now) => {
+    if (!orb.isConnected) return;
+    const t = Math.min(1, (now - startTs) / pulseMs);
+    const ease = 1 - Math.pow(1 - t, 2.2);
+    const p = mainPath.getPointAtLength(targetDist * ease);
+    orb.setAttribute('cx', p.x.toFixed(1));
+    orb.setAttribute('cy', p.y.toFixed(1));
+    orb.style.opacity = String((t < 0.8 ? 0.95 : (1 - t) / 0.2).toFixed(2));
+    if (t < 1) window.requestAnimationFrame(tickPulse);
+    else orb.remove();
+  };
+  window.requestAnimationFrame(tickPulse);
+
+  // Piccola folata di particelle naturali esclusivamente lungo la porzione viva
+  for (let i = 0; i < 6; i++) {
+    window.setTimeout(() => spawnBranchParticle(containerEl, { burst: true }), i * 70);
+  }
+
+  // Lieve movimento/ondeggiamento delle foglie già sbocciate in sequenza con il passaggio della linfa
+  const aliveLeaves = svg.querySelectorAll('.branch-leaf--alive');
+  aliveLeaves.forEach((leafEl, idx) => {
+    leafEl.classList.remove('is-rustle');
+    void leafEl.getBoundingClientRect();
+    leafEl.style.setProperty('--rustle-delay', `${Math.min(480, idx * 34)}ms`);
+    leafEl.classList.add('is-rustle');
+    window.setTimeout(() => leafEl.classList.remove('is-rustle'), 1150);
+  });
+}
+
+function renderBranchProgress(containerEl, rawPct, { idPrefix = 'fp-co2' } = {}) {
+  if (!containerEl) return;
+  const pct = Number.isFinite(Number(rawPct)) ? Math.max(0, Number(rawPct)) : 0;
+  const clamped = Math.min(100, Math.round(pct));
+  const liveRatio = ratioForBranchPct(pct);
+
+  containerEl.setAttribute('aria-valuenow', String(clamped));
+  containerEl.dataset.branchPct = String(pct);
+  containerEl.tabIndex = 0;
+  if (!containerEl.getAttribute('aria-description')) {
+    containerEl.setAttribute('aria-description', 'Tocca per far scorrere un impulso di linfa nel ramo');
+  }
+
+  if (!containerEl.dataset.branchBound) {
+    containerEl.dataset.branchBound = '1';
+    containerEl.addEventListener('click', () => triggerBranchSapPulse(containerEl));
+    containerEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        triggerBranchSapPulse(containerEl);
+      }
+    });
+  }
+
+  const clipId = `branchLiveClip-${idPrefix}`;
+  const sapGradId = `branchSapGrad-${idPrefix}`;
+
+  // Fase 1: monta lo scheletro SVG con la centerline per calcolare coordinate esatte via getPointAtLength
+  containerEl.innerHTML = `
+    <svg class="branch-svg" viewBox="0 0 320 92" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <defs>
+        <linearGradient id="${sapGradId}" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="var(--branch-sap-a)"/>
+          <stop offset="55%" stop-color="var(--branch-sap-b)"/>
+          <stop offset="100%" stop-color="var(--branch-sap-c)"/>
+        </linearGradient>
+        <clipPath id="${clipId}">
+          <rect class="branch-live-clip-rect" x="0" y="0" width="22" height="92"/>
+        </clipPath>
+      </defs>
+      <path class="branch-centerline" d="${BRANCH_PATH_D}" fill="none" stroke="none"/>
+      <g class="branch-dead-layer"></g>
+      <g class="branch-live-layer" clip-path="url(#${clipId})"></g>
+      <g class="branch-live-twigs-layer"></g>
+      <path class="branch-sap-vein" d="${BRANCH_PATH_D}" stroke="url(#${sapGradId})"/>
+      <path class="branch-sap-shimmer-clip-path" d="${BRANCH_PATH_D}" fill="none" stroke="none"/>
+      <g class="branch-sap-shimmer-layer" clip-path="url(#${clipId})">
+        <path class="branch-sap-shimmer" d="${BRANCH_PATH_D}"/>
+      </g>
+      <g class="branch-leaves-layer"></g>
+      <g class="branch-milestones-layer"></g>
+      <g class="branch-nodes-layer"></g>
+      <g class="branch-particles-layer"></g>
+    </svg>
+  `;
+
+  const svg = containerEl.querySelector('.branch-svg');
+  const mainPath = svg?.querySelector('.branch-centerline');
+  if (!svg || !mainPath || typeof mainPath.getTotalLength !== 'function') return;
+
+  const len = mainPath.getTotalLength();
+  if (len <= 0) return;
+
+  const startPt = mainPath.getPointAtLength(0);
+  const tipPt = mainPath.getPointAtLength(len * liveRatio);
+
+  // Aggiorna clip-rect della parte viva fino all'esatto confine tipPt.x
+  const clipRect = svg.querySelector('.branch-live-clip-rect');
+  if (clipRect) {
+    clipRect.setAttribute('width', tipPt.x.toFixed(2));
+  }
+
+  // Costruisce corteccia rastremata + screpolature
+  const { barkD, cracksD } = buildTaperedBarkFromPath(mainPath, len);
+
+  // Calcola geometria dei 4 rametti secondari ancorati sul ramo principale
+  const twigGeoms = {};
+  const deadTwigMarkup = [];
+  const liveTwigMarkup = [];
+
+  for (const tw of BRANCH_TWIGS) {
+    const anchor = mainPath.getPointAtLength(len * ratioForBranchPct(tw.startPct));
+    const ctrl = { x: anchor.x + tw.dx1, y: anchor.y + tw.dy1 };
+    const end = { x: anchor.x + tw.dx2, y: anchor.y + tw.dy2 };
+    const d = `M ${anchor.x.toFixed(1)} ${anchor.y.toFixed(1)} Q ${ctrl.x.toFixed(1)} ${ctrl.y.toFixed(1)} ${end.x.toFixed(1)} ${end.y.toFixed(1)}`;
+    twigGeoms[tw.id] = { anchor, ctrl, end, d, ...tw };
+
+    deadTwigMarkup.push(
+      `<path class="branch-dead-twig" d="${d}" stroke-width="${tw.strokeW}"/>`
+    );
+
+    const twigProgress = pct <= tw.startPct
+      ? 0
+      : Math.min(1, (pct - tw.startPct) / Math.max(1, tw.endPct - tw.startPct));
+
+    if (twigProgress > 0) {
+      const approxTwigLen = Math.hypot(tw.dx2, tw.dy2) * 1.12;
+      const offset = (approxTwigLen * (1 - twigProgress)).toFixed(2);
+      liveTwigMarkup.push(
+        `<path class="branch-live-twig" d="${d}" stroke-width="${(tw.strokeW + 0.15).toFixed(2)}" stroke-dasharray="${approxTwigLen.toFixed(2)}" stroke-dashoffset="${offset}"/>` +
+        `<path class="branch-live-twig-sap" d="${d}" stroke-width="${Math.max(0.85, tw.strokeW * 0.42).toFixed(2)}" stroke-dasharray="${approxTwigLen.toFixed(2)}" stroke-dashoffset="${offset}"/>`
+      );
+    }
+  }
+
+  const deadLayer = svg.querySelector('.branch-dead-layer');
+  deadLayer.innerHTML =
+    `${deadTwigMarkup.join('')}` +
+    `<path class="branch-dead-bark" d="${barkD}"/>` +
+    `<path class="branch-dead-crack" d="${cracksD}"/>`;
+
+  const liveLayer = svg.querySelector('.branch-live-layer');
+  liveLayer.innerHTML = `<path class="branch-live-bark" d="${barkD}"/>`;
+
+  const liveTwigsLayer = svg.querySelector('.branch-live-twigs-layer');
+  liveTwigsLayer.innerHTML = liveTwigMarkup.join('');
+
+  // Vena centrale di linfa continua (stroke-dasharray/dashoffset preciso lungo BRANCH_PATH_D)
+  const sapVein = svg.querySelector('.branch-sap-vein');
+  if (sapVein) {
+    sapVein.setAttribute('stroke-dasharray', len.toFixed(2));
+    sapVein.setAttribute('stroke-dashoffset', (len * (1 - liveRatio)).toFixed(2));
+  }
+
+  const shimmerLayer = svg.querySelector('.branch-sap-shimmer-layer');
+  if (shimmerLayer) {
+    shimmerLayer.style.display = pct > 0 ? '' : 'none';
+  }
+
+  // 16 foglie / gemme irregolari
+  const leavesLayer = svg.querySelector('.branch-leaves-layer');
+  const leafMarkup = BRANCH_LEAVES.map((lf, idx) => {
+    let pt;
+    if (lf.host === 'main') {
+      pt = mainPath.getPointAtLength(len * ratioForBranchPct(lf.pct));
+    } else {
+      const tg = twigGeoms[lf.host];
+      pt = evalQuadPoint(tg.anchor, tg.ctrl, tg.end, lf.u || 0.9);
+    }
+    const isAlive = pct >= lf.pct;
+    const shape = BRANCH_LEAF_SHAPES[lf.shape % BRANCH_LEAF_SHAPES.length];
+    const cls = `branch-leaf-anchor ${isAlive ? `branch-leaf--alive branch-leaf--t${lf.tint}` : 'branch-leaf--dead'}`;
+    const bloomDelay = `${Math.min(480, idx * 28)}ms`;
+    const swayDelay = `${(-(idx * 0.43)).toFixed(2)}s`;
+
+    return `
+      <g class="${cls}" data-leaf-pct="${lf.pct}" transform="translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)}) rotate(${lf.angle}) scale(${lf.scale})" style="--bloom-delay:${bloomDelay};--sway-dur:${lf.dur}s;--sway-delay:${swayDelay};--sway-deg:${lf.sway}deg">
+        <g class="branch-leaf-bloom">
+          <g class="branch-leaf-sway">
+            <path class="branch-leaf-shape" d="${shape.blade}"/>
+            <path class="branch-leaf-vein" d="${shape.vein}"/>
+          </g>
+        </g>
+      </g>
+    `;
+  }).join('');
+  leavesLayer.innerHTML = leafMarkup;
+
+  // Tacche / etichette discrete (25%, 50%, 75%, 100%) coordinate allo stile del fiume
+  const milestonesLayer = svg.querySelector('.branch-milestones-layer');
+  const msMarkup = BRANCH_MILESTONES.map((mPct) => {
+    const mPt = mainPath.getPointAtLength(len * ratioForBranchPct(mPct));
+    const done = pct >= mPct;
+    const isEnd = mPct === 100;
+    const tx = isEnd ? Math.min(314, mPt.x + 4) : mPt.x;
+    const anchor = isEnd ? 'end' : 'middle';
+    const tickY1 = Math.min(73, mPt.y + 8);
+    const tickY2 = Math.min(77, tickY1 + 4.5);
+    return `
+      <line class="branch-tick-line ${done ? 'branch-tick-line--done' : ''}" x1="${mPt.x.toFixed(1)}" y1="${tickY1.toFixed(1)}" x2="${mPt.x.toFixed(1)}" y2="${tickY2.toFixed(1)}"/>
+      <text class="branch-label ${done ? 'branch-label--done' : ''}" x="${tx.toFixed(1)}" y="88" text-anchor="${anchor}">${mPct}%</text>
+    `;
+  }).join('');
+  milestonesLayer.innerHTML = msMarkup;
+
+  // Nodo seme base a sinistra + punta di crescita luminosa (quando pct > 0 e < 100)
+  const nodesLayer = svg.querySelector('.branch-nodes-layer');
+  const seedRadius = pct === 0 ? 3.8 : 3.2;
+  let nodesHtml = `<circle class="branch-seed-node" cx="${startPt.x.toFixed(1)}" cy="${startPt.y.toFixed(1)}" r="${seedRadius}"/>`;
+  if (pct > 0 && pct < 100) {
+    nodesHtml +=
+      `<circle class="branch-tip-halo" cx="${tipPt.x.toFixed(1)}" cy="${tipPt.y.toFixed(1)}" r="6.8"/>` +
+      `<circle class="branch-tip" cx="${tipPt.x.toFixed(1)}" cy="${tipPt.y.toFixed(1)}" r="2.7"/>`;
+  } else if (pct >= 100) {
+    nodesHtml +=
+      `<circle class="branch-tip-halo" cx="${tipPt.x.toFixed(1)}" cy="${tipPt.y.toFixed(1)}" r="6.2"/>` +
+      `<circle class="branch-tip" cx="${tipPt.x.toFixed(1)}" cy="${tipPt.y.toFixed(1)}" r="2.5"/>`;
+  }
+  nodesLayer.innerHTML = nodesHtml;
+
+  // Avvia/ferma il flusso continuo di particelle naturali esclusivamente lungo la parte viva
+  syncBranchParticleLoop(containerEl, pct);
 }
 
 function setLinearProgressBar(barEl, rawPct, { minVisualPct = 0 } = {}) {
@@ -7220,7 +7656,7 @@ function renderPersonalFootprintCard() {
   if (els.footprintCo2TargetSub) {
     els.footprintCo2TargetSub.textContent = `${formatCo2Smart(yearStats.avoidedCo2Kg)} su ${formatTonnesOrKgCo2(targetCo2Kg)}`;
   }
-  setLinearProgressBar(els.footprintCo2ProgressBar, co2RawPct, { minVisualPct: 7 });
+  renderBranchProgress(els.footprintCo2ProgressBar, co2RawPct, { idPrefix: 'fp-co2' });
 
   if (els.footprintHardcoreNote) {
     els.footprintHardcoreNote.hidden = target.key !== 'hardcore';
