@@ -103,6 +103,7 @@ html {
   scroll-padding-top: 72px;
   background-color: var(--bg-deep);
   scrollbar-gutter: stable;
+  overflow-x: clip;
 }
 
 body {
@@ -1157,6 +1158,17 @@ input[type="datetime-local"] {
   border-color: var(--accent-amber);
   color: var(--ink-on-accent);
   box-shadow: 0 2px 10px rgba(15, 27, 24, 0.35);
+}
+
+@media (max-width: 420px) {
+  .time-filter-bar[data-time-scope] {
+    gap: 0.28rem;
+  }
+
+  .time-chip {
+    padding: 0.28rem 0.6rem;
+    font-size: 0.75rem;
+  }
 }
 
 /* Contextual Year Picker (shown smoothly below time bar when "Anno" is active) */
@@ -6696,7 +6708,12 @@ dialog.modal.modal--tour-preview {
   color: var(--ink-muted);
 }
 
-.footprint-progress-box--co2 {
+.footprint-progress-box--first {
+  margin-top: 0.35rem;
+  padding-top: 0.65rem;
+}
+
+.footprint-progress-box--water {
   margin-top: 0.35rem;
   padding-top: 0.7rem;
 }
@@ -6705,15 +6722,59 @@ dialog.modal.modal--tour-preview {
   color: var(--brand-primary);
 }
 
-.footprint-hardcore-note {
-  margin: 0.55rem 0 0;
-  padding: 0.55rem 0.72rem;
+.footprint-progress-pct--water {
+  color: var(--sem-water);
+}
+
+.onboarding-notice {
+  margin: 0 0 0.7rem;
+  padding: 0.65rem 0.8rem;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--sem-warning-border);
-  background: var(--sem-warning-soft);
+  border: 1px solid var(--brand-border);
+  background: var(--brand-soft);
+  color: var(--ink-primary);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  font-weight: 600;
+}
+
+.modal--onboarding-welcome {
+  max-width: 400px;
+}
+
+.onboarding-welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.75rem;
+  padding: 0.35rem 0.15rem 0.1rem;
+}
+
+.onboarding-welcome__badge {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-border);
+}
+
+.onboarding-welcome__title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--ink-primary);
+}
+
+.onboarding-welcome__text {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
   color: var(--ink-secondary);
-  font-size: 0.74rem;
-  line-height: 1.42;
 }
 
 .bag-plausibility-warn {
@@ -6727,11 +6788,16 @@ dialog.modal.modal--tour-preview {
   line-height: 1.4;
 }
 
-:root[data-theme="light"] .footprint-hardcore-note,
 :root[data-theme="light"] .bag-plausibility-warn {
   background: rgba(217, 119, 6, 0.08);
   border-color: rgba(217, 119, 6, 0.32);
   color: #78350f;
+}
+
+:root[data-theme="light"] .onboarding-notice {
+  background: rgba(22, 143, 114, 0.09);
+  border-color: rgba(22, 143, 114, 0.28);
+  color: #10231e;
 }
 
 /* ==========================================================================

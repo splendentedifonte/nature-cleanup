@@ -45,7 +45,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=49">
+  <link rel="stylesheet" href="./styles.css?v=50">
 </head>
 <body>
   <!-- Sfondo atmosferico botanico/lagunare -->
@@ -845,29 +845,25 @@
             </p>
           </div>
 
-          <!-- Due tracce indipendenti: 1) Fiume Acqua grigia protetta  2) Indicatore separato CO₂e evitata -->
+          <!-- Due tracce indipendenti: 1) Ramo CO₂e evitata  2) Fiume Acqua grigia -->
           <div id="footprint-tracks-wrap" class="footprint-tracks-wrap">
-            <div class="footprint-progress-box">
-              <div class="footprint-progress-head">
-                <span id="footprint-progress-label" class="footprint-progress-label">Acqua grigia · Easy</span>
-                <strong id="footprint-progress-pct" class="footprint-progress-pct tnum">0%</strong>
-              </div>
-              <p id="footprint-water-target-sub" class="footprint-track-sub tnum">0 L su 10k L</p>
-              <div class="river-progress" role="progressbar" id="footprint-progress-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="footprint-progress-label"></div>
-            </div>
-
-            <div class="footprint-progress-box footprint-progress-box--co2">
+            <div class="footprint-progress-box footprint-progress-box--first">
               <div class="footprint-progress-head">
                 <span id="footprint-co2-progress-label" class="footprint-progress-label">CO₂e evitata · Easy</span>
                 <strong id="footprint-co2-progress-pct" class="footprint-progress-pct footprint-progress-pct--co2 tnum">0%</strong>
               </div>
-              <p id="footprint-co2-target-sub" class="footprint-track-sub tnum">0 kg su 35 kg CO₂e</p>
+              <p id="footprint-co2-target-sub" class="footprint-track-sub tnum">0 kg CO₂e su 35 kg CO₂e</p>
               <div class="branch-progress" role="progressbar" id="footprint-co2-progress-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="footprint-co2-progress-label"></div>
             </div>
 
-            <p id="footprint-hardcore-note" class="footprint-hardcore-note" hidden>
-              Nota Hardcore (100% CO₂e): compensare il 100% della propria impronta di carbonio da soli raccogliendo rifiuti è un metro di paragone sullo stile di vita, non un traguardo ordinario da solo.
-            </p>
+            <div class="footprint-progress-box footprint-progress-box--water">
+              <div class="footprint-progress-head">
+                <span id="footprint-progress-label" class="footprint-progress-label">Acqua grigia · Easy</span>
+                <strong id="footprint-progress-pct" class="footprint-progress-pct footprint-progress-pct--water tnum">0%</strong>
+              </div>
+              <p id="footprint-water-target-sub" class="footprint-track-sub tnum">~0 L su ~10k L</p>
+              <div class="river-progress" role="progressbar" id="footprint-progress-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="footprint-progress-label"></div>
+            </div>
           </div>
 
           <div id="footprint-details-wrap" hidden>
@@ -927,13 +923,6 @@
               <span class="ai-balance-label">Acqua di raffreddamento/processo</span>
               <span id="impact-bal-avoided" class="ai-balance-val tnum">0 mL</span>
             </div>
-            <div class="ai-balance-row ai-balance-row--net">
-              <span class="ai-balance-label">Confronto auto</span>
-              <strong id="impact-bal-net" class="ai-balance-val tnum">0 g CO₂e ≈ 0 m in auto</strong>
-            </div>
-            <p class="ai-info-footnote">
-              Stima orientativa prudenziale tarata su analisi con foto. Non viene sottratta dai totali né dalle barre di avanzamento; l'acqua indicata è di raffreddamento/processo (non acqua grigia protetta).
-            </p>
           </div>
         </div>
 
@@ -989,27 +978,23 @@
                 </button>
               </div>
             </div>
-            <div class="group-goals-stack">
-              <div class="group-goal-item">
-                <div class="group-goal-item__head">
-                  <span class="group-goal-item__label">Compensazione CO₂e</span>
-                  <strong id="community-goal-kg-pct" class="footprint-progress-pct tnum">0%</strong>
+            <div class="footprint-tracks-wrap">
+              <div class="footprint-progress-box footprint-progress-box--first">
+                <div class="footprint-progress-head">
+                  <span id="community-goal-kg-label" class="footprint-progress-label">CO₂e evitata · Community</span>
+                  <strong id="community-goal-kg-pct" class="footprint-progress-pct footprint-progress-pct--co2 tnum">0%</strong>
                 </div>
-                <div class="linear-progress" role="progressbar" id="community-goal-kg-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Obiettivo CO₂e Community">
-                  <div class="linear-progress__fill linear-progress__fill--teal" style="width: 0%;"></div>
-                </div>
-                <p id="community-goal-kg-sub" class="group-goal-item__sub tnum"></p>
+                <p id="community-goal-kg-sub" class="footprint-track-sub tnum">0 kg CO₂e su 105 kg CO₂e</p>
+                <div class="branch-progress" role="progressbar" id="community-goal-kg-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="community-goal-kg-label"></div>
               </div>
 
-              <div class="group-goal-item">
-                <div class="group-goal-item__head">
-                  <span class="group-goal-item__label">Acqua protetta</span>
-                  <strong id="community-goal-water-pct" class="footprint-progress-pct tnum">0%</strong>
+              <div class="footprint-progress-box footprint-progress-box--water">
+                <div class="footprint-progress-head">
+                  <span id="community-goal-water-label" class="footprint-progress-label">Acqua grigia · Community</span>
+                  <strong id="community-goal-water-pct" class="footprint-progress-pct footprint-progress-pct--water tnum">0%</strong>
                 </div>
-                <div class="linear-progress" role="progressbar" id="community-goal-water-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Obiettivo acqua Community">
-                  <div class="linear-progress__fill linear-progress__fill--water" style="width: 0%;"></div>
-                </div>
-                <p id="community-goal-water-sub" class="group-goal-item__sub tnum"></p>
+                <p id="community-goal-water-sub" class="footprint-track-sub tnum">~0 L su ~30k L</p>
+                <div class="river-progress" role="progressbar" id="community-goal-water-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="community-goal-water-label"></div>
               </div>
             </div>
           </div>
@@ -1446,6 +1431,10 @@
       <button type="button" id="btn-close-footprint" class="icon-btn icon-btn--subtle" aria-label="Chiudi impronta">✕</button>
     </div>
 
+    <div id="footprint-onboarding-notice" class="onboarding-notice" role="status" hidden>
+      Stimiamo la tua impronta di partenza per tarare i tuoi obiettivi. Tranquillo: potrai modificarla in qualsiasi momento dalla scheda Impatto.
+    </div>
+
     <p class="field__hint" style="margin: 0 0 0.7rem;">
       🔒 Privata: visibile solo a te, mai in Community.
     </p>
@@ -1605,6 +1594,25 @@
     <div id="info-popover-body" class="info-popover__body"></div>
   </dialog>
 
+  <!-- Dialog onboarding Step A: Benvenuto personalizzato dopo registrazione -->
+  <dialog id="onboarding-welcome-dialog" class="modal modal--onboarding-welcome" aria-labelledby="onboarding-welcome-title">
+    <div class="onboarding-welcome">
+      <div class="onboarding-welcome__badge" aria-hidden="true">
+        <img src="./icon.svg" alt="" width="48" height="48">
+      </div>
+      <h2 id="onboarding-welcome-title" class="onboarding-welcome__title">Benvenuto in Natura Pulita!</h2>
+      <p class="onboarding-welcome__text">
+        Qui puoi registrare in pochi secondi i rifiuti che raccogli, segnalare i punti sporchi sulla mappa e seguire il tuo impatto su CO₂e e acqua grigia insieme alla Community.
+      </p>
+      <p class="onboarding-welcome__text">
+        Prima di iniziare, impostiamo insieme la tua impronta di partenza in meno di un minuto.
+      </p>
+      <button type="button" id="btn-onboarding-start" class="btn btn--primary btn--full">
+        Inizia
+      </button>
+    </div>
+  </dialog>
+
   <!-- Dialog introduttivo prima del Tour Guidato (Mission + 3 parametri) -->
   <dialog id="tour-intro-dialog" class="modal modal--tour-intro" aria-labelledby="tour-intro-title">
     <div class="modal__header">
@@ -1688,6 +1696,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=49"></script>
+  <script type="module" src="./app.js?v=50"></script>
 </body>
 </html>

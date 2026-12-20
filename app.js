@@ -62,13 +62,11 @@ const STORAGE_FOOTPRINT_CACHE_KEY = 'natura_pulita_footprint_cache_v1';
 const STORAGE_SOUNDS_KEY = 'natura_pulita_sounds_v1';
 const STORAGE_DIFFICULTY_KEY = 'natura_pulita_difficulty_v1';
 const STORAGE_THEME_KEY = 'np_theme';
+const STORAGE_ONBOARDING_KEY = 'natura_pulita_onboarding_v1';
 const THEME_META_COLORS = {
   dark: '#081e22',
   light: '#F3F7F5'
 };
-
-const HARDCORE_CHALLENGE_NOTE =
-  'Nota Hardcore (100% CO₂e): compensare il 100% della propria impronta di carbonio da soli raccogliendo rifiuti è un metro di paragone sullo stile di vita, non un traguardo ordinario da solo.';
 
 const DIFFICULTY_META = {
   easy: {
@@ -89,7 +87,7 @@ const DIFFICULTY_META = {
   hardcore: {
     ...IMPACT_CONFIG.CHALLENGE_LEVELS.levels.hardcore,
     shortSub: '100% CO₂ · 100% Acqua',
-    fact: `È il mammifero più trafficato al mondo, protetto dalle sue caratteristiche scaglie. ${HARDCORE_CHALLENGE_NOTE}`
+    fact: 'È il mammifero più trafficato al mondo, protetto dalle sue caratteristiche scaglie.'
   }
 };
 
@@ -291,6 +289,7 @@ const state = {
   footprintDialogTab: 'note', // 'note' | 'full'
   footprintPendingAiCalls: 0,
   isSavingFootprint: false,
+  footprintMandatoryOnboarding: false,
   activeView: 'new', // 'impact' | 'new' | 'map'
   impactScope: 'me', // 'me' | 'community'
   impactTimeFilter: 'all', // 'today' | 'week' | 'month' | 'year' | 'all'
@@ -529,7 +528,6 @@ const els = {
   impactBalAvoided: $('impact-bal-avoided'),
   impactBalAiLabel: $('impact-bal-ai-label'),
   impactBalAiCost: $('impact-bal-ai-cost'),
-  impactBalNet: $('impact-bal-net'),
   impactMeSlot: $('impact-me-slot'),
   impactCommunitySlot: $('impact-community-slot'),
 
@@ -568,7 +566,6 @@ const els = {
   footprintCo2ProgressPct: $('footprint-co2-progress-pct'),
   footprintCo2TargetSub: $('footprint-co2-target-sub'),
   footprintCo2ProgressBar: $('footprint-co2-progress-bar'),
-  footprintHardcoreNote: $('footprint-hardcore-note'),
   footprintDetailsWrap: $('footprint-details-wrap'),
   btnToggleFootprintDetails: $('btn-toggle-footprint-details'),
   footprintDetailsPanel: $('footprint-details-panel'),
@@ -577,6 +574,7 @@ const els = {
 
   footprintDialog: $('footprint-dialog'),
   footprintDialogTitle: $('footprint-dialog-title'),
+  footprintOnboardingNotice: $('footprint-onboarding-notice'),
   btnCloseFootprint: $('btn-close-footprint'),
   footprintDialogTabs: $('footprint-dialog-tabs'),
   tabFootprintNote: $('tab-footprint-note'),
@@ -608,9 +606,11 @@ const els = {
   // Slot Community (dentro Impatto)
   communityGoalsCard: $('community-goals-card'),
   communityGoalsScaleBadge: $('community-goals-scale-badge'),
+  communityGoalKgLabel: $('community-goal-kg-label'),
   communityGoalKgPct: $('community-goal-kg-pct'),
   communityGoalKgBar: $('community-goal-kg-bar'),
   communityGoalKgSub: $('community-goal-kg-sub'),
+  communityGoalWaterLabel: $('community-goal-water-label'),
   communityGoalWaterPct: $('community-goal-water-pct'),
   communityGoalWaterBar: $('community-goal-water-bar'),
   communityGoalWaterSub: $('community-goal-water-sub'),
@@ -688,6 +688,9 @@ const els = {
   resolveReportDialog: $('resolve-report-dialog'),
   resolveReportCollectorText: $('resolve-report-collector-text'),
   btnResolveClose: $('btn-resolve-close'),
+  onboardingWelcomeDialog: $('onboarding-welcome-dialog'),
+  onboardingWelcomeTitle: $('onboarding-welcome-title'),
+  btnOnboardingStart: $('btn-onboarding-start'),
   btnResolveLogCleanup: $('btn-resolve-log-cleanup'),
 
   logoutDialog: $('logout-dialog'),
@@ -2242,6 +2245,12 @@ async function refreshCleanups({ silent = false } = {}) {
     saveCachedCleanups(state.cleanups);
     saveCachedReports(state.reports);
     saveCachedFootprint(state.footprintProfile);
+    if (state.footprintProfile?.profilo) {
+      const pendingStep = getOnboardingStepForUser(state.auth.nome);
+      if (pendingStep && pendingStep !== 'done') {
+        setOnboardingStepForUser(state.auth.nome, 'done');
+      }
+    }
     updateOpenReportsBadge();
     renderActiveDataView();
     if (!silent) {
@@ -3702,7 +3711,7 @@ const IMPACT_INFO_CONTENT = {
     title: 'La mia impronta',
     paragraphs: [
       'È la tua area privata, mai visibile agli altri utenti. Rispondendo a poche domande in 1 minuto stimi la tua impronta annuale di CO₂e (inclusi +1.800 kg medi per beni, servizi e infrastrutture) e l’indice convenzionale di impronta idrica grigia.',
-      'Le due tracce sono indipendenti: il <strong>fiume</strong> misura l’avanzamento sull’<strong>acqua grigia protetta</strong>, mentre il <strong>ramo vivo</strong> sotto misura la <strong>CO₂e evitata</strong> rispetto al livello scelto nelle Impostazioni (Easy, Medium, Hard o Hardcore). Tocca il fiume o il ramo per una piccola sorpresa.'
+      'Le due tracce sono indipendenti: in alto il <strong>ramo vivo</strong> misura la <strong>CO₂e evitata</strong> e sotto il <strong>fiume</strong> misura l’<strong>acqua grigia protetta</strong> rispetto al livello scelto nelle Impostazioni (Easy, Medium, Hard o Hardcore). Tocca il ramo o il fiume per animarli.'
     ]
   },
   equiv: {
@@ -3715,14 +3724,14 @@ const IMPACT_INFO_CONTENT = {
   'ai-balance': {
     title: 'Impronta chiamate IA',
     paragraphs: [
-      'Stima orientativa prudenziale tarata su analisi con foto: 1,5 Wh di energia, 0,75 g CO₂e (≈ 4,4 m in auto a 0,17 kg/km) e 4,5 mL di acqua di raffreddamento/processo per singola chiamata.',
+      'Stima orientativa prudenziale tarata su analisi con foto: circa <strong>1,5 Wh</strong> di energia, <strong>0,75 g CO₂e</strong> (confronto auto: ≈ 4,4 m percorsi a 0,17 kg CO₂e/km) e <strong>4,5 mL</strong> di acqua di raffreddamento/processo per singola chiamata.',
       'Questo riquadro è puramente informativo: il costo IA non viene mai sottratto dai tuoi totali né dalle barre di avanzamento, e l’acqua di raffreddamento è distinta dall’acqua grigia protetta.'
     ]
   },
   'community-goals': {
     title: 'Obiettivi della Community',
     paragraphs: [
-      'Mostra l’avanzamento collettivo di tutta la Community su due obiettivi separati: <strong>CO₂e evitata</strong> e <strong>Acqua grigia protetta</strong>.',
+      'Mostra l’avanzamento collettivo di tutta la Community sulle stesse due tracce indipendenti della tua impronta: in alto il <strong>ramo vivo</strong> per la <strong>CO₂e evitata</strong> e sotto il <strong>fiume</strong> per l’<strong>acqua grigia protetta</strong>. Toccali per animarli.',
       'L’obiettivo somma il tuo traguardo personale in modalità <strong>Medium</strong> più una quota fissa di riferimento per ogni altro membro registrato (100 kg CO₂e e 30.000 L acqua grigia per partecipante).'
     ]
   },
@@ -3898,7 +3907,7 @@ const TOUR_STEPS = [
     fixed: true,
     round: true,
     title: 'Aggiunta rapida al volo',
-    body: 'Se sei già in Nuova Raccolta, tocca di nuovo + per aprire l’Aggiunta rapida: tocca più volte un rifiuto (mozziconi, bottiglie PET, lattine, cartaccia, ecc.) per contarli e salva al volo.'
+    body: 'Se sei già in Nuova Raccolta, tocca di nuovo + per aprire l’Aggiunta rapida: tocca più volte un rifiuto (mozziconi, bottiglia PET, lattina alluminio, cartaccia, ecc.) per contarli, premi × per azzerare una singola voce e tocca Salva.'
   },
   {
     page: 'Segnalazione',
@@ -3928,7 +3937,7 @@ const TOUR_STEPS = [
     spotlightMode: 'map-pin',
     navHighlight: '#nav-btn-map',
     title: 'Apri i pin',
-    body: 'Tocca un pin per leggere i dettagli. Se vai a pulire una segnalazione aperta, da lì puoi segnarla come risolta.'
+    body: 'Tocca un pin per leggere i dettagli: puoi segnare come risolta una segnalazione aperta oppure premere Elimina su quelle create da te.'
   },
 
   // SEZIONE D — Impatto e Impronta (tab Impatto)
@@ -3939,7 +3948,7 @@ const TOUR_STEPS = [
     selector: '#impact-scope-toggle',
     navHighlight: '#nav-btn-impact',
     title: 'Io o Community',
-    body: 'Passa in un tocco dai tuoi risultati personali a quelli sommati di tutti i partecipanti.'
+    body: 'Passa in un tocco dai tuoi risultati personali a quelli della Community, con le stesse barre animate su ramo CO₂e e fiume acqua grigia.'
   },
   {
     page: 'Impatto',
@@ -3961,11 +3970,11 @@ const TOUR_STEPS = [
     selector: '#personal-footprint-card',
     fullCard: true,
     navHighlight: '#nav-btn-impact',
-    title: 'La tua impronta e le due tracce',
+    title: 'La tua impronta: Ramo e Fiume',
     body: () => {
       const hasProfile = Boolean(state.footprintProfile?.profilo);
       const btnLabel = hasProfile ? 'Aggiorna impronta' : 'Calcola la mia impronta';
-      return `Premi "${btnLabel}" per personalizzare la tua impronta annuale: il fiume segue l’acqua grigia protetta e la barra sotto segue la CO₂e evitata in modo indipendente.`;
+      return `Qui segui due obiettivi indipendenti, presenti anche in Community: il ramo vivo in alto per la CO₂e evitata e il fiume sotto per l’acqua grigia protetta. Toccali per animarli (impulso di linfa e mozzicone verso il cestino) e premi "${btnLabel}" quando vuoi aggiornare il tuo profilo.`;
     }
   },
   {
@@ -4365,7 +4374,9 @@ function renderAiInfoPanel({
   const metersStr = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 0, maximumFractionDigits: ai.carMeters < 10 ? 1 : 0 }).format(ai.carMeters);
 
   if (aiLabelEl) {
-    aiLabelEl.textContent = `Energia & CO₂e (${formatInt(calls)} ${callWord})`;
+    aiLabelEl.textContent = badgeEl
+      ? 'Energia & CO₂e'
+      : `Energia & CO₂e (${formatInt(calls)} ${callWord})`;
   }
   if (aiCostEl) {
     aiCostEl.textContent = calls === 0
@@ -6529,18 +6540,6 @@ function renderBranchProgress(containerEl, rawPct, { idPrefix = 'fp-co2' } = {})
   syncBranchParticleLoop(containerEl, pct);
 }
 
-function setLinearProgressBar(barEl, rawPct, { minVisualPct = 0 } = {}) {
-  if (!barEl) return;
-  const numPct = Number.isFinite(Number(rawPct)) ? Math.max(0, Number(rawPct)) : 0;
-  const ariaVal = Math.min(100, Math.round(numPct));
-  const visualPct = Math.max(minVisualPct, Math.min(100, numPct));
-  barEl.setAttribute('aria-valuenow', String(ariaVal));
-  const fill = barEl.querySelector('.linear-progress__fill');
-  if (fill) {
-    fill.style.width = `${visualPct.toFixed(1)}%`;
-  }
-}
-
 function renderCommunityGoalsCard(stats) {
   const { memberCount, co2Kg: groupCo2Goal, waterLiters: groupWaterGoal } = getCommunityMediumGoals();
   const avoidedCo2 = Math.max(0, Number(stats.totalCo2) || 0);
@@ -6552,18 +6551,28 @@ function renderCommunityGoalsCard(stats) {
   const waterRawPct = (protectedWater / Math.max(1, groupWaterGoal)) * 100;
   const waterLabelPct = Math.max(0, Math.round(waterRawPct));
 
+  const displayYear = state.impactTimeFilter === 'year'
+    ? state.impactSelectedYear
+    : getCurrentCalendarYear();
+
   const membersWord = memberCount === 1 ? 'iscritto' : 'iscritti';
   els.communityGoalsScaleBadge.textContent = `${memberCount} ${membersWord}`;
 
+  // 1) CO₂e evitata (in alto — Ramo vivo/rinsecchito speculare a "La mia impronta")
+  if (els.communityGoalKgLabel) {
+    els.communityGoalKgLabel.textContent = `CO₂e evitata · Community (${displayYear})`;
+  }
   els.communityGoalKgPct.textContent = `${co2LabelPct}%`;
-  setLinearProgressBar(els.communityGoalKgBar, co2RawPct, { minVisualPct: 7 });
-  els.communityGoalKgSub.textContent =
-    `${formatCo2Delta(avoidedCo2, { smart: true })} · Obiettivo Community (${memberCount} ${membersWord}): ${formatTonnesOrKgCo2(groupCo2Goal)}`;
+  els.communityGoalKgSub.textContent = `${formatCo2Smart(avoidedCo2)} su ${formatTonnesOrKgCo2(groupCo2Goal)}`;
+  renderBranchProgress(els.communityGoalKgBar, co2RawPct, { idPrefix: 'community-co2' });
 
+  // 2) Acqua grigia (sotto — Fiume sinuoso speculare a "La mia impronta")
+  if (els.communityGoalWaterLabel) {
+    els.communityGoalWaterLabel.textContent = `Acqua grigia · Community (${displayYear})`;
+  }
   els.communityGoalWaterPct.textContent = `${waterLabelPct}%`;
-  setLinearProgressBar(els.communityGoalWaterBar, waterRawPct, { minVisualPct: 7 });
-  els.communityGoalWaterSub.textContent =
-    `~${formatWaterDisplay(protectedWater)} protetti · Obiettivo Community (${memberCount} ${membersWord}): ~${formatWaterDisplay(groupWaterGoal)}`;
+  els.communityGoalWaterSub.textContent = `~${formatWaterDisplay(protectedWater)} su ~${formatWaterDisplay(groupWaterGoal)}`;
+  renderRiverProgress(els.communityGoalWaterBar, waterRawPct, { idPrefix: 'community-water', tone: 'water' });
 
   const goalPeriodKey = state.impactTimeFilter === 'year'
     ? `year-${state.impactSelectedYear}`
@@ -6632,7 +6641,6 @@ function renderImpactView() {
     waterEl: els.impactBalAvoided,
     aiLabelEl: els.impactBalAiLabel,
     aiCostEl: els.impactBalAiCost,
-    carEl: els.impactBalNet,
     badgeEl: els.impactAiCallsBadge
   });
 
@@ -7640,13 +7648,8 @@ function renderPersonalFootprintCard() {
 
   renderFootprintSpeciesBadge(Math.min(100, Math.max(waterLabelPct, co2LabelPct)));
 
-  els.footprintProgressLabel.textContent = `Acqua grigia · ${target.label} (${displayYear})`;
-  els.footprintProgressPct.textContent = `${waterLabelPct}%`;
-  if (els.footprintWaterTargetSub) {
-    els.footprintWaterTargetSub.textContent = `~${formatWaterDisplay(yearStats.protectedWaterL)} su ~${formatWaterDisplay(targetWaterL)}`;
-  }
-  renderRiverProgress(els.footprintProgressBar, waterRawPct, { idPrefix: 'fp', tone: 'water' });
-
+  // Due tracce indipendenti:
+  // 1) In alto -> Ramo vivo/rinsecchito per CO₂e evitata
   if (els.footprintCo2ProgressLabel) {
     els.footprintCo2ProgressLabel.textContent = `CO₂e evitata · ${target.label} (${displayYear})`;
   }
@@ -7656,11 +7659,15 @@ function renderPersonalFootprintCard() {
   if (els.footprintCo2TargetSub) {
     els.footprintCo2TargetSub.textContent = `${formatCo2Smart(yearStats.avoidedCo2Kg)} su ${formatTonnesOrKgCo2(targetCo2Kg)}`;
   }
-  renderBranchProgress(els.footprintCo2ProgressBar, co2RawPct, { idPrefix: 'fp-co2' });
+  renderBranchProgress(els.footprintCo2ProgressBar, co2RawPct, { idPrefix: 'personal-co2' });
 
-  if (els.footprintHardcoreNote) {
-    els.footprintHardcoreNote.hidden = target.key !== 'hardcore';
+  // 2) Sotto -> Fiume sinuoso per Acqua grigia protetta
+  els.footprintProgressLabel.textContent = `Acqua grigia · ${target.label} (${displayYear})`;
+  els.footprintProgressPct.textContent = `${waterLabelPct}%`;
+  if (els.footprintWaterTargetSub) {
+    els.footprintWaterTargetSub.textContent = `~${formatWaterDisplay(yearStats.protectedWaterL)} su ~${formatWaterDisplay(targetWaterL)}`;
   }
+  renderRiverProgress(els.footprintProgressBar, waterRawPct, { idPrefix: 'personal-water', tone: 'water' });
 
   if (waterRawPct >= 100) {
     triggerGoalCelebrationOnce(`personal-water-${target.key}-${displayYear}`, els.personalFootprintCard);
@@ -7793,10 +7800,80 @@ function showClarifyQuestions(boxEl, listEl, questions) {
   boxEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
-function openFootprintDialog() {
+/* ==========================================================================
+   Onboarding Post-Registrazione (Step A: Benvenuto -> Step B: Impronta -> Step C: Tour)
+   ========================================================================== */
+
+function readOnboardingMap() {
+  try {
+    const raw = localStorage.getItem(STORAGE_ONBOARDING_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function getOnboardingStepForUser(nome) {
+  const key = String(nome || '').trim().toLowerCase();
+  if (!key) return null;
+  const map = readOnboardingMap();
+  return map[key] || null;
+}
+
+function setOnboardingStepForUser(nome, step) {
+  const key = String(nome || '').trim().toLowerCase();
+  if (!key) return;
+  try {
+    const map = readOnboardingMap();
+    if (!step) {
+      delete map[key];
+    } else {
+      map[key] = step;
+    }
+    localStorage.setItem(STORAGE_ONBOARDING_KEY, JSON.stringify(map));
+  } catch {
+    // Storage non disponibile
+  }
+}
+
+function openOnboardingWelcome() {
+  if (!state.auth || !els.onboardingWelcomeDialog) return;
+  const userName = String(state.auth.nome || '').trim();
+  if (els.onboardingWelcomeTitle) {
+    els.onboardingWelcomeTitle.textContent = userName
+      ? `Benvenuto in Natura Pulita, ${userName}!`
+      : 'Benvenuto in Natura Pulita!';
+  }
+  if (!els.onboardingWelcomeDialog.open) {
+    els.onboardingWelcomeDialog.showModal();
+  }
+  syncScrollLock();
+}
+
+function resumeOnboardingIfPending() {
+  if (!state.auth || state.tourActive) return;
+  const step = getOnboardingStepForUser(state.auth.nome);
+  if (step !== 'welcome' && step !== 'footprint') return;
+  // Se l'impronta è già stata salvata (es. su un altro dispositivo), non bloccare mai l'utente
+  if (state.footprintProfile?.profilo) {
+    setOnboardingStepForUser(state.auth.nome, 'done');
+    return;
+  }
+  if (els.onboardingWelcomeDialog?.open || els.footprintDialog?.open) return;
+  if (step === 'welcome') {
+    openOnboardingWelcome();
+  } else if (step === 'footprint') {
+    openFootprintDialog({ mandatory: true });
+  }
+}
+
+function openFootprintDialog({ mandatory = false } = {}) {
   if (!state.auth) return;
+  const isMandatory = mandatory === true;
   const hasProfile = Boolean(state.footprintProfile?.profilo);
   state.footprintPendingAiCalls = 0;
+  state.footprintMandatoryOnboarding = isMandatory;
 
   hideFootprintClarifyBoxes();
   els.footprintFullFeedback.hidden = true;
@@ -7804,15 +7881,24 @@ function openFootprintDialog() {
   els.fieldFootprintNote.value = '';
   populateFootprintFullFormFromProfile(state.footprintProfile);
 
-  els.footprintDialogTitle.textContent = hasProfile
-    ? 'Aggiorna la tua impronta'
-    : 'Calcola la tua impronta';
+  if (els.btnCloseFootprint) {
+    els.btnCloseFootprint.hidden = isMandatory;
+  }
+  if (els.footprintOnboardingNotice) {
+    els.footprintOnboardingNotice.hidden = !isMandatory;
+  }
+  els.footprintDialog.classList.toggle('modal--mandatory-onboarding', isMandatory);
 
-  setFootprintDialogTab(hasProfile ? 'note' : 'full');
+  els.footprintDialogTitle.textContent = isMandatory
+    ? 'Imposta la tua impronta'
+    : (hasProfile ? 'Aggiorna la tua impronta' : 'Calcola la tua impronta');
+
+  setFootprintDialogTab(!isMandatory && hasProfile ? 'note' : 'full');
 
   if (!els.footprintDialog.open) {
     els.footprintDialog.showModal();
   }
+  syncScrollLock();
 }
 
 async function submitFootprintFull({ forceEstimate = false } = {}) {
@@ -7858,13 +7944,27 @@ async function submitFootprintFull({ forceEstimate = false } = {}) {
 
     hideFootprintClarifyBoxes();
     state.footprintPendingAiCalls = 0;
+    const wasMandatoryOnboarding = state.footprintMandatoryOnboarding;
     if (res.profilo) {
       state.footprintProfile = res.profilo;
       saveCachedFootprint(res.profilo);
     }
+    if (wasMandatoryOnboarding) {
+      state.footprintMandatoryOnboarding = false;
+      setOnboardingStepForUser(state.auth.nome, 'done');
+      if (els.btnCloseFootprint) els.btnCloseFootprint.hidden = false;
+      if (els.footprintOnboardingNotice) els.footprintOnboardingNotice.hidden = true;
+      els.footprintDialog.classList.remove('modal--mandatory-onboarding');
+    }
     renderPersonalFootprintCard();
     els.footprintDialog.close();
+    syncScrollLock();
     showToast('La tua impronta annuale è stata salvata!', 'success');
+    if (wasMandatoryOnboarding) {
+      window.setTimeout(() => {
+        startGuidedTour();
+      }, 260);
+    }
   } catch (err) {
     const isRate = Boolean(err?.isRateLimit || err?.errorCode === 'AI_RATE_LIMIT');
     showAiFeedback(
@@ -7999,6 +8099,12 @@ async function refreshGpsPermissionStatus() {
 
 function resetSessionToAuthScreen() {
   hideMapDetail(els.mapBottomSheet);
+  state.footprintMandatoryOnboarding = false;
+  if (els.onboardingWelcomeDialog?.open) els.onboardingWelcomeDialog.close();
+  if (els.footprintDialog?.open) els.footprintDialog.close();
+  if (els.btnCloseFootprint) els.btnCloseFootprint.hidden = false;
+  if (els.footprintOnboardingNotice) els.footprintOnboardingNotice.hidden = true;
+  els.footprintDialog?.classList.remove('modal--mandatory-onboarding');
   clearAuth();
   state.impactScope = 'me';
   state.impactTimeFilter = 'all';
@@ -8067,11 +8173,13 @@ async function handleDeleteAccountSubmit(event) {
   if (els.deleteAccountError) els.deleteAccountError.hidden = true;
 
   try {
+    const deletedUserName = state.auth.nome;
     await deleteAccount({
       nome: state.auth.nome,
       password: state.auth.password,
       confirmationPhrase: els.inputDeleteAccountPhrase.value.trim()
     });
+    setOnboardingStepForUser(deletedUserName, null);
     closeDeleteAccountDialog();
     resetSessionToAuthScreen();
     showToast('Account e dati eliminati definitivamente.', 'success');
@@ -8473,11 +8581,12 @@ function bindEvents() {
           : `Benvenuto/a, ${state.auth.nome}!`,
         'success'
       );
-      // Apri la presentazione automaticamente SOLO alla registrazione di un nuovo account
+      // Flusso di onboarding automatico (Step A -> Step B -> Step C) SOLO alla registrazione di un nuovo account
       if (isSignup) {
+        setOnboardingStepForUser(state.auth.nome, 'welcome');
         window.setTimeout(() => {
-          openTourIntro();
-        }, 280);
+          openOnboardingWelcome();
+        }, 240);
       }
     } catch (err) {
       els.loginServerError.textContent =
@@ -8925,10 +9034,42 @@ function bindEvents() {
 
   els.cleanupForm.addEventListener('submit', handleSaveCleanup);
 
+  // Onboarding Step A: Benvenuto post-registrazione (non chiudibile con Escape)
+  if (els.onboardingWelcomeDialog) {
+    els.onboardingWelcomeDialog.addEventListener('cancel', (e) => {
+      e.preventDefault();
+    });
+  }
+  if (els.btnOnboardingStart) {
+    els.btnOnboardingStart.addEventListener('click', () => {
+      soundFx.playTick();
+      if (state.auth) {
+        setOnboardingStepForUser(state.auth.nome, 'footprint');
+      }
+      if (els.onboardingWelcomeDialog?.open) {
+        els.onboardingWelcomeDialog.close();
+      }
+      openFootprintDialog({ mandatory: true });
+    });
+  }
+
   // La mia impronta annuale (Personale + Dialog)
-  els.btnOpenFootprintStart.addEventListener('click', openFootprintDialog);
-  els.btnOpenFootprintUpdate.addEventListener('click', openFootprintDialog);
-  els.btnCloseFootprint.addEventListener('click', () => els.footprintDialog.close());
+  els.btnOpenFootprintStart.addEventListener('click', () => openFootprintDialog({ mandatory: false }));
+  els.btnOpenFootprintUpdate.addEventListener('click', () => openFootprintDialog({ mandatory: false }));
+  els.btnCloseFootprint.addEventListener('click', () => {
+    if (state.footprintMandatoryOnboarding) return;
+    els.footprintDialog.close();
+  });
+  els.footprintDialog.addEventListener('cancel', (e) => {
+    if (state.footprintMandatoryOnboarding) {
+      e.preventDefault();
+    }
+  });
+  els.footprintDialog.addEventListener('click', (e) => {
+    if (e.target === els.footprintDialog && !state.footprintMandatoryOnboarding) {
+      els.footprintDialog.close();
+    }
+  });
   els.tabFootprintNote.addEventListener('click', () => setFootprintDialogTab('note'));
   els.tabFootprintFull.addEventListener('click', () => setFootprintDialogTab('full'));
 
@@ -9139,6 +9280,7 @@ function init() {
     state.reports = loadCachedReports();
     state.footprintProfile = loadCachedFootprint(savedAuth.nome);
     enterAppShell();
+    window.setTimeout(() => resumeOnboardingIfPending(), 120);
     refreshCleanups({ silent: true });
   } else {
     showAuthScreen();
