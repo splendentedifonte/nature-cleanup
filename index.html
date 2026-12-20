@@ -45,7 +45,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=52">
+  <link rel="stylesheet" href="./styles.css?v=53">
 </head>
 <body>
   <!-- Sfondo atmosferico botanico/lagunare -->
@@ -735,7 +735,7 @@
         <!-- Hero Card condivisa a 3 parametri: Acqua (loop seamless) | Rimossi | CO2e -->
         <div id="impact-hero-trio" class="hero-trio" aria-label="Riepilogo impatto">
           <div id="impact-water-card" class="hero-tile hero-tile--water" role="button" tabindex="0" aria-label="Acqua protetta: tocca per animare i pesciolini">
-            <div id="impact-water-fill" class="hero-water-fill" style="--water-pct: 12%;" aria-hidden="true">
+            <div id="impact-water-fill" class="hero-water-fill is-empty" style="--water-pct: 0%;" aria-hidden="true">
               <svg class="hero-water-svg-full" viewBox="0 0 240 120" preserveAspectRatio="none">
                 <defs>
                   <linearGradient id="lakeWaveGrad" x1="0" y1="0" x2="0" y2="1">
@@ -765,15 +765,46 @@
             </div>
           </div>
 
-          <div id="impact-co2-card" class="hero-tile hero-tile--co2" data-co2-state="positive" style="--tree-growth: 0.88;" role="button" tabindex="0" aria-label="Bilancio CO₂e: tocca per animare l'albero">
+          <div id="impact-co2-card" class="hero-tile hero-tile--co2" data-co2-state="positive" data-tree-stage="sprout" style="--tree-ratio: 0; --stage-sprout: 1; --stage-seedling: 0; --stage-sapling: 0; --stage-canopy: 0;" role="button" tabindex="0" aria-label="Bilancio CO₂e: tocca per animare l'albero">
             <div class="hero-co2-bg hero-co2-bg--pos" aria-hidden="true">
-              <svg id="impact-co2-tree" class="hero-tree-svg hero-tree-svg--lush" viewBox="0 0 100 106">
-                <rect x="46" y="72" width="8" height="32" rx="3" fill="currentColor" opacity="0.28"/>
-                <circle cx="50" cy="40" r="21" fill="currentColor" opacity="0.2"/>
-                <circle cx="34" cy="57" r="16" fill="currentColor" opacity="0.18"/>
-                <circle cx="66" cy="57" r="16" fill="currentColor" opacity="0.18"/>
-                <circle cx="50" cy="58" r="19" fill="currentColor" opacity="0.24"/>
-                <circle cx="43" cy="34" r="7" fill="#ffffff" opacity="0.08"/>
+              <svg id="impact-co2-tree" class="hero-tree-svg hero-tree-svg--progressive" viewBox="0 0 100 112">
+                <!-- Base discreta di terriccio sul fondo della card -->
+                <path class="tree-soil" d="M 33 108 Q 50 102 67 108 Q 50 110 33 108 Z" fill="currentColor"/>
+
+                <!-- Fase 1 (0%): Piccolo germoglio tenero con stelo corto e 2 foglioline laterali -->
+                <g class="tree-stage tree-stage--sprout">
+                  <path d="M 50 106 Q 49.5 96 50 87" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+                  <path d="M 50 89 C 43 86, 37.5 82, 36.5 76.5 C 42.5 77.5, 47.5 82, 50 87.5 Z" fill="currentColor"/>
+                  <path d="M 50 89 C 57 86, 62.5 82, 63.5 76.5 C 57.5 77.5, 52.5 82, 50 87.5 Z" fill="currentColor"/>
+                </g>
+
+                <!-- Fase 2 (>0% – ~25%): Piantina con stelo più lungo e secondo paio di foglioline superiori -->
+                <g class="tree-stage tree-stage--seedling">
+                  <path d="M 50 106 Q 49 88 50 66" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>
+                  <path d="M 50 75 C 40 71, 33 64, 32 57 C 39.5 58.5, 46.5 64.5, 50 72 Z" fill="currentColor"/>
+                  <path d="M 50 75 C 60 71, 67 64, 68 57 C 60.5 58.5, 53.5 64.5, 50 72 Z" fill="currentColor"/>
+                  <path d="M 50 68 C 46 61, 47 54, 50 50 C 53 54, 54 61, 50 68 Z" fill="currentColor" opacity="0.72"/>
+                </g>
+
+                <!-- Fase 3 (~25% – ~60%): Alberello giovane con tronco rastremato, 2 rametti e primi ciuffi di chioma -->
+                <g class="tree-stage tree-stage--sapling">
+                  <path d="M 46.8 106 C 47.6 88, 48.2 72, 48.6 54 L 51.4 54 C 51.8 72, 52.4 88, 53.2 106 Z" fill="currentColor" opacity="0.88"/>
+                  <path d="M 49.5 76 Q 41 69 35 61" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity="0.86"/>
+                  <path d="M 50.5 72 Q 59 65 65 57" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity="0.86"/>
+                  <circle cx="34" cy="57" r="10.5" fill="currentColor" opacity="0.62"/>
+                  <circle cx="66" cy="54" r="10.5" fill="currentColor" opacity="0.62"/>
+                  <circle cx="50" cy="48" r="13.5" fill="currentColor" opacity="0.72"/>
+                </g>
+
+                <!-- Fase 4 (~60% – 100%): Albero completo con chioma stratificata e morbida -->
+                <g class="tree-stage tree-stage--canopy">
+                  <path d="M 45.4 106 C 46.5 88, 47.4 72, 47.8 54 L 52.2 54 C 52.6 72, 53.5 88, 54.6 106 Z" fill="currentColor" opacity="0.92"/>
+                  <circle cx="31" cy="57" r="16.5" fill="currentColor" opacity="0.62"/>
+                  <circle cx="69" cy="57" r="16.5" fill="currentColor" opacity="0.62"/>
+                  <circle cx="50" cy="56" r="20" fill="currentColor" opacity="0.78"/>
+                  <circle cx="50" cy="36" r="21.5" fill="currentColor" opacity="0.68"/>
+                  <circle cx="42" cy="31" r="7.5" fill="#ffffff" opacity="0.22"/>
+                </g>
               </svg>
             </div>
             <div class="hero-co2-bg hero-co2-bg--neg" aria-hidden="true">
@@ -1733,6 +1764,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=52"></script>
+  <script type="module" src="./app.js?v=53"></script>
 </body>
 </html>

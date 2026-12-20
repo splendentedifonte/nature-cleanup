@@ -5617,27 +5617,40 @@ function updateHeroTrio({
   const runWord = recordCount === 1 ? 'uscita' : 'uscite';
   countEl.textContent = `${formatInt(stats.totalPieces)} pz · ${recordCount} ${runWord}`;
 
-  // Sinistra: Acqua grigia protetta con onda fluida sempre visibile
+  // Sinistra: Acqua grigia protetta — reale 0% a 0 L, crescita lineare continua fino a 84%
   const target = getCompensationTarget();
   const communityGoals = isCommunity ? getCommunityMediumGoals() : null;
   const goal = isCommunity ? communityGoals.waterLiters : target.waterLiters;
-  const waterPct = protectedWater > 0
-    ? Math.min(84, Math.max(20, Math.round((protectedWater / Math.max(1, goal)) * 84)))
-    : 12;
+  const waterRatio = Math.max(0, Math.min(1, protectedWater / Math.max(1, goal)));
+  const waterPct = protectedWater > 0 ? Number((waterRatio * 84).toFixed(2)) : 0;
   if (waterFillEl) {
     waterFillEl.style.setProperty('--water-pct', `${waterPct}%`);
+    waterFillEl.classList.toggle('is-empty', protectedWater <= 0);
   }
   waterEl.textContent = `~${formatLiters(protectedWater)}`;
   const heroWaterWord = stats.eq.waterUnitCount === 1 ? stats.eq.waterUnitSingular : stats.eq.waterUnitLabel;
   waterSubEl.textContent = `${formatInt(stats.eq.waterUnitCount)} ${heroWaterWord}`;
 
-  // Destra: Albero CO2e dinamico (sempre >= 0, mai sottratto il costo IA)
+  // Destra: Evoluzione continua da germoglio (0%) -> piantina (0-25%) -> alberello (25-60%) -> albero rigoglioso (60-100%)
   const treeGoal = isCommunity ? communityGoals.co2Kg : target.co2Kg;
   const treeRatio = Math.max(0, Math.min(1, avoidedCo2 / Math.max(1, treeGoal)));
-  const treeGrowth = (0.76 + treeRatio * 0.34).toFixed(3);
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+  const ramp = (v, a, b) => clamp01((v - a) / Math.max(0.0001, b - a));
+  const sproutStage = 1 - ramp(treeRatio, 0.25, 0.52) * 0.88;
+  const seedlingStage = treeRatio <= 0 ? 0 : ramp(treeRatio, 0, 0.25) * (1 - ramp(treeRatio, 0.45, 0.72) * 0.85);
+  const saplingStage = ramp(treeRatio, 0.22, 0.60) * (1 - ramp(treeRatio, 0.78, 1.0) * 0.55);
+  const canopyStage = ramp(treeRatio, 0.56, 1.0);
+  const treeStageName = treeRatio <= 0
+    ? 'sprout'
+    : (treeRatio < 0.25 ? 'seedling' : (treeRatio < 0.60 ? 'sapling' : 'canopy'));
   if (co2CardEl) {
     co2CardEl.dataset.co2State = 'positive';
-    co2CardEl.style.setProperty('--tree-growth', treeGrowth);
+    co2CardEl.dataset.treeStage = treeStageName;
+    co2CardEl.style.setProperty('--tree-ratio', treeRatio.toFixed(4));
+    co2CardEl.style.setProperty('--stage-sprout', sproutStage.toFixed(3));
+    co2CardEl.style.setProperty('--stage-seedling', seedlingStage.toFixed(3));
+    co2CardEl.style.setProperty('--stage-sapling', saplingStage.toFixed(3));
+    co2CardEl.style.setProperty('--stage-canopy', canopyStage.toFixed(3));
   }
   if (co2LabelEl) {
     co2LabelEl.textContent = 'CO₂e evitata';
@@ -6017,7 +6030,7 @@ function launchRiverBottle(containerEl) {
   const len = maskPath.getTotalLength();
   if (len <= 0) return;
   const pct = Number(containerEl.dataset.riverPct) || 0;
-  const visualRatio = Math.max(0.07, Math.min(1, pct / 100));
+  const visualRatio = Math.max(0, Math.min(1, pct / 100));
   const isComplete = pct >= 100;
   const targetDist = len * (isComplete ? 1 : visualRatio);
 
@@ -6108,7 +6121,8 @@ function renderRiverProgress(containerEl, rawPct, { idPrefix = 'fp', tone = 'tea
   if (!containerEl) return;
   const pct = Number.isFinite(Number(rawPct)) ? Math.max(0, Number(rawPct)) : 0;
   const clamped = Math.min(100, Math.round(pct));
-  const visualRatio = Math.max(0.07, Math.min(1, pct / 100));
+  const visualRatio = Math.max(0, Math.min(1, pct / 100));
+  const hasWater = pct > 0;
   containerEl.setAttribute('aria-valuenow', String(clamped));
   containerEl.dataset.riverPct = String(pct);
   containerEl.tabIndex = 0;
@@ -6162,7 +6176,7 @@ function renderRiverProgress(containerEl, rawPct, { idPrefix = 'fp', tone = 'tea
     `;
   }).join('');
 
-  const tipMarkup = isComplete
+  const tipMarkup = !hasWater || isComplete
     ? ''
     : `<circle class="river-tip-halo" cx="${fallbackX}" cy="38" r="7.5"/><circle class="river-tip" cx="${fallbackX}" cy="38" r="3.4"/>`;
 
@@ -6189,7 +6203,7 @@ function renderRiverProgress(containerEl, rawPct, { idPrefix = 'fp', tone = 'tea
       </defs>
       <path class="river-bed-rim" d="${RIVER_PATH_D}"/>
       <path class="river-bed" d="${RIVER_PATH_D}"/>
-      <g mask="url(#${maskId})">
+      <g class="river-water-group" mask="url(#${maskId})"${hasWater ? '' : ' style="display:none"'}>
         <path class="river-fill" d="${RIVER_PATH_D}" stroke="url(#${gradId})"/>
         <path class="river-shimmer" d="${RIVER_PATH_D}" stroke="url(#${shimmerId})"/>
         <g mask="url(#${channelMaskId})">
@@ -6296,7 +6310,7 @@ const branchParticleTimers = new WeakMap();
 
 function ratioForBranchPct(pct) {
   const clamped = Math.min(100, Math.max(0, Number(pct) || 0));
-  return 0.024 + (clamped / 100) * 0.976;
+  return clamped / 100;
 }
 
 function buildTaperedBarkFromPath(pathEl, len) {
@@ -6501,6 +6515,7 @@ function renderBranchProgress(containerEl, rawPct, { idPrefix = 'fp-co2' } = {})
 
   const clipId = `branchLiveClip-${idPrefix}`;
   const sapGradId = `branchSapGrad-${idPrefix}`;
+  const hasLife = pct > 0;
 
   // Fase 1: monta lo scheletro SVG con la centerline per calcolare coordinate esatte via getPointAtLength
   containerEl.innerHTML = `
@@ -6512,16 +6527,18 @@ function renderBranchProgress(containerEl, rawPct, { idPrefix = 'fp-co2' } = {})
           <stop offset="100%" stop-color="var(--branch-sap-c)"/>
         </linearGradient>
         <clipPath id="${clipId}">
-          <rect class="branch-live-clip-rect" x="0" y="0" width="22" height="92"/>
+          <rect class="branch-live-clip-rect" x="14" y="0" width="0" height="92"/>
         </clipPath>
       </defs>
       <path class="branch-centerline" d="${BRANCH_PATH_D}" fill="none" stroke="none"/>
       <g class="branch-dead-layer"></g>
-      <g class="branch-live-layer" clip-path="url(#${clipId})"></g>
+      <g class="branch-live-layer" clip-path="url(#${clipId})"${hasLife ? '' : ' style="display:none"'}></g>
       <g class="branch-live-twigs-layer"></g>
-      <path class="branch-sap-vein" d="${BRANCH_PATH_D}" stroke="url(#${sapGradId})"/>
+      <g class="branch-sap-vein-layer" clip-path="url(#${clipId})"${hasLife ? '' : ' style="display:none"'}>
+        <path class="branch-sap-vein" d="${BRANCH_PATH_D}" stroke="url(#${sapGradId})"/>
+      </g>
       <path class="branch-sap-shimmer-clip-path" d="${BRANCH_PATH_D}" fill="none" stroke="none"/>
-      <g class="branch-sap-shimmer-layer" clip-path="url(#${clipId})">
+      <g class="branch-sap-shimmer-layer" clip-path="url(#${clipId})"${hasLife ? '' : ' style="display:none"'}>
         <path class="branch-sap-shimmer" d="${BRANCH_PATH_D}"/>
       </g>
       <g class="branch-leaves-layer"></g>
@@ -6541,10 +6558,14 @@ function renderBranchProgress(containerEl, rawPct, { idPrefix = 'fp-co2' } = {})
   const startPt = mainPath.getPointAtLength(0);
   const tipPt = mainPath.getPointAtLength(len * liveRatio);
 
-  // Aggiorna clip-rect della parte viva fino all'esatto confine tipPt.x
+  // Aggiorna clip-rect della parte viva: esattamente 0 a 0%, da startPt.x (14) fino a tipPt.x per pct > 0
   const clipRect = svg.querySelector('.branch-live-clip-rect');
   if (clipRect) {
-    clipRect.setAttribute('width', tipPt.x.toFixed(2));
+    clipRect.setAttribute('x', startPt.x.toFixed(2));
+    const clipWidth = !hasLife
+      ? 0
+      : (pct >= 100 ? (320 - startPt.x) : Math.max(0, tipPt.x - startPt.x));
+    clipRect.setAttribute('width', clipWidth.toFixed(2));
   }
 
   // Costruisce corteccia rastremata + screpolature
@@ -6650,18 +6671,20 @@ function renderBranchProgress(containerEl, rawPct, { idPrefix = 'fp-co2' } = {})
   }).join('');
   milestonesLayer.innerHTML = msMarkup;
 
-  // Nodo seme base a sinistra + punta di crescita luminosa (quando pct > 0 e < 100)
+  // A 0% nessun nodo verde né bagliore: solo legno secco. Per pct > 0 mostra nodo base e punta di crescita.
   const nodesLayer = svg.querySelector('.branch-nodes-layer');
-  const seedRadius = pct === 0 ? 3.8 : 3.2;
-  let nodesHtml = `<circle class="branch-seed-node" cx="${startPt.x.toFixed(1)}" cy="${startPt.y.toFixed(1)}" r="${seedRadius}"/>`;
-  if (pct > 0 && pct < 100) {
-    nodesHtml +=
-      `<circle class="branch-tip-halo" cx="${tipPt.x.toFixed(1)}" cy="${tipPt.y.toFixed(1)}" r="6.8"/>` +
-      `<circle class="branch-tip" cx="${tipPt.x.toFixed(1)}" cy="${tipPt.y.toFixed(1)}" r="2.7"/>`;
-  } else if (pct >= 100) {
-    nodesHtml +=
-      `<circle class="branch-tip-halo" cx="${tipPt.x.toFixed(1)}" cy="${tipPt.y.toFixed(1)}" r="6.2"/>` +
-      `<circle class="branch-tip" cx="${tipPt.x.toFixed(1)}" cy="${tipPt.y.toFixed(1)}" r="2.5"/>`;
+  let nodesHtml = '';
+  if (hasLife) {
+    nodesHtml += `<circle class="branch-seed-node" cx="${startPt.x.toFixed(1)}" cy="${startPt.y.toFixed(1)}" r="3.1"/>`;
+    if (pct < 100) {
+      nodesHtml +=
+        `<circle class="branch-tip-halo" cx="${tipPt.x.toFixed(1)}" cy="${tipPt.y.toFixed(1)}" r="6.8"/>` +
+        `<circle class="branch-tip" cx="${tipPt.x.toFixed(1)}" cy="${tipPt.y.toFixed(1)}" r="2.7"/>`;
+    } else {
+      nodesHtml +=
+        `<circle class="branch-tip-halo" cx="${tipPt.x.toFixed(1)}" cy="${tipPt.y.toFixed(1)}" r="6.2"/>` +
+        `<circle class="branch-tip" cx="${tipPt.x.toFixed(1)}" cy="${tipPt.y.toFixed(1)}" r="2.5"/>`;
+    }
   }
   nodesLayer.innerHTML = nodesHtml;
 
@@ -7633,7 +7656,9 @@ function renderContributorsList(allCleanups, communityTotalKg) {
     bar.className = 'leader-bar';
     const fill = document.createElement('div');
     fill.className = 'leader-bar__fill';
-    const pct = maxKg > 0 ? Math.max(8, Math.round((entry.kg / maxKg) * 100)) : 8;
+    const pct = maxKg > 0 && entry.kg > 0
+      ? Math.min(100, Number(((entry.kg / maxKg) * 100).toFixed(1)))
+      : 0;
     fill.style.width = `${pct}%`;
     bar.append(fill);
 
