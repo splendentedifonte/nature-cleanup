@@ -45,7 +45,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=50">
+  <link rel="stylesheet" href="./styles.css?v=51">
 </head>
 <body>
   <!-- Sfondo atmosferico botanico/lagunare -->
@@ -965,9 +965,42 @@
           </div>
         </div>
 
-        <!-- Slot specifico: COMMUNITY -->
+        <!-- Slot specifico: COMMUNITY (ordine: Ultime raccolte -> Partecipanti -> Obiettivi) -->
         <div id="impact-community-slot" hidden>
-          <!-- Obiettivi proporzionali al numero di partecipanti attivi -->
+          <!-- 1) Ultime raccolte della Community -->
+          <div id="community-history-card" class="card card--community-history">
+            <div class="card__header">
+              <h2 class="card__title">Ultime raccolte</h2>
+              <span id="community-history-count-badge" class="card__badge tnum">0</span>
+            </div>
+            <ul id="community-history-list" class="history-list history-list--community"></ul>
+            <p id="community-history-limit-note" class="list-limit-note tnum" hidden></p>
+            <div id="community-history-empty" class="empty-state" hidden>
+              <p class="empty-state__title">Nessuna raccolta nel periodo</p>
+              <p class="empty-state__desc">Tocca il pulsante + al centro in basso per registrare una nuova raccolta.</p>
+            </div>
+          </div>
+
+          <!-- 2) Partecipanti (Classifica podio Top 3 / Top 5 + posizione utente) -->
+          <div id="community-contributors-card" class="card card--leaderboard">
+            <div class="card__header">
+              <h2 class="card__title">Partecipanti</h2>
+              <div class="card__header-actions">
+                <span id="community-members-count" class="card__badge tnum">0</span>
+                <button type="button" class="info-btn" data-info="community-members" aria-label="Informazioni su Partecipanti">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                </button>
+              </div>
+            </div>
+            <ul id="community-contributors-list" class="leaderboard-list"></ul>
+            <div id="community-contributors-footer" class="list-expand-footer" hidden>
+              <button type="button" id="btn-toggle-community-contributors" class="btn btn--secondary btn--sm btn--full">
+                Mostra top 5
+              </button>
+            </div>
+          </div>
+
+          <!-- 3) Obiettivi della Community (Ramo CO₂e verde + Fiume Acqua grigia azzurro) -->
           <div id="community-goals-card" class="card">
             <div class="card__header">
               <h2 class="card__title">Obiettivi della Community</h2>
@@ -996,32 +1029,6 @@
                 <p id="community-goal-water-sub" class="footprint-track-sub tnum">~0 L su ~30k L</p>
                 <div class="river-progress" role="progressbar" id="community-goal-water-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="community-goal-water-label"></div>
               </div>
-            </div>
-          </div>
-
-          <div id="community-contributors-card" class="card">
-            <div class="card__header">
-              <h2 class="card__title">Partecipanti</h2>
-              <div class="card__header-actions">
-                <span id="community-members-count" class="card__badge tnum">0</span>
-                <button type="button" class="info-btn" data-info="community-members" aria-label="Informazioni su Partecipanti">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
-                </button>
-              </div>
-            </div>
-            <ul id="community-contributors-list" class="leaderboard-list"></ul>
-          </div>
-
-          <div class="card">
-            <div class="card__header">
-              <h2 class="card__title">Ultime raccolte</h2>
-              <span id="community-history-count-badge" class="card__badge tnum">0</span>
-            </div>
-            <ul id="community-history-list" class="history-list"></ul>
-            <p id="community-history-limit-note" class="list-limit-note tnum" hidden></p>
-            <div id="community-history-empty" class="empty-state" hidden>
-              <p class="empty-state__title">Nessuna raccolta nel periodo</p>
-              <p class="empty-state__desc">Tocca il pulsante + al centro in basso per registrare una nuova raccolta.</p>
             </div>
           </div>
         </div>
@@ -1696,6 +1703,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=50"></script>
+  <script type="module" src="./app.js?v=51"></script>
 </body>
 </html>

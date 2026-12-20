@@ -307,6 +307,7 @@ const state = {
   tourPreviewedAccount: false,
   personalHistoryExpanded: false,
   personalReportsExpanded: false,
+  communityContributorsExpanded: false,
   mapFilters: {
     cleanups: true,
     openReports: true,
@@ -616,6 +617,8 @@ const els = {
   communityGoalWaterSub: $('community-goal-water-sub'),
   communityMembersCount: $('community-members-count'),
   communityContributorsList: $('community-contributors-list'),
+  communityContributorsFooter: $('community-contributors-footer'),
+  btnToggleCommunityContributors: $('btn-toggle-community-contributors'),
   communityHistoryCountBadge: $('community-history-count-badge'),
   communityHistoryList: $('community-history-list'),
   communityHistoryLimitNote: $('community-history-limit-note'),
@@ -3738,8 +3741,8 @@ const IMPACT_INFO_CONTENT = {
   'community-members': {
     title: 'Partecipanti',
     paragraphs: [
-      'Elenca chi ha contribuito nel periodo selezionato, ordinato per peso raccolto.',
-      'Per tutelare la privacy di tutti, nelle liste Community compare solo il <strong>Comune</strong> e mai la via esatta, mentre l’impronta annuale di ciascuno resta privata.'
+      'Classifica ordinata per peso raccolto nel periodo selezionato: mostra il podio dei primi 3 (espandibile fino ai primi 5) e, se sei fuori dalla lista visibile, mostra sempre la tua posizione reale in fondo.',
+      'Per tutelare la privacy di tutti, nelle raccolte Community compare solo il <strong>Comune</strong> e mai la via esatta, mentre l’impronta annuale di ciascuno resta privata.'
     ]
   }
 };
@@ -5367,6 +5370,7 @@ function stepImpactYear(delta) {
   state.impactSelectedYear = availableYears[nextIdx];
   state.personalHistoryExpanded = false;
   state.personalReportsExpanded = false;
+  state.communityContributorsExpanded = false;
   renderImpactView();
 }
 
@@ -6592,6 +6596,9 @@ function setImpactScope(scope) {
 
 function renderImpactView() {
   const isCommunity = state.impactScope === 'community';
+  if (els.viewImpact) {
+    els.viewImpact.dataset.impactScope = isCommunity ? 'community' : 'me';
+  }
   els.tabImpactMe.setAttribute('aria-pressed', String(!isCommunity));
   els.tabImpactCommunity.setAttribute('aria-pressed', String(isCommunity));
   syncTimeFilterChips('impact', state.impactTimeFilter);
@@ -6660,6 +6667,7 @@ function renderImpactView() {
       emptyEl: els.communityHistoryEmpty,
       cleanups: records,
       privacyMode: true,
+      communityMode: true,
       allowActions: false,
       limit: COMMUNITY_LIST_LIMIT,
       limitNoteEl: els.communityHistoryLimitNote
@@ -7263,6 +7271,116 @@ function renderPersonalReportsSection() {
   }
 }
 
+const SVG_PODIUM_MEDAL = '<svg class="leader-rank__svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2h8l-1.5 6h-5L8 2Z"/><circle cx="12" cy="15" r="5.5"/></svg>';
+
+const MATERIAL_CATEGORY_SVGS = {
+  plastica: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2h6v2H9z"/><path d="M10 4v2.1L7.6 8.9A2 2 0 0 0 7 10.3V20a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-9.7a2 2 0 0 0-.6-1.4L14 6.1V4"/><path d="M7.5 13h9"/><path d="M7.5 16.8h9"/></svg>',
+  alluminio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 6.5C7 5.1 9.2 4 12 4s5 1.1 5 2.5v11c0 1.4-2.2 2.5-5 2.5s-5-1.1-5-2.5v-11Z"/><path d="M7 6.5C7 7.9 9.2 9 12 9s5-1.1 5-2.5"/><path d="M10.2 6.4h3.6"/></svg>',
+  altro_metallo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7.5 4.3v9.4L12 21l-7.5-4.3V7.3L12 3Z"/><circle cx="12" cy="12" r="3.4"/></svg>',
+  vetro: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4"/><path d="M10.5 2v5.1c0 .9-.4 1.7-1.1 2.2l-1.2.9A2.6 2.6 0 0 0 7 12.4V20a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-7.6a2.6 2.6 0 0 0-1.2-2.2l-1.2-.9c-.7-.5-1.1-1.3-1.1-2.2V2"/></svg>',
+  mozziconi: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16.5L15.4 10l2.1 3.8L5.1 20.3L3 16.5Z"/><path d="M8.1 13.8l2.1 3.8"/><path d="M17.4 10.6c1-.8 1-2.2 0-3"/><path d="M20.2 9.4c.9-.7.9-1.9 0-2.6"/></svg>',
+  indifferenziato: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l1.5 2.5h3L15 5l-1.8-2h-2.4L9 5Z"/><path d="M10.5 7.5C7 9 5.5 12.2 5.5 15.5A5.5 5.5 0 0 0 11 21h2a5.5 5.5 0 0 0 5.5-5.5c0-3.3-1.5-6.5-5-8"/></svg>'
+};
+
+/**
+ * Formatta un timestamp in tempo relativo in italiano basato sui giorni di calendario locali
+ * (es. ieri alle 23:00 rispetto a oggi alle 09:00 -> "Ieri").
+ */
+function formatRelativeTimeIt(timestamp, nowDate = new Date()) {
+  const d = new Date(timestamp);
+  if (Number.isNaN(d.getTime())) return formatDateTime(timestamp);
+
+  const startOfNow = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());
+  const startOfDate = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const calendarDays = Math.round((startOfNow.getTime() - startOfDate.getTime()) / 86400000);
+  const diffMs = nowDate.getTime() - d.getTime();
+
+  if (calendarDays < 0 || diffMs < 60000) {
+    return 'Adesso';
+  }
+  if (calendarDays === 0) {
+    const diffMin = Math.floor(diffMs / 60000);
+    if (diffMin < 60) {
+      return `${diffMin} min fa`;
+    }
+    const diffHours = Math.floor(diffMs / 3600000);
+    return diffHours === 1 ? '1 ora fa' : `${diffHours} ore fa`;
+  }
+  if (calendarDays === 1) {
+    return 'Ieri';
+  }
+  if (calendarDays <= 6) {
+    return `${calendarDays} giorni fa`;
+  }
+  if (calendarDays <= 29) {
+    const weeks = Math.floor(calendarDays / 7);
+    return weeks === 1 ? '1 settimana fa' : `${weeks} settimane fa`;
+  }
+  if (calendarDays <= 364) {
+    const months = Math.max(1, Math.floor(calendarDays / 30));
+    return months === 1 ? '1 mese fa' : `${months} mesi fa`;
+  }
+  const years = Math.max(1, Math.floor(calendarDays / 365));
+  return years === 1 ? '1 anno fa' : `${years} anni fa`;
+}
+
+/**
+ * Estrae fino alle prime `maxCount` categorie realmente presenti in una raccolta,
+ * ordinate in modo decrescente per peso categoria (fallback su numero pezzi).
+ */
+function getTopCleanupMaterials(cleanup, maxCount = 3) {
+  const kgMap = cleanup?.kgByCategory && typeof cleanup.kgByCategory === 'object' ? cleanup.kgByCategory : {};
+  const items = [];
+  for (const key of IMPACT_CONFIG.CATEGORIES) {
+    const kg = Math.max(0, Number(kgMap[key]) || 0);
+    const pieces = Math.max(0, Number(cleanup?.[key]) || 0);
+    if (kg > 0 || pieces > 0) {
+      items.push({
+        key,
+        label: IMPACT_CONFIG.CATEGORY_LABELS[key] || key,
+        kg,
+        pieces
+      });
+    }
+  }
+  items.sort((a, b) => b.kg - a.kg || b.pieces - a.pieces);
+  return items.slice(0, maxCount);
+}
+
+function buildMaterialClusterEl(cleanup) {
+  const top = getTopCleanupMaterials(cleanup, 3);
+  const effective = top.length > 0
+    ? top
+    : [{ key: 'indifferenziato', label: 'Rifiuti raccolti', kg: Number(cleanup?.peso_kg) || 0, pieces: 0 }];
+
+  const cluster = document.createElement('div');
+  cluster.className = 'mat-cluster';
+
+  const makeIconSpan = (item, rank) => {
+    const sp = document.createElement('span');
+    sp.className = `mat-cluster__icon mat-cluster__icon--rank-${rank} mat-tone--${item.key}`;
+    sp.setAttribute('role', 'img');
+    sp.setAttribute('title', item.label);
+    sp.setAttribute('aria-label', item.label);
+    sp.innerHTML = MATERIAL_CATEGORY_SVGS[item.key] || MATERIAL_CATEGORY_SVGS.indifferenziato;
+    return sp;
+  };
+
+  cluster.append(makeIconSpan(effective[0], 1));
+
+  if (effective.length > 1) {
+    const sec = document.createElement('div');
+    sec.className = 'mat-cluster__secondary';
+    sec.append(makeIconSpan(effective[1], 2));
+    if (effective.length > 2) {
+      sec.append(makeIconSpan(effective[2], 3));
+    }
+    cluster.append(sec);
+  }
+
+  return cluster;
+}
+
 function renderContributorsList(allCleanups, communityTotalKg) {
   const map = new Map();
   for (const c of allCleanups) {
@@ -7270,16 +7388,20 @@ function renderContributorsList(allCleanups, communityTotalKg) {
     const prev = map.get(key) || {
       nome: c.nome,
       kg: 0,
+      co2: 0,
       count: 0,
       water: 0
     };
     prev.kg += c.peso_kg;
+    prev.co2 += Math.max(0, Number(c.co2_kg) || 0);
     prev.count += 1;
     prev.water += c.acqua_litri;
     map.set(key, prev);
   }
 
-  const contributors = [...map.values()].sort((a, b) => b.kg - a.kg || b.count - a.count);
+  const contributors = [...map.values()].sort(
+    (a, b) => b.kg - a.kg || b.co2 - a.co2 || b.count - a.count || a.nome.localeCompare(b.nome, 'it')
+  );
   const maxKg = contributors[0]?.kg || 1;
   const meKey = (state.auth?.nome || '').trim().toLowerCase();
 
@@ -7287,6 +7409,8 @@ function renderContributorsList(allCleanups, communityTotalKg) {
     `${contributors.length} ${contributors.length === 1 ? 'partecipante' : 'partecipanti'}`;
 
   if (contributors.length === 0) {
+    state.communityContributorsExpanded = false;
+    if (els.communityContributorsFooter) els.communityContributorsFooter.hidden = true;
     const li = document.createElement('li');
     li.className = 'empty-state';
     li.textContent =
@@ -7297,56 +7421,129 @@ function renderContributorsList(allCleanups, communityTotalKg) {
     return;
   }
 
-  els.communityContributorsList.replaceChildren(
-    ...contributors.map((entry) => {
-      const isMe = entry.nome.trim().toLowerCase() === meKey;
-      const li = document.createElement('li');
-      li.className = `leader-row ${isMe ? 'leader-row--me' : ''}`;
+  if (contributors.length < 4) {
+    state.communityContributorsExpanded = false;
+  }
+  const visibleLimit = state.communityContributorsExpanded ? 5 : 3;
 
-      const top = document.createElement('div');
-      top.className = 'leader-row__top';
+  const buildLeaderRow = (entry, rank, { isPinnedMe = false } = {}) => {
+    const isMe = Boolean(meKey) && entry.nome.trim().toLowerCase() === meKey;
+    const li = document.createElement('li');
+    const rankCls = rank <= 3 ? `leader-row--rank-${rank}` : '';
+    const meCls = isMe ? 'leader-row--me' : '';
+    const pinCls = isPinnedMe ? 'leader-row--pinned-me' : '';
+    li.className = `leader-row ${rankCls} ${meCls} ${pinCls}`.replace(/\s+/g, ' ').trim();
+    li.dataset.rank = String(rank);
 
-      const who = document.createElement('div');
-      who.className = 'leader-row__who';
+    const top = document.createElement('div');
+    top.className = 'leader-row__top';
 
-      const avatar = document.createElement('span');
-      avatar.className = 'contributor-avatar';
-      avatar.setAttribute('aria-hidden', 'true');
-      avatar.textContent = (entry.nome.trim()[0] || '?').toUpperCase();
+    const who = document.createElement('div');
+    who.className = 'leader-row__who';
 
-      const nameEl = document.createElement('span');
-      nameEl.textContent = isMe ? `${entry.nome} (tu)` : entry.nome;
+    const rankEl = document.createElement('span');
+    rankEl.className = rank <= 3
+      ? `leader-rank leader-rank--${rank} leader-rank--medal`
+      : 'leader-rank tnum';
+    rankEl.setAttribute('aria-label', `${rank}° posto`);
+    if (rank <= 3) {
+      rankEl.innerHTML = `${SVG_PODIUM_MEDAL}<span class="leader-rank__num tnum">${rank}°</span>`;
+    } else {
+      rankEl.textContent = `${rank}°`;
+    }
 
-      who.append(avatar, nameEl);
+    const identity = document.createElement('div');
+    identity.className = 'leader-row__identity';
 
-      const right = document.createElement('div');
-      right.style.textAlign = 'right';
+    const nameLine = document.createElement('div');
+    nameLine.className = 'leader-row__name-line';
 
-      const sharePct = communityTotalKg > 0 ? Math.round((entry.kg / communityTotalKg) * 100) : 0;
+    const nameEl = document.createElement('span');
+    nameEl.className = 'leader-row__name';
+    nameEl.textContent = entry.nome;
+    nameEl.title = entry.nome;
+    nameLine.append(nameEl);
 
-      const kgEl = document.createElement('div');
-      kgEl.className = 'leader-row__metrics tnum';
-      kgEl.textContent = formatKg(entry.kg);
+    if (isMe) {
+      const meTag = document.createElement('span');
+      meTag.className = 'leader-row__me-tag';
+      meTag.textContent = 'Tu';
+      nameLine.append(meTag);
+    }
 
-      const subEl = document.createElement('div');
-      subEl.className = 'leader-row__sub tnum';
-      subEl.textContent = `${entry.count} ${entry.count === 1 ? 'uscita' : 'uscite'} · ${formatLiters(entry.water)}${sharePct > 0 ? ` · ${sharePct}%` : ''}`;
+    const subParts = [`${entry.count} ${entry.count === 1 ? 'uscita' : 'uscite'}`];
+    if (entry.co2 > 0) subParts.push(formatCo2Delta(entry.co2, { smart: true }));
+    if (entry.water > 0) subParts.push(`~${formatWaterDisplay(entry.water)}`);
 
-      right.append(kgEl, subEl);
-      top.append(who, right);
+    const subEl = document.createElement('div');
+    subEl.className = 'leader-row__sub tnum';
+    subEl.textContent = subParts.join(' · ');
 
-      const bar = document.createElement('div');
-      bar.className = 'leader-bar';
-      const fill = document.createElement('div');
-      fill.className = 'leader-bar__fill';
-      const pct = maxKg > 0 ? Math.max(8, Math.round((entry.kg / maxKg) * 100)) : 8;
-      fill.style.width = `${pct}%`;
-      bar.append(fill);
+    identity.append(nameLine, subEl);
+    who.append(rankEl, identity);
 
-      li.append(top, bar);
-      return li;
-    })
-  );
+    const right = document.createElement('div');
+    right.className = 'leader-row__right';
+
+    const sharePct = communityTotalKg > 0 ? Math.round((entry.kg / communityTotalKg) * 100) : 0;
+
+    const kgEl = document.createElement('div');
+    kgEl.className = 'leader-row__metrics tnum';
+    kgEl.textContent = formatKg(entry.kg);
+    right.append(kgEl);
+
+    if (sharePct > 0) {
+      const shareEl = document.createElement('div');
+      shareEl.className = 'leader-row__share tnum';
+      shareEl.textContent = `${sharePct}%`;
+      right.append(shareEl);
+    }
+
+    top.append(who, right);
+
+    const bar = document.createElement('div');
+    bar.className = 'leader-bar';
+    const fill = document.createElement('div');
+    fill.className = 'leader-bar__fill';
+    const pct = maxKg > 0 ? Math.max(8, Math.round((entry.kg / maxKg) * 100)) : 8;
+    fill.style.width = `${pct}%`;
+    bar.append(fill);
+
+    li.append(top, bar);
+    return li;
+  };
+
+  const rows = contributors.slice(0, visibleLimit).map((entry, idx) => buildLeaderRow(entry, idx + 1));
+
+  // Se l'utente loggato è fuori dalla fascia visibile (es. 4°/5° quando compressa a 3, oppure ≥ 6°),
+  // mostra separatore discreto a puntini e riga evidenziata con posizione reale in fondo.
+  const meIndex = meKey
+    ? contributors.findIndex((entry) => entry.nome.trim().toLowerCase() === meKey)
+    : -1;
+  if (meIndex >= visibleLimit) {
+    const sep = document.createElement('li');
+    sep.className = 'leader-ellipsis-row';
+    sep.setAttribute('aria-hidden', 'true');
+    sep.innerHTML = '<span class="leader-ellipsis-dots">• • •</span>';
+    rows.push(sep, buildLeaderRow(contributors[meIndex], meIndex + 1, { isPinnedMe: true }));
+  }
+
+  els.communityContributorsList.replaceChildren(...rows);
+
+  if (els.communityContributorsFooter && els.btnToggleCommunityContributors) {
+    if (contributors.length >= 4) {
+      els.communityContributorsFooter.hidden = false;
+      els.btnToggleCommunityContributors.textContent = state.communityContributorsExpanded
+        ? 'Mostra meno'
+        : 'Mostra top 5';
+      els.btnToggleCommunityContributors.setAttribute(
+        'aria-expanded',
+        String(state.communityContributorsExpanded)
+      );
+    } else {
+      els.communityContributorsFooter.hidden = true;
+    }
+  }
 }
 
 function buildPinIcon(isMine) {
@@ -7365,6 +7562,7 @@ function renderHistoryInto({
   emptyEl,
   cleanups,
   privacyMode = false,
+  communityMode = false,
   allowActions = false,
   limit = null,
   expanded = false,
@@ -7403,58 +7601,136 @@ function renderHistoryInto({
     return;
   }
 
+  const nowRef = new Date();
+
   listEl.replaceChildren(
     ...recent.map((c) => {
       const li = document.createElement('li');
-      li.className = 'history-item';
+      li.className = communityMode ? 'history-item history-item--community' : 'history-item';
 
       const summaryBtn = document.createElement('button');
       summaryBtn.type = 'button';
       summaryBtn.className = 'history-item__summary-btn';
       summaryBtn.setAttribute('aria-expanded', 'false');
 
-      const top = document.createElement('div');
-      top.className = 'history-item__top';
+      const exactDateText = formatDateTime(c.timestamp);
 
-      const place = document.createElement('h3');
-      place.className = 'history-item__place';
-      place.textContent = privacyMode ? extractComuneForCommunity(c.luogo) : c.luogo;
+      if (communityMode) {
+        const row = document.createElement('div');
+        row.className = 'comm-rec__row';
 
-      const right = document.createElement('div');
-      right.className = 'history-item__right';
+        const cluster = buildMaterialClusterEl(c);
 
-      const weight = document.createElement('span');
-      weight.className = 'history-item__weight tnum';
-      weight.textContent = formatKg(c.peso_kg);
+        const main = document.createElement('div');
+        main.className = 'comm-rec__main';
 
-      const co2Span = document.createElement('span');
-      co2Span.className = `history-item__co2 tnum ${c.co2_kg < 0 ? 'is-negative' : ''}`.trim();
-      co2Span.textContent = formatCo2Delta(c.co2_kg);
+        const head = document.createElement('div');
+        head.className = 'comm-rec__head';
 
-      right.append(weight, co2Span);
-      top.append(place, right);
+        const userEl = document.createElement('span');
+        userEl.className = 'comm-rec__user';
+        userEl.textContent = c.nome;
+        userEl.title = c.nome;
 
-      const metaRow = document.createElement('div');
-      metaRow.className = 'history-item__meta-row';
+        const relLabel = formatRelativeTimeIt(c.timestamp, nowRef);
+        const timeEl = document.createElement('time');
+        timeEl.className = 'comm-rec__time';
+        if (c.timestamp) timeEl.dateTime = c.timestamp;
+        timeEl.textContent = relLabel;
+        timeEl.title = exactDateText;
+        timeEl.setAttribute('aria-label', `${relLabel}, ${exactDateText}`);
 
-      const meta = document.createElement('p');
-      meta.className = 'history-item__meta';
-      meta.textContent = privacyMode
-        ? `${c.nome} · ${formatDateTime(c.timestamp)}`
-        : `${formatDateTime(c.timestamp)}`;
+        head.append(userEl, timeEl);
 
-      const chev = document.createElement('span');
-      chev.className = 'history-item__chevron';
-      chev.innerHTML = `<span>Dettagli</span>${SVG_CHEVRON}`;
+        const sub = document.createElement('div');
+        sub.className = 'comm-rec__sub';
 
-      metaRow.append(meta, chev);
-      summaryBtn.append(top, metaRow);
+        const placeEl = document.createElement('span');
+        placeEl.className = 'comm-rec__place';
+        placeEl.textContent = extractComuneForCommunity(c.luogo);
+
+        const chev = document.createElement('span');
+        chev.className = 'history-item__chevron';
+        chev.setAttribute('aria-hidden', 'true');
+        chev.innerHTML = SVG_CHEVRON;
+
+        sub.append(placeEl, chev);
+        main.append(head, sub);
+
+        const metrics = document.createElement('div');
+        metrics.className = 'comm-rec__metrics';
+
+        const weight = document.createElement('span');
+        weight.className = 'history-item__weight tnum';
+        weight.textContent = formatKg(c.peso_kg);
+        metrics.append(weight);
+
+        if (c.co2_kg > 0) {
+          const co2Span = document.createElement('span');
+          co2Span.className = 'history-item__co2 tnum';
+          co2Span.textContent = formatCo2Delta(c.co2_kg, { smart: true });
+          metrics.append(co2Span);
+        }
+        if (c.acqua_litri > 0) {
+          const waterSpan = document.createElement('span');
+          waterSpan.className = 'comm-rec__water tnum';
+          waterSpan.textContent = `~${formatWaterDisplay(c.acqua_litri)}`;
+          metrics.append(waterSpan);
+        }
+
+        row.append(cluster, main, metrics);
+        summaryBtn.append(row);
+      } else {
+        const top = document.createElement('div');
+        top.className = 'history-item__top';
+
+        const place = document.createElement('h3');
+        place.className = 'history-item__place';
+        place.textContent = privacyMode ? extractComuneForCommunity(c.luogo) : c.luogo;
+
+        const right = document.createElement('div');
+        right.className = 'history-item__right';
+
+        const weight = document.createElement('span');
+        weight.className = 'history-item__weight tnum';
+        weight.textContent = formatKg(c.peso_kg);
+
+        const co2Span = document.createElement('span');
+        co2Span.className = `history-item__co2 tnum ${c.co2_kg < 0 ? 'is-negative' : ''}`.trim();
+        co2Span.textContent = formatCo2Delta(c.co2_kg);
+
+        right.append(weight, co2Span);
+        top.append(place, right);
+
+        const metaRow = document.createElement('div');
+        metaRow.className = 'history-item__meta-row';
+
+        const meta = document.createElement('p');
+        meta.className = 'history-item__meta';
+        meta.textContent = privacyMode
+          ? `${c.nome} · ${exactDateText}`
+          : exactDateText;
+
+        const chev = document.createElement('span');
+        chev.className = 'history-item__chevron';
+        chev.innerHTML = `<span>Dettagli</span>${SVG_CHEVRON}`;
+
+        metaRow.append(meta, chev);
+        summaryBtn.append(top, metaRow);
+      }
       li.append(summaryBtn);
 
       // Dettagli completi a comparsa (Progressive Disclosure)
       const details = document.createElement('div');
       details.className = 'history-item__details';
       details.hidden = true;
+
+      if (communityMode) {
+        const exactP = document.createElement('p');
+        exactP.className = 'history-item__exact-date';
+        exactP.textContent = `Registrata il ${exactDateText}`;
+        details.append(exactP);
+      }
 
       const chips = document.createElement('div');
       chips.className = 'history-item__chips';
@@ -8111,6 +8387,7 @@ function resetSessionToAuthScreen() {
   state.impactSelectedYear = getCurrentCalendarYear();
   state.personalHistoryExpanded = false;
   state.personalReportsExpanded = false;
+  state.communityContributorsExpanded = false;
   state.mapFilters = { cleanups: true, openReports: true, resolvedReports: true, onlyMine: false };
   state.mapHasInitialFit = false;
   resetCleanupForm();
@@ -9176,6 +9453,13 @@ function bindEvents() {
     state.personalReportsExpanded = !state.personalReportsExpanded;
     renderPersonalReportsSection();
   });
+  if (els.btnToggleCommunityContributors) {
+    els.btnToggleCommunityContributors.addEventListener('click', () => {
+      soundFx.playTick();
+      state.communityContributorsExpanded = !state.communityContributorsExpanded;
+      renderImpactView();
+    });
+  }
 
   document.querySelectorAll('.time-filter-bar[data-time-scope="impact"] .time-chip').forEach((chip) => {
     chip.addEventListener('click', (e) => {
@@ -9188,6 +9472,7 @@ function bindEvents() {
       state.impactTimeFilter = nextPeriod;
       state.personalHistoryExpanded = false;
       state.personalReportsExpanded = false;
+      state.communityContributorsExpanded = false;
       renderImpactView();
     });
   });
