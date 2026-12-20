@@ -749,6 +749,20 @@ export async function resolveReport({ nome, password, pin, id }) {
 }
 
 /**
+ * Elimina definitivamente una segnalazione creata dall'utente autenticato.
+ */
+export async function deleteReport({ nome, password, pin, id }) {
+  const secret = String(password ?? pin ?? '').trim();
+  return postGasAction({
+    action: 'deleteReport',
+    nome: nome.trim(),
+    password: secret,
+    pin: secret,
+    id
+  });
+}
+
+/**
  * Aggiorna il PIN / password dell'account autenticato nel foglio "Utenti".
  */
 export async function changePin({ nome, currentPassword, newPassword }) {

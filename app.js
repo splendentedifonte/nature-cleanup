@@ -9,6 +9,7 @@ import {
   analyzeReport,
   saveReport,
   resolveReport,
+  deleteReport,
   changePin,
   deleteAccount,
   estimateFootprint,
@@ -18,7 +19,7 @@ import {
   extractComuneForCommunity,
   normalizeCleanupRecord,
   normalizeReportRecord
-} from './api.js?v=12';
+} from './api.js?v=13';
 import {
   processPhotoFile,
   getBrowserLocation,
@@ -216,6 +217,7 @@ const SVG_CHEVRON = '<svg class="ui-icon ui-icon--xs" viewBox="0 0 24 24" fill="
 const SVG_CAMERA = '<svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>';
 const SVG_IMAGE = '<svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>';
 const SVG_COMPASS = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>';
+const SVG_TRASH = '<svg class="ui-icon ui-icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
 
 const MAX_BAGS = 10;
 const BAG_VOLUME_PRESETS = ['10', '30', '60', '110'];
@@ -310,6 +312,7 @@ const state = {
   editingBaseAiCalls: 0,
   linkedReport: null, // { id, reporter } quando la raccolta risolve una segnalazione
   pendingDeleteCleanupId: null,
+  pendingDeleteReportId: null,
   lastResolvedReport: null,
   tourDemoBackup: null,
   tourPreviewedAccount: false,
@@ -649,6 +652,12 @@ const els = {
   deleteCleanupSummary: $('delete-cleanup-summary'),
   btnCancelDeleteCleanup: $('btn-cancel-delete-cleanup'),
   btnConfirmDeleteCleanup: $('btn-confirm-delete-cleanup'),
+
+  deleteReportDialog: $('delete-report-dialog'),
+  deleteReportSummary: $('delete-report-summary'),
+  deleteReportError: $('delete-report-error'),
+  btnCancelDeleteReport: $('btn-cancel-delete-report'),
+  btnConfirmDeleteReport: $('btn-confirm-delete-report'),
 
   accountDialog: $('account-dialog'),
   btnCloseAccount: $('btn-close-account'),
@@ -4531,6 +4540,76 @@ function cancelEditCleanup() {
   showToast('Modifica annullata.', 'info');
 }
 
+function openDeleteReportDialog(report) {
+  if (!report || !report.id || !els.deleteReportDialog) return;
+  const meKey = (state.auth?.nome || '').trim().toLowerCase();
+  if (!meKey || String(report.nome || '').trim().toLowerCase() !== meKey) return;
+
+  state.pendingDeleteReportId = report.id;
+  if (els.deleteReportSummary) {
+    els.deleteReportSummary.textContent =
+      `Eliminare la segnalazione a "${report.luogo}" (${formatDateTime(report.timestamp)})? Verrà rimossa dalla mappa per tutti. L'azione non può essere annullata.`;
+  }
+  if (els.deleteReportError) {
+    els.deleteReportError.textContent = '';
+    els.deleteReportError.hidden = true;
+  }
+  if (els.btnCancelDeleteReport) els.btnCancelDeleteReport.disabled = false;
+  els.deleteReportDialog.showModal();
+  syncScrollLock();
+}
+
+function closeDeleteReportDialog() {
+  state.pendingDeleteReportId = null;
+  if (els.deleteReportDialog?.open) {
+    els.deleteReportDialog.close();
+  }
+  syncScrollLock();
+}
+
+async function confirmDeleteReport() {
+  const targetId = state.pendingDeleteReportId;
+  if (!targetId || !state.auth) return;
+
+  const idleHtml = 'Elimina';
+  setButtonLoading(els.btnConfirmDeleteReport, true, 'Elimino...', idleHtml);
+  if (els.btnCancelDeleteReport) els.btnCancelDeleteReport.disabled = true;
+  if (els.deleteReportError) els.deleteReportError.hidden = true;
+
+  try {
+    await deleteReport({
+      nome: state.auth.nome,
+      password: state.auth.password,
+      id: targetId
+    });
+
+    state.reports = state.reports.filter((r) => String(r.id) !== String(targetId));
+    saveCachedReports(state.reports);
+    updateOpenReportsBadge();
+
+    if (state.mapSelectedItem?.kind === 'report' && String(state.mapSelectedItem.id) === String(targetId)) {
+      hideMapDetail(els.mapBottomSheet);
+    }
+
+    closeDeleteReportDialog();
+    renderImpactView();
+    if (unifiedMapState.map || state.activeView === 'map') {
+      renderUnifiedMap({ fitBounds: false });
+    }
+    showToast('Segnalazione eliminata.', 'success');
+  } catch (err) {
+    if (els.deleteReportError) {
+      els.deleteReportError.textContent =
+        err?.message || 'Errore di rete: impossibile eliminare la segnalazione. Riprova tra poco.';
+      els.deleteReportError.hidden = false;
+    }
+    showToast(err?.message || 'Impossibile eliminare la segnalazione.', 'error');
+  } finally {
+    setButtonLoading(els.btnConfirmDeleteReport, false, '', idleHtml);
+    if (els.btnCancelDeleteReport) els.btnCancelDeleteReport.disabled = false;
+  }
+}
+
 function openDeleteCleanupDialog(cleanup) {
   if (!cleanup || !cleanup.id) return;
   state.pendingDeleteCleanupId = cleanup.id;
@@ -6275,7 +6354,7 @@ function showReportMapDetail(detailEl, r) {
   state.mapSelectedItem = { kind: 'report', id: r.id };
   const isResolved = r.stato === 'Risolta';
   const meKey = (state.auth?.nome || '').trim().toLowerCase();
-  const isMine = r.nome.trim().toLowerCase() === meKey;
+  const isMine = Boolean(meKey) && String(r.nome || '').trim().toLowerCase() === meKey;
   const displayPlace = isMine ? r.luogo : extractComuneForCommunity(r.luogo);
 
   const head = document.createElement('div');
@@ -6345,18 +6424,28 @@ function showReportMapDetail(detailEl, r) {
     frag.append(noteP);
   }
 
-  if (!isResolved) {
+  if (!isResolved || isMine) {
     const actions = document.createElement('div');
     actions.className = 'map-detail-card__actions';
-    const resolveBtn = document.createElement('button');
-    resolveBtn.type = 'button';
-    resolveBtn.className = 'btn btn--primary btn--sm';
-    resolveBtn.textContent = 'Segna risolta';
-    resolveBtn.addEventListener('click', (e) => {
-      spawnTouchParticles(e, 'emerald', 8);
-      handleResolveReport(r, resolveBtn);
-    });
-    actions.append(resolveBtn);
+    if (!isResolved) {
+      const resolveBtn = document.createElement('button');
+      resolveBtn.type = 'button';
+      resolveBtn.className = 'btn btn--primary btn--sm';
+      resolveBtn.textContent = 'Segna risolta';
+      resolveBtn.addEventListener('click', (e) => {
+        spawnTouchParticles(e, 'emerald', 8);
+        handleResolveReport(r, resolveBtn);
+      });
+      actions.append(resolveBtn);
+    }
+    if (isMine) {
+      const deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button';
+      deleteBtn.className = 'btn btn--danger-subtle btn--sm';
+      deleteBtn.innerHTML = `${SVG_TRASH}<span>Elimina</span>`;
+      deleteBtn.addEventListener('click', () => openDeleteReportDialog(r));
+      actions.append(deleteBtn);
+    }
     frag.append(actions);
   }
 
@@ -6687,6 +6776,17 @@ function renderReportListItem(r, { privacyMode = true, allowMapFocus = false } =
     resolveBtn.textContent = 'Segna risolta';
     resolveBtn.addEventListener('click', () => handleResolveReport(r, resolveBtn));
     footer.append(resolveBtn);
+  }
+
+  const meKey = (state.auth?.nome || '').trim().toLowerCase();
+  const isMine = Boolean(meKey) && String(r.nome || '').trim().toLowerCase() === meKey;
+  if (isMine) {
+    const deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
+    deleteBtn.className = 'btn btn--danger-subtle btn--sm';
+    deleteBtn.innerHTML = `${SVG_TRASH}<span>Elimina</span>`;
+    deleteBtn.addEventListener('click', () => openDeleteReportDialog(r));
+    footer.append(deleteBtn);
   }
 
   if (footer.childNodes.length > 0) {
@@ -8086,6 +8186,22 @@ function bindEvents() {
     els.deleteCleanupDialog.close();
   });
   els.btnConfirmDeleteCleanup.addEventListener('click', confirmDeleteCleanup);
+
+  // Delete report confirmation dialog
+  if (els.btnCancelDeleteReport) {
+    els.btnCancelDeleteReport.addEventListener('click', closeDeleteReportDialog);
+  }
+  if (els.btnConfirmDeleteReport) {
+    els.btnConfirmDeleteReport.addEventListener('click', confirmDeleteReport);
+  }
+  if (els.deleteReportDialog) {
+    els.deleteReportDialog.addEventListener('close', syncScrollLock);
+    els.deleteReportDialog.addEventListener('click', (e) => {
+      if (e.target === els.deleteReportDialog && !els.btnCancelDeleteReport?.disabled) {
+        closeDeleteReportDialog();
+      }
+    });
+  }
 
   // Post-resolution collector attribution dialog
   els.btnResolveClose.addEventListener('click', () => {

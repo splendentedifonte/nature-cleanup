@@ -1001,6 +1001,29 @@ function resolveSegnalazioneRow(sheet, utenteValido, targetId) {
   return { ok: true, id: String(targetId), stato: 'Risolta' };
 }
 
+function deleteSegnalazioneRow(sheet, utenteValido, targetId) {
+  ensureColumns(sheet, SEGNALAZIONI_HEADERS);
+  const found = findRowById(sheet, targetId);
+  if (!found) {
+    return { ok: false, errorCode: 'NOT_FOUND', error: 'Segnalazione non trovata.' };
+  }
+
+  const userIdx = found.headers.indexOf('Utente');
+  const rowOwner = userIdx !== -1 ? String(found.values[userIdx] || '').trim() : '';
+  if (!rowOwner || rowOwner.toLowerCase() !== String(utenteValido || '').trim().toLowerCase()) {
+    return {
+      ok: false,
+      errorCode: 'FORBIDDEN',
+      error: 'Puoi eliminare solo le segnalazioni create dal tuo account.'
+    };
+  }
+
+  // Elimina fisicamente la riga da Segnalazioni senza lasciare righe vuote
+  // e senza toccare eventuali raccolte registrate da altri utenti in Raccolte.
+  sheet.deleteRow(found.rowNumber);
+  return { ok: true, id: String(targetId) };
+}
+
 /* ============================================================================
  * PROFILO IMPATTO ANNUALE (PRIVATO PER SINGOLO UTENTE)
  * ============================================================================ */
@@ -1324,6 +1347,13 @@ function doPost(e) {
       const sheet = ss.getSheetByName(SHEET_SEGNALAZIONI);
       const targetId = body.id || '';
       return jsonResponse(resolveSegnalazioneRow(sheet, utenteValido, targetId));
+    }
+
+    if (body.action === 'deleteReport' || body.action === 'delete_report') {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const sheet = ss.getSheetByName(SHEET_SEGNALAZIONI);
+      const targetId = body.id || '';
+      return jsonResponse(deleteSegnalazioneRow(sheet, utenteValido, targetId));
     }
 
     if (body.action === 'get_footprint_profile') {

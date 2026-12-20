@@ -45,7 +45,7 @@
     referrerpolicy="no-referrer"
   >
 
-  <link rel="stylesheet" href="./styles.css?v=46">
+  <link rel="stylesheet" href="./styles.css?v=47">
 </head>
 <body>
   <!-- Sfondo atmosferico botanico/lagunare -->
@@ -1318,6 +1318,21 @@
     </div>
   </dialog>
 
+  <!-- Dialog nativo: Conferma eliminazione segnalazione -->
+  <dialog id="delete-report-dialog" class="modal" aria-labelledby="delete-report-title">
+    <div class="modal__header">
+      <h2 id="delete-report-title" class="modal__title">Eliminare questa segnalazione?</h2>
+    </div>
+    <p id="delete-report-summary" style="margin: 0; color: var(--ink-secondary);">
+      Verrà rimossa dalla mappa per tutti. L'azione non può essere annullata.
+    </p>
+    <div id="delete-report-error" class="ai-feedback ai-feedback--error" role="alert" hidden style="margin-top: 0.75rem;"></div>
+    <div class="modal__actions">
+      <button type="button" id="btn-cancel-delete-report" class="btn btn--secondary btn--sm">Annulla</button>
+      <button type="button" id="btn-confirm-delete-report" class="btn btn--danger btn--sm">Elimina</button>
+    </div>
+  </dialog>
+
   <!-- Dialog nativo: Impostazioni Account (Nome, PIN, GPS, Logout) -->
   <dialog id="account-dialog" class="modal modal--tall" aria-labelledby="account-dialog-title">
     <div class="modal__header">
@@ -1765,6 +1780,6 @@
     defer
   ></script>
 
-  <script type="module" src="./app.js?v=46"></script>
+  <script type="module" src="./app.js?v=47"></script>
 </body>
 </html>
