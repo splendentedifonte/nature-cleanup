@@ -3,17 +3,15 @@
  * Nota CORS GAS: tutte le POST usano Content-Type: text/plain;charset=utf-8 e redirect: 'follow'.
  */
 
-import { calculateImpact } from './impact.js?v=11';
+import {
+  IMPACT_CONFIG,
+  calculateImpact,
+  parseSafeNumber,
+  round4
+} from './impact.js?v=12';
 
 export const BACKEND_URL =
   'https://script.google.com/macros/s/AKfycbyHITFIU4T7I-yoSZ5yT2-qfAMsiRLtLhm7-d_p9VULw4LROudu294I19ekt6PhNyKA/exec';
-
-export const ENVIRONMENTS = [
-  'Bosco/Sentiero',
-  'Fiume/Lago',
-  'Mare/Costa',
-  'Urbano'
-];
 
 function firstDefined(obj, keys, fallback = undefined) {
   if (!obj || typeof obj !== 'object') return fallback;
@@ -26,38 +24,13 @@ function firstDefined(obj, keys, fallback = undefined) {
 }
 
 function toNum(val, fallback = 0) {
-  if (typeof val === 'number') return Number.isFinite(val) ? val : fallback;
-  if (typeof val === 'string') {
-    const parsed = Number(val.replace(',', '.').trim());
-    return Number.isFinite(parsed) ? parsed : fallback;
-  }
-  return fallback;
+  return parseSafeNumber(val, fallback);
 }
 
 function toOptionalCoord(val) {
   if (val === null || val === undefined || val === '') return null;
   const n = toNum(val, NaN);
   return Number.isFinite(n) && n !== 0 ? n : null;
-}
-
-function normalizeEnvironment(raw, { allowNull = false } = {}) {
-  if (!raw) return allowNull ? null : 'Bosco/Sentiero';
-  const trimmed = String(raw).trim();
-  if (ENVIRONMENTS.includes(trimmed)) return trimmed;
-  const s = trimmed.toLowerCase();
-  if (s.includes('fium') || s.includes('lag') || s.includes('torr') || s.includes('river') || s.includes('lake')) {
-    return 'Fiume/Lago';
-  }
-  if (s.includes('mar') || s.includes('cost') || s.includes('spiagg') || s.includes('sea') || s.includes('beach')) {
-    return 'Mare/Costa';
-  }
-  if (s.includes('urb') || s.includes('citt') || s.includes('parco') || s.includes('strad') || s.includes('city')) {
-    return 'Urbano';
-  }
-  if (s.includes('bosc') || s.includes('sentier') || s.includes('montagn') || s.includes('forest') || s.includes('trail')) {
-    return 'Bosco/Sentiero';
-  }
-  return allowNull ? null : 'Bosco/Sentiero';
 }
 
 const STREET_PREFIX_RE =
@@ -113,10 +86,9 @@ export function extractComuneForCommunity(luogo) {
 
 /**
  * Normalizza un record di raccolta proveniente da Google Sheets / GAS.
- * Colonne attese da doGet:
- * ID, DataOra, Utente, Latitudine, Longitudine, Luogo, Ambiente, PesoKg,
- * PlasticaPz, MetalloPz, VetroPz, MozziconiPz, IndifferenziatoPz,
- * CO2RisparmiataKg, AcquaSalvataLitri, Note
+ * Ricalcola SEMPRE CO₂e e Acqua grigia lato client a partire dai dati grezzi
+ * (pezzi e kg per categoria), ignorando eventuali totali storici precalcolati sul Foglio.
+ * Eventuali valori storici nella colonna legacy Ambiente sono ignorati senza errori.
  */
 export function normalizeCleanupRecord(raw, idx = 0) {
   const nome = String(
@@ -137,23 +109,33 @@ export function normalizeCleanupRecord(raw, idx = 0) {
     firstDefined(raw, ['Luogo', 'luogo', 'localita', 'Localita', 'location', 'place', 'indirizzo'], '')
   ).trim();
 
-  const ambiente = normalizeEnvironment(
-    firstDefined(raw, ['Ambiente', 'ambiente', 'tipo_ambiente', 'tipoAmbiente', 'environment'], 'Bosco/Sentiero')
-  );
-
-  const peso_kg = Math.max(
-    0,
-    toNum(firstDefined(raw, ['PesoKg', 'pesoKg', 'peso_kg', 'peso', 'Peso', 'weight_kg', 'weightKg', 'weight'], 0))
+  const declaredPesoKg = round4(
+    Math.max(0, toNum(firstDefined(raw, ['PesoKg', 'pesoKg', 'peso_kg', 'peso', 'Peso', 'weight_kg', 'weightKg', 'weight'], 0)))
   );
 
   const plastica = Math.max(
     0,
     Math.round(toNum(firstDefined(raw, ['PlasticaPz', 'plasticaPz', 'plastica', 'Plastica', 'plastic', 'pezzi_plastica', 'pezziPlastica'], 0)))
   );
-  const metallo = Math.max(
+  let alluminio = Math.max(
+    0,
+    Math.round(toNum(firstDefined(raw, ['AlluminioPz', 'alluminioPz', 'alluminio', 'Alluminio', 'aluminum'], 0)))
+  );
+  let altro_metallo = Math.max(
+    0,
+    Math.round(toNum(firstDefined(raw, ['AltroMetalloPz', 'altroMetalloPz', 'altro_metallo', 'altroMetallo'], 0)))
+  );
+  const legacyMetallo = Math.max(
     0,
     Math.round(toNum(firstDefined(raw, ['MetalloPz', 'metalloPz', 'metallo', 'Metallo', 'metal', 'pezzi_metallo', 'pezziMetallo'], 0)))
   );
+  if (legacyMetallo > 0 && alluminio === 0 && altro_metallo === 0) {
+    if (IMPACT_CONFIG.LEGACY_METALLO_CATEGORY === 'alluminio') {
+      alluminio = legacyMetallo;
+    } else {
+      altro_metallo = legacyMetallo;
+    }
+  }
   const vetro = Math.max(
     0,
     Math.round(toNum(firstDefined(raw, ['VetroPz', 'vetroPz', 'vetro', 'Vetro', 'glass', 'pezzi_vetro', 'pezziVetro'], 0)))
@@ -167,29 +149,40 @@ export function normalizeCleanupRecord(raw, idx = 0) {
     Math.round(toNum(firstDefined(raw, ['IndifferenziatoPz', 'indifferenziatoPz', 'indifferenziato', 'Indifferenziato', 'altro', 'misto', 'other', 'general'], 0)))
   );
 
+  const rawKgNested = raw?.kgByCategory && typeof raw.kgByCategory === 'object' ? raw.kgByCategory : {};
+  const plasticaKg = round4(Math.max(0, toNum(firstDefined(raw, ['PlasticaKg', 'plasticaKg', 'plastica_kg'], rawKgNested.plastica ?? 0))));
+  let alluminioKg = round4(Math.max(0, toNum(firstDefined(raw, ['AlluminioKg', 'alluminioKg', 'alluminio_kg'], rawKgNested.alluminio ?? 0))));
+  let altroMetalloKg = round4(Math.max(0, toNum(firstDefined(raw, ['AltroMetalloKg', 'altroMetalloKg', 'altro_metallo_kg'], rawKgNested.altro_metallo ?? 0))));
+  const legacyMetalKg = round4(Math.max(0, toNum(firstDefined(raw, ['MetalloKg', 'metalloKg', 'metallo_kg'], rawKgNested.metallo ?? 0))));
+  if (legacyMetalKg > 0 && alluminioKg === 0 && altroMetalloKg === 0) {
+    if (IMPACT_CONFIG.LEGACY_METALLO_CATEGORY === 'alluminio') {
+      alluminioKg = legacyMetalKg;
+    } else {
+      altroMetalloKg = legacyMetalKg;
+    }
+  }
+  const vetroKg = round4(Math.max(0, toNum(firstDefined(raw, ['VetroKg', 'vetroKg', 'vetro_kg'], rawKgNested.vetro ?? 0))));
+  const mozziconiKg = round4(Math.max(0, toNum(firstDefined(raw, ['MozziconiKg', 'mozziconiKg', 'mozziconi_kg'], rawKgNested.mozziconi ?? 0))));
+  const indifferenziatoKg = round4(Math.max(0, toNum(firstDefined(raw, ['IndifferenziatoKg', 'indifferenziatoKg', 'indifferenziato_kg'], rawKgNested.indifferenziato ?? 0))));
+
+  // Ricalcolo SEMPRE lato client dai dati grezzi (ignora CO2RisparmiataKg / AcquaSalvataLitri stantii dal Foglio)
   const computed = calculateImpact({
-    peso_kg,
+    peso_kg: declaredPesoKg,
     plastica,
-    metallo,
+    alluminio,
+    altro_metallo,
     vetro,
     mozziconi,
-    indifferenziato
+    indifferenziato,
+    kgByCategory: {
+      plastica: plasticaKg,
+      alluminio: alluminioKg,
+      altro_metallo: altroMetalloKg,
+      vetro: vetroKg,
+      mozziconi: mozziconiKg,
+      indifferenziato: indifferenziatoKg
+    }
   });
-
-  const rawCo2 = toNum(
-    firstDefined(raw, ['CO2RisparmiataKg', 'co2RisparmiataKg', 'co2_kg', 'co2Kg', 'CO2', 'co2', 'co2_risparmiata', 'co2Risparmiata'], NaN),
-    NaN
-  );
-  const rawWater = toNum(
-    firstDefined(raw, ['AcquaSalvataLitri', 'acquaSalvataLitri', 'acqua_litri', 'acquaLitri', 'Acqua', 'acqua', 'litri_acqua', 'litriAcqua', 'water_liters'], NaN),
-    NaN
-  );
-
-  const hasMaterialsOrWeight = peso_kg > 0 || computed.totalPieces > 0;
-  const co2_kg = hasMaterialsOrWeight
-    ? computed.co2_kg
-    : (Number.isFinite(rawCo2) ? rawCo2 : computed.co2_kg);
-  const acqua_litri = Number.isFinite(rawWater) && rawWater > 0 ? Math.round(rawWater) : computed.acqua_litri;
 
   const note = String(firstDefined(raw, ['Note', 'note', 'descrizione', 'commento', 'notes'], '')).trim();
   const fotoUrl = String(firstDefined(raw, ['foto_url', 'fotoUrl', 'imageUrl', 'photoUrl', 'foto'], '')).trim();
@@ -206,15 +199,17 @@ export function normalizeCleanupRecord(raw, idx = 0) {
     lat,
     lng,
     luogo: luogo || (lat !== null && lng !== null ? `${lat.toFixed(4)}, ${lng.toFixed(4)}` : 'Luogo non specificato'),
-    ambiente,
-    peso_kg: Math.round(peso_kg * 100) / 100,
-    plastica,
-    metallo,
-    vetro,
-    mozziconi,
-    indifferenziato,
-    co2_kg: Math.round(co2_kg * 100) / 100,
-    acqua_litri,
+    peso_kg: computed.peso_kg,
+    plastica: computed.pieces.plastica,
+    alluminio: computed.pieces.alluminio,
+    altro_metallo: computed.pieces.altro_metallo,
+    vetro: computed.pieces.vetro,
+    mozziconi: computed.pieces.mozziconi,
+    indifferenziato: computed.pieces.indifferenziato,
+    kgByCategory: computed.kgByCategory,
+    co2_kg: computed.co2_kg,
+    acqua_litri: computed.acqua_litri,
+    totalPieces: computed.totalPieces,
     aiCalls,
     modalita,
     note,
@@ -327,8 +322,7 @@ function extractRecordsArray(json) {
 }
 
 /**
- * Normalizza la risposta di analyze_photo:
- * { ok: true, analisi: { contieneRifiuti, ambiente, pesoKg, plasticaPz, metalloPz, vetroPz, mozziconiPz, indifferenziatoPz, descrizione } }
+ * Normalizza la risposta di analyze_photo / estimate_bag (6 categorie: pezzi + kg).
  */
 export function normalizeAnalyzeResponse(json) {
   const src = json?.analisi || json?.data || json?.result || json?.analysis || json?.stima || json;
@@ -341,53 +335,76 @@ export function normalizeAnalyzeResponse(json) {
   const explicitNoWaste =
     rawContains === false || String(rawContains ?? '').trim().toLowerCase() === 'false';
 
-  const plastica = explicitNoWaste
-    ? 0
-    : Math.max(
-        0,
-        Math.round(toNum(firstDefined(src, ['plasticaPz', 'PlasticaPz', 'plastica', 'plastic', 'pezzi_plastica', 'pezziPlastica'], 0)))
-      );
-  const metallo = explicitNoWaste
-    ? 0
-    : Math.max(
-        0,
-        Math.round(toNum(firstDefined(src, ['metalloPz', 'MetalloPz', 'metallo', 'metal', 'pezzi_metallo', 'pezziMetallo'], 0)))
-      );
-  const vetro = explicitNoWaste
-    ? 0
-    : Math.max(
-        0,
-        Math.round(toNum(firstDefined(src, ['vetroPz', 'VetroPz', 'vetro', 'glass', 'pezzi_vetro', 'pezziVetro'], 0)))
-      );
-  const mozziconi = explicitNoWaste
-    ? 0
-    : Math.max(
-        0,
-        Math.round(toNum(firstDefined(src, ['mozziconiPz', 'MozziconiPz', 'mozziconi', 'butts', 'cigarette_butts', 'sigarette'], 0)))
-      );
-  const indifferenziato = explicitNoWaste
-    ? 0
-    : Math.max(
-        0,
-        Math.round(toNum(firstDefined(src, ['indifferenziatoPz', 'IndifferenziatoPz', 'indifferenziato', 'altro', 'misto', 'other', 'general'], 0)))
-      );
-  const peso_kg = explicitNoWaste
-    ? 0
-    : Math.max(
-        0,
-        Math.round(
-          toNum(firstDefined(src, ['pesoKg', 'PesoKg', 'peso_kg', 'peso_stimato_kg', 'peso', 'weight_kg', 'weightKg', 'estimated_weight_kg'], 0)) * 100
-        ) / 100
-      );
+  const zeroKg = {
+    plastica: 0,
+    alluminio: 0,
+    altro_metallo: 0,
+    vetro: 0,
+    mozziconi: 0,
+    indifferenziato: 0
+  };
 
-  const totalPieces = plastica + metallo + vetro + mozziconi + indifferenziato;
-  const contieneRifiuti = explicitNoWaste
-    ? false
-    : rawContains === true
-      ? totalPieces > 0 || peso_kg > 0
-      : totalPieces > 0 || peso_kg > 0;
+  if (explicitNoWaste) {
+    return {
+      contieneRifiuti: false,
+      plastica: 0,
+      alluminio: 0,
+      altro_metallo: 0,
+      vetro: 0,
+      mozziconi: 0,
+      indifferenziato: 0,
+      kgByCategory: zeroKg,
+      peso_kg: 0,
+      materialiPericolosi: [],
+      descrizione,
+      note: descrizione
+    };
+  }
 
-  const rawEnv = firstDefined(src, ['ambiente', 'Ambiente', 'environment', 'tipo_ambiente'], null);
+  const plastica = Math.max(0, Math.round(toNum(firstDefined(src, ['plasticaPz', 'PlasticaPz', 'plastica', 'plastic'], 0))));
+  let alluminio = Math.max(0, Math.round(toNum(firstDefined(src, ['alluminioPz', 'AlluminioPz', 'alluminio'], 0))));
+  let altro_metallo = Math.max(0, Math.round(toNum(firstDefined(src, ['altroMetalloPz', 'AltroMetalloPz', 'altro_metallo', 'altroMetallo'], 0))));
+  const legacyMetal = Math.max(0, Math.round(toNum(firstDefined(src, ['metalloPz', 'MetalloPz', 'metallo', 'metal'], 0))));
+  if (legacyMetal > 0 && alluminio === 0 && altro_metallo === 0) {
+    if (IMPACT_CONFIG.LEGACY_METALLO_CATEGORY === 'alluminio') alluminio = legacyMetal;
+    else altro_metallo = legacyMetal;
+  }
+  const vetro = Math.max(0, Math.round(toNum(firstDefined(src, ['vetroPz', 'VetroPz', 'vetro', 'glass'], 0))));
+  const mozziconi = Math.max(0, Math.round(toNum(firstDefined(src, ['mozziconiPz', 'MozziconiPz', 'mozziconi', 'butts'], 0))));
+  const indifferenziato = Math.max(0, Math.round(toNum(firstDefined(src, ['indifferenziatoPz', 'IndifferenziatoPz', 'indifferenziato', 'altro', 'misto'], 0))));
+
+  const nestedKg = src?.kgByCategory && typeof src.kgByCategory === 'object' ? src.kgByCategory : {};
+  const plasticaKg = round4(Math.max(0, toNum(firstDefined(src, ['plasticaKg', 'PlasticaKg', 'plastica_kg'], nestedKg.plastica ?? 0))));
+  let alluminioKg = round4(Math.max(0, toNum(firstDefined(src, ['alluminioKg', 'AlluminioKg', 'alluminio_kg'], nestedKg.alluminio ?? 0))));
+  let altroMetalloKg = round4(Math.max(0, toNum(firstDefined(src, ['altroMetalloKg', 'AltroMetalloKg', 'altro_metallo_kg'], nestedKg.altro_metallo ?? 0))));
+  const legacyMetalKg = round4(Math.max(0, toNum(firstDefined(src, ['metalloKg', 'MetalloKg', 'metallo_kg'], nestedKg.metallo ?? 0))));
+  if (legacyMetalKg > 0 && alluminioKg === 0 && altroMetalloKg === 0) {
+    if (IMPACT_CONFIG.LEGACY_METALLO_CATEGORY === 'alluminio') alluminioKg = legacyMetalKg;
+    else altroMetalloKg = legacyMetalKg;
+  }
+  const vetroKg = round4(Math.max(0, toNum(firstDefined(src, ['vetroKg', 'VetroKg', 'vetro_kg'], nestedKg.vetro ?? 0))));
+  const mozziconiKg = round4(Math.max(0, toNum(firstDefined(src, ['mozziconiKg', 'MozziconiKg', 'mozziconi_kg'], nestedKg.mozziconi ?? 0))));
+  const indifferenziatoKg = round4(Math.max(0, toNum(firstDefined(src, ['indifferenziatoKg', 'IndifferenziatoKg', 'indifferenziato_kg'], nestedKg.indifferenziato ?? 0))));
+
+  const kgByCategory = {
+    plastica: plasticaKg,
+    alluminio: alluminioKg,
+    altro_metallo: altroMetalloKg,
+    vetro: vetroKg,
+    mozziconi: mozziconiKg,
+    indifferenziato: indifferenziatoKg
+  };
+  const sumCatKg = round4(
+    plasticaKg + alluminioKg + altroMetalloKg + vetroKg + mozziconiKg + indifferenziatoKg
+  );
+  const declaredPeso = round4(
+    Math.max(0, toNum(firstDefined(src, ['pesoKg', 'PesoKg', 'peso_kg', 'peso_stimato_kg', 'peso', 'weight_kg'], 0)))
+  );
+  const peso_kg = declaredPeso > 0 ? declaredPeso : sumCatKg;
+
+  const totalPieces = plastica + alluminio + altro_metallo + vetro + mozziconi + indifferenziato;
+  const contieneRifiuti = totalPieces > 0 || peso_kg > 0;
+
   const materialiPericolosi = contieneRifiuti
     ? normalizeStringList(firstDefined(src, ['materialiPericolosi', 'MaterialiPericolosi', 'hazards'], []))
     : [];
@@ -395,12 +412,13 @@ export function normalizeAnalyzeResponse(json) {
   return {
     contieneRifiuti,
     plastica,
-    metallo,
+    alluminio,
+    altro_metallo,
     vetro,
     mozziconi,
     indifferenziato,
+    kgByCategory,
     peso_kg,
-    ambiente: rawEnv ? normalizeEnvironment(rawEnv, { allowNull: true }) : null,
     materialiPericolosi,
     descrizione,
     note: descrizione

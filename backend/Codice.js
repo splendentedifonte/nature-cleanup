@@ -9,11 +9,14 @@
  *   - Utenti:
  *       1..2: Nome, Password (o PIN storico in chiaro, supportato in lettura)
  *   - Raccolte:
- *       1..16: ID, DataOra, Utente, Latitudine, Longitudine, Luogo, Ambiente,
- *              PesoKg, PlasticaPz, MetalloPz, VetroPz, MozziconiPz,
- *              IndifferenziatoPz, CO2RisparmiataKg, AcquaSalvataLitri, Note
+ *       1..16: ID, DataOra, Utente, Latitudine, Longitudine, Luogo, Ambiente (legacy, ignorato),
+ *              PesoKg, PlasticaPz, MetalloPz (legacy), VetroPz, MozziconiPz,
+ *              IndifferenziatoPz, CO2RisparmiataKg (informativo), AcquaSalvataLitri (informativo), Note
  *       17:    ChiamateIA (accodata in fondo; fallback 0)
  *       18:    Modalita   (accodata in fondo; fallback 'Foto/Manuale')
+ *       19..26: AlluminioPz, AltroMetalloPz, PlasticaKg, AlluminioKg,
+ *               AltroMetalloKg, VetroKg, MozziconiKg, IndifferenziatoKg
+ *               (accodate in fondo in modo retrocompatibile)
  *   - Segnalazioni (nuovo foglio dedicato, creato automaticamente):
  *       1..12: ID, DataOra, Utente, Latitudine, Longitudine, Luogo,
  *              Descrizione, Stato, AttrezzaturaConsigliata,
@@ -32,7 +35,10 @@ const RACCOLTE_HEADERS = [
   'ID', 'DataOra', 'Utente', 'Latitudine', 'Longitudine',
   'Luogo', 'Ambiente', 'PesoKg', 'PlasticaPz', 'MetalloPz',
   'VetroPz', 'MozziconiPz', 'IndifferenziatoPz',
-  'CO2RisparmiataKg', 'AcquaSalvataLitri', 'Note', 'ChiamateIA', 'Modalita'
+  'CO2RisparmiataKg', 'AcquaSalvataLitri', 'Note', 'ChiamateIA', 'Modalita',
+  'AlluminioPz', 'AltroMetalloPz',
+  'PlasticaKg', 'AlluminioKg', 'AltroMetalloKg',
+  'VetroKg', 'MozziconiKg', 'IndifferenziatoKg'
 ];
 
 const SEGNALAZIONI_HEADERS = [
@@ -46,24 +52,70 @@ const PROFILO_IMPATTO_HEADERS = [
   'QuotaCompensabileKgAnno', 'ProfiloJSON', 'UltimeNote', 'ChiamateIA'
 ];
 
-// Coefficienti speculari a impact.js per ricalcolo sicuro lato server in update_cleanup
-const SERVER_IMPACT_FACTORS = {
-  waterPerPiece: {
-    mozziconi: 500,
-    plastica: 25,
-    metallo: 15,
-    vetro: 5,
-    indifferenziato: 20
+/**
+ * Unica configurazione condivisa (mirror 1:1 di impact.js, verificata dai test automatici).
+ * Tutti i calcoli informativi lato server e i prompt Gemini leggono SOLO questi valori.
+ */
+const IMPACT_CONFIG = {
+  CATEGORIES: ['plastica', 'alluminio', 'altro_metallo', 'vetro', 'mozziconi', 'indifferenziato'],
+  LEGACY_METALLO_CATEGORY: 'altro_metallo',
+  CO2_KG_PER_KG: {
+    plastica: 1.3,
+    alluminio: 9.0,
+    altro_metallo: 1.8,
+    vetro: 0.3,
+    mozziconi: 0,
+    indifferenziato: 0
   },
-  waterPerKgFloor: 120,
-  co2PerPiece: {
-    plastica: 0.085,
-    metallo: 0.16,
-    vetro: 0.07,
-    mozziconi: 0.005,
-    indifferenziato: 0.04
+  WATER_L_PER_KG: {
+    plastica: 850,
+    alluminio: 0,
+    altro_metallo: 0,
+    vetro: 0,
+    mozziconi: 0,
+    indifferenziato: 0
   },
-  co2PerKgFloor: 1.8
+  WATER_L_PER_PIECE: {
+    plastica: 0,
+    alluminio: 0,
+    altro_metallo: 0,
+    vetro: 0,
+    mozziconi: 50,
+    indifferenziato: 0
+  },
+  UNIT_WEIGHTS_KG: {
+    mozzicone: 0.0003,
+    plastica_piccola: 0.004,
+    bottiglia_pet: 0.020,
+    lattina_alluminio: 0.015,
+    bottiglia_vetro: 0.250,
+    cartaccia: 0.004,
+    indifferenziato: 0.050
+  },
+  CATEGORY_AVG_WEIGHT_KG: {
+    plastica: 0.020,
+    alluminio: 0.015,
+    altro_metallo: 0.060,
+    vetro: 0.250,
+    mozziconi: 0.0003,
+    indifferenziato: 0.050
+  },
+  BAG_VOLUME_PRESETS: ['10', '30', '60', '110'],
+  BAG_FALLBACK_DENSITY_KG_PER_L: {
+    plastica: 0.035,
+    alluminio: 0.030,
+    altro_metallo: 0.090,
+    vetro: 0.400,
+    indifferenziato: 0.090
+  },
+  BAG_AI_DENSITY_RANGES: {
+    plastica: '0.03–0.05 kg/L',
+    alluminioSfuse: '0.025–0.035 kg/L',
+    alluminioSchiacciate: '0.06–0.10 kg/L',
+    altroMetallo: '0.08–0.10 kg/L',
+    vetro: '0.35–0.50 kg/L',
+    indifferenziato: '0.08–0.14 kg/L'
+  }
 };
 
 /**
@@ -78,25 +130,14 @@ const AI_CONFIG = {
   responseMimeType: 'application/json',
   maxPhotos: 8,
 
-  allowedEnvironments: [
-    'Bosco/Sentiero',
-    'Fiume/Lago',
-    'Mare/Costa',
-    'Urbano'
-  ],
-
-  // Vocabolario standard attrezzatura consigliata (allineato alle pillole predefinite del frontend)
+  // Vocabolario attrezzatura consigliata (allineato alle 6 pillole predefinite del frontend)
   standardReportEquipment: [
-    'Guanti monouso',
-    'Guanti da lavoro spessi',
-    'Guanti antitaglio',
-    'Sacchi pesanti',
-    'Pinza raccoglitrice',
-    'Scarpe chiuse / da trekking',
-    'Stivali impermeabili',
-    'Carriola / carrello',
-    'Scopa e paletta',
-    'Auto / furgone'
+    'Guanti',
+    'Sacchi',
+    'Scarpe robuste',
+    'Zaino / Borse',
+    'Auto',
+    '2 persone'
   ],
 
   validationLimits: {
@@ -141,13 +182,19 @@ const AI_CONFIG = {
 
   jsonSchemaDoc: `{
   "contieneRifiuti": true o false,
-  "ambiente": "Bosco/Sentiero" | "Fiume/Lago" | "Mare/Costa" | "Urbano" | null,
-  "pesoKg": numero decimale stimato totale (0 se contieneRifiuti è false),
+  "pesoKg": numero decimale stimato totale in kg (fino a 4 decimali; 0 se contieneRifiuti è false),
   "plasticaPz": intero (0 se contieneRifiuti è false),
-  "metalloPz": intero (0 se contieneRifiuti è false),
+  "alluminioPz": intero (lattine/vaschette in alluminio; 0 se contieneRifiuti è false),
+  "altroMetalloPz": intero (barattoli banda stagnata, acciaio, ferro, rottami; 0 se contieneRifiuti è false),
   "vetroPz": intero (0 se contieneRifiuti è false),
-  "mozziconiPz": intero (0 se contieneRifiuti è false),
-  "indifferenziatoPz": intero (0 se contieneRifiuti è false),
+  "mozziconiPz": intero (fondamentale per il calcolo acqua; 0 se contieneRifiuti è false),
+  "indifferenziatoPz": intero (carta sporca/cartaccia, tessuti, compositi non riciclabili; 0 se contieneRifiuti è false),
+  "plasticaKg": numero decimale in kg (0 se assente),
+  "alluminioKg": numero decimale in kg (0 se assente),
+  "altroMetalloKg": numero decimale in kg (0 se assente),
+  "vetroKg": numero decimale in kg (0 se assente),
+  "mozziconiKg": numero decimale in kg (0 se assente),
+  "indifferenziatoKg": numero decimale in kg (0 se assente),
   "materialiPericolosi": ["eventuali pericoli reali, oppure []"],
   "descrizione": "breve elenco sintetico in italiano (o spiegazione del perché non ci sono rifiuti)"
 }`,
@@ -156,18 +203,16 @@ const AI_CONFIG = {
   "contieneRifiuti": true o false,
   "descrizione": "descrizione chiara in italiano del quantitativo stimato da recuperare e tipologia dei rifiuti",
   "materialiPericolosi": ["eventuali pericoli reali, oppure []"],
-  "attrezzaturaConsigliata": ["elenco concreto di attrezzature per il recupero, es. Guanti antitaglio, Sacchi pesanti"]
+  "attrezzaturaConsigliata": ["elenco concreto di attrezzature per il recupero, es. Guanti, Sacchi"]
 }`,
 
   footprintEstimateSchemaDoc: `{
   "datiSufficienti": true o false,
   "domandeChiarimento": ["max 3 domande brevi, concrete e pratiche — SOLO se datiSufficienti è false, altrimenti []"],
   "vociGeneraliExtra": [
-    { "nome": "Voce generale extra", "co2KgAnno": 120, "notaBreve": "breve spiegazione del calcolo" }
+    { "nome": "Voce extra (hobby, acquisti o abitudini)", "co2KgAnno": 120, "notaBreve": "breve spiegazione del calcolo" }
   ],
-  "vociCompensabili": [
-    { "nome": "Hobby o spesa discrezionale compensabile", "co2KgAnno": 45, "notaBreve": "breve spiegazione del calcolo" }
-  ],
+  "vociCompensabili": [],
   "riepilogoModifiche": "1-2 righe sintetiche in italiano sul risultato della stima"
 }`,
 
@@ -180,15 +225,23 @@ const AI_CONFIG = {
   "vociGeneraliExtra": [
     { "nome": "...", "co2KgAnno": 120, "notaBreve": "..." }
   ],
-  "vociCompensabili": [
-    { "nome": "...", "co2KgAnno": 45, "notaBreve": "..." }
-  ],
+  "vociCompensabili": [],
   "riepilogoModifiche": "1-2 righe chiare in italiano che spiegano cosa è cambiato e di quanti kg CO₂e/anno è variato il totale"
 }`,
 
+  buildUnitWeightsReferenceLine: function () {
+    const u = IMPACT_CONFIG.UNIT_WEIGHTS_KG;
+    return `Pesi unitari medi di riferimento (rifiuti asciutti): mozzicone = ${u.mozzicone} kg, plastica piccola/involucro = ${u.plastica_piccola} kg, bottiglia PET = ${u.bottiglia_pet} kg, lattina alluminio = ${u.lattina_alluminio} kg, bottiglia vetro = ${u.bottiglia_vetro} kg, cartaccia = ${u.cartaccia} kg, indifferenziato generico = ${u.indifferenziato} kg.`;
+  },
+
+  buildDensityReferenceLine: function () {
+    const d = IMPACT_CONFIG.BAG_AI_DENSITY_RANGES;
+    return `Densità di riferimento per sacchi: plastica ${d.plastica}; alluminio (lattine sfuse ${d.alluminioSfuse}, lattine schiacciate ${d.alluminioSchiacciate}); altro_metallo (barattoli/ferro/rottami ${d.altroMetallo}); vetro ${d.vetro}; indifferenziato/misto ${d.indifferenziato}.`;
+  },
+
   buildSystemPrompt: function (photoCount) {
     const multiNote = photoCount > 1
-      ? 'Ti vengono fornite ' + photoCount + ' foto della stessa uscita di raccolta. Analizzale TUTTE insieme e restituisci la somma complessiva dei rifiuti visibili. Se due foto inquadrano chiaramente lo stesso mucchio da angolazioni diverse, evita di contare due volte gli stessi oggetti.'
+      ? `Ti vengono fornite ${photoCount} foto della stessa uscita di raccolta. Analizzale TUTTE insieme e restituisci la somma complessiva dei rifiuti visibili. Se due foto inquadrano chiaramente lo stesso mucchio da angolazioni diverse, evita di contare due volte gli stessi oggetti.`
       : 'Analizza la foto per verificare se contiene rifiuti abbandonati o raccolti nella natura.';
 
     return [
@@ -196,19 +249,20 @@ const AI_CONFIG = {
       multiNote,
       '',
       'REGOLA FONDAMENTALE (FOTO SENZA RIFIUTI):',
-      '- Se l\'immagine NON contiene rifiuti abbandonati o raccolti (es. opere d\'arte, reperti museali, protesi, persone, animali, paesaggi puliti, interni domestici o oggetti d\'uso quotidiano non abbandonati), DEVI impostare "contieneRifiuti": false, "materialiPericolosi": [] e forzare TUTTI i valori numerici (pesoKg, plasticaPz, metalloPz, vetroPz, mozziconiPz, indifferenziatoPz) esattamente a 0.',
+      '- Se l\'immagine NON contiene rifiuti abbandonati o raccolti (es. opere d\'arte, reperti museali, protesi, persone, animali, paesaggi puliti, interni domestici o oggetti d\'uso quotidiano non abbandonati), DEVI impostare "contieneRifiuti": false, "materialiPericolosi": [] e forzare TUTTI i campi numerici (*Pz, *Kg, pesoKg) esattamente a 0.',
       '- Non stimare mai pesi o pezzi di oggetti che non sono rifiuti.',
+      '',
+      'DISTINZIONE METALLI E CATEGORIE (6 CATEGORIE):',
+      '- Separa sempre visivamente "alluminio" (lattine bevande, vaschette/fogli alluminio) da "altroMetallo" (barattoli in banda stagnata, acciaio, ferro, tappi corona, rottami metallici).',
+      '- Restituisci SEMPRE sia i pezzi (*Pz, fondamentale per mozziconiPz) sia i kg stimati per ciascuna delle 6 categorie (*Kg), con somma coerente con "pesoKg".',
+      `- ${AI_CONFIG.buildUnitWeightsReferenceLine()}`,
+      `- ${AI_CONFIG.buildDensityReferenceLine()}`,
+      '- Se un oggetto non è chiaro, stima per difetto.',
       '',
       AI_CONFIG.hazardRulePrompt,
       '',
-      'REGOLA AMBIENTE:',
-      '- Imposta "ambiente" scegliendo ESATTAMENTE uno tra questi 4 valori se riconoscibile dallo sfondo: "Bosco/Sentiero", "Fiume/Lago", "Mare/Costa", "Urbano".',
-      '- Se lo sfondo non permette di capire l\'ambiente (es. interno, museo, sfondo neutro), imposta "ambiente": null.',
-      '',
       'Restituisci SOLO un JSON valido con questo schema esatto:',
-      AI_CONFIG.jsonSchemaDoc,
-      '',
-      'Riferimenti peso standard (solo quando contieneRifiuti è true): bottiglia PET 0.5L = 0.02kg, lattina = 0.015kg, bottiglia vetro = 0.25kg, mozzicone = 0.0003kg, sacchetto/involucro = 0.01kg. Se un oggetto non è chiaro, stima per difetto.'
+      AI_CONFIG.jsonSchemaDoc
     ].join('\n');
   },
 
@@ -231,76 +285,70 @@ const AI_CONFIG = {
       if (hasPhoto) photoCount += 1;
 
       const pesoInfo = hasWeight
-        ? String(bag.pesoKg) + ' kg (misurato/dichiarato)'
+        ? `${bag.pesoKg} kg (misurato con bilancia / dichiarato)`
         : 'Non noto';
       const volumeInfo = !bag.volumeNonSo && Number(bag.volumeLitri) > 0
-        ? String(bag.volumeLitri) + ' litri'
+        ? `${bag.volumeLitri} litri`
         : 'Non noto';
       const photoInfo = hasPhoto
-        ? 'Sì (vedi immagine "Foto Sacco #' + (idx + 1) + '")'
+        ? `Sì (vedi immagine "Foto Sacco #${idx + 1}")`
         : 'No';
 
       return (
-        'Sacco #' + (idx + 1) + ':\n' +
-        '  - Peso dichiarato: ' + pesoInfo + '\n' +
-        '  - Volume/litraggio: ' + volumeInfo + '\n' +
-        '  - Tipo prevalente: ' + (bag.contenutoTipo || 'Misto') + '\n' +
-        '  - Descrizione utente: ' + (bag.descrizione || 'Nessuna descrizione aggiuntiva') + '\n' +
-        '  - Foto allegata: ' + photoInfo
+        `Sacco #${idx + 1}:\n` +
+        `  - Peso dichiarato: ${pesoInfo}\n` +
+        `  - Volume/litraggio: ${volumeInfo}\n` +
+        `  - Tipo prevalente: ${bag.contenutoTipo || 'Misto'}\n` +
+        `  - Descrizione utente: ${bag.descrizione || 'Nessuna descrizione aggiuntiva'}\n` +
+        `  - Foto allegata: ${photoInfo}`
       );
     });
 
     const sumHint = isMulti
-      ? 'Sono stati inseriti ' + bagList.length + ' sacchi nella stessa raccolta. Devi restituire la SOMMA TOTALE complessiva di tutti i ' + bagList.length + ' sacchi.'
+      ? `Sono stati inseriti ${bagList.length} sacchi nella stessa raccolta. Devi restituire la SOMMA TOTALE complessiva di tutti i ${bagList.length} sacchi.`
       : 'L\'utente ha raccolto rifiuti in un sacco chiuso e NON vuole riaprirlo per contare i singoli pezzi.';
 
+    const roundedDeclared = Math.round(totalDeclaredKg * 10000) / 10000;
     const weightConstraint = allWeightsKnown && totalDeclaredKg > 0
-      ? '- Tutti i pesi sono stati dichiarati dall\'utente (somma esatta: ' + (Math.round(totalDeclaredKg * 100) / 100) + ' kg): mantieni "pesoKg" uguale a questa somma.'
+      ? `- Tutti i pesi sono stati misurati dall'utente (somma esatta: ${roundedDeclared} kg): mantieni "pesoKg" e la somma dei *Kg esattamente uguali a ${roundedDeclared} kg.`
       : (totalDeclaredKg > 0
-        ? '- Alcuni sacchi hanno peso dichiarato (totale parziale noto: ' + (Math.round(totalDeclaredKg * 100) / 100) + ' kg): il "pesoKg" finale deve includere almeno questo peso noto più la stima dei sacchi con peso "Non noto".'
-        : '- I pesi non sono noti: stima "pesoKg" realisticamente da foto (se presente), volume, tipo contenuto e descrizione.');
+        ? `- Alcuni sacchi hanno peso misurato (totale parziale noto: ${roundedDeclared} kg): il "pesoKg" finale deve includere questo peso noto più la stima dei sacchi con peso "Non noto".`
+        : '- I pesi non sono noti: stima "pesoKg" e i singoli *Kg realisticamente da foto (se presente), volume, tipo contenuto e descrizione.');
 
+    const volPresetsStr = IMPACT_CONFIG.BAG_VOLUME_PRESETS.map(function (v) { return v + 'L'; }).join('/');
     const photoInstruction = photoCount > 0
-      ? '- ANALISI VISIVA FOTO SACCHI: per i sacchi con foto allegata, osserva attentamente la foto per stimare in modo più realistico la grandezza/litraggio del sacco (confrontandolo con mani, terreno, oggetti di riferimento e sacchi standard da 10L/30L/60L/110L), il grado di riempimento e il peso credibile (soprattutto dove indicato "Non noto"), incrociando ciò che vedi con tipo prevalente e descrizione scritta dall\'utente.'
-      : '';
-
-    const envInstruction = photoCount > 0
-      ? '- Imposta "ambiente" scegliendo ESATTAMENTE uno tra ("Bosco/Sentiero", "Fiume/Lago", "Mare/Costa", "Urbano") se riconoscibile dallo sfondo della foto o menzionato nella descrizione; altrimenti null.'
-      : '- Imposta "ambiente" solo se una descrizione menziona esplicitamente uno dei 4 ambienti ("Bosco/Sentiero", "Fiume/Lago", "Mare/Costa", "Urbano"), altrimenti null.';
+      ? `- ANALISI VISIVA FOTO SACCHI: osserva attentamente le foto per stimare grandezza/litraggio reale (rispetto a ${volPresetsStr}), grado di riempimento, e distinguere visivamente lattine di alluminio sfuse vs schiacciate rispetto ad altro metallo (barattoli/ferro/rottami).`
+      : '- Distingui in base a tipo e descrizione tra "alluminio" (lattine sfuse vs schiacciate) e "altroMetallo" (barattoli/ferro/rottami).';
 
     const instructions = [
-      'Sei un esperto di raccolta rifiuti ambientali. ' + sumHint,
+      `Sei un esperto di raccolta rifiuti ambientali. ${sumHint}`,
       'Dati dei sacchi:',
       bagLines.join('\n\n'),
       '',
-      'ISTRUZIONI DI STIMA:',
-      '- Per eventuali parametri "Non noto", stima come rifiuti medi realistici in base agli altri dati noti (densità tipiche: plastica leggera ~0.04-0.06 kg/L, indifferenziato/misto ~0.08-0.14 kg/L, metallo/lattine ~0.06-0.10 kg/L, vetro ~0.35-0.55 kg/L).'
-    ];
-    if (photoInstruction) {
-      instructions.push(photoInstruction);
-    }
-    instructions.push(
+      'ISTRUZIONI DI STIMA (6 CATEGORIE):',
+      `- ${AI_CONFIG.buildUnitWeightsReferenceLine()}`,
+      `- ${AI_CONFIG.buildDensityReferenceLine()}`,
+      photoInstruction,
       weightConstraint,
-      '- Stima un numero credibile di pezzi per categoria coerente con la somma di tutti i sacchi.',
-      envInstruction,
+      '- Restituisci SEMPRE sia i kg stimati per ciascuna delle 6 categorie (*Kg) sia un numero credibile di pezzi (*Pz, fondamentale per mozziconiPz).',
       '- Se tutti i sacchi risultano vuoti o senza rifiuti, imposta "contieneRifiuti": false e tutti i numeri a 0.',
       '',
       AI_CONFIG.hazardRulePrompt,
       '',
       'Restituisci SOLO un JSON valido con questo schema esatto:',
       AI_CONFIG.jsonSchemaDoc
-    );
+    ];
 
     return instructions.join('\n');
   },
 
   buildReportPrompt: function (photoCount, userDescription) {
     const mediaContext = photoCount > 0
-      ? 'Ti vengono fornite ' + photoCount + ' foto di una zona con rifiuti NON ancora raccolti (segnalazione per un futuro intervento).'
+      ? `Ti vengono fornite ${photoCount} foto di una zona con rifiuti NON ancora raccolti (segnalazione per un futuro intervento).`
       : 'Non sono allegate foto; basati esclusivamente sulla descrizione dell\'utente.';
 
     const descContext = userDescription
-      ? 'Descrizione scritta dall\'utente: "' + userDescription + '"'
+      ? `Descrizione scritta dall'utente: "${userDescription}"`
       : 'Nessuna descrizione testuale aggiuntiva fornita dall\'utente.';
 
     return [
@@ -314,11 +362,9 @@ const AI_CONFIG = {
       '3. Compila "attrezzaturaConsigliata" come ARRAY JSON di stringhe brevi (mai una stringa unica con ";").',
       '',
       'REGOLA ATTREZZATURA SOBRIA E PROPORZIONATA (MOLTO IMPORTANTE):',
-      '- Usa il più possibile queste voci esatte quando servono: ' + AI_CONFIG.standardReportEquipment.map(function (x) { return '"' + x + '"'; }).join(', ') + '.',
-      '- NON esagerare MAI con attrezzature complesse per pochi rifiuti comuni o piccoli! Per una singola bottiglia, poche lattine o piccoli imballaggi leggeri consiglia SOLO ["Guanti monouso", "Sacchi pesanti"] (o solo ["Guanti monouso"]).',
-      '- Riserva "Guanti antitaglio" e "Pinza raccoglitrice" SOLO a vetri rotti, siringhe, lamiere taglienti o rovi/rifiuti igienicamente rischiosi.',
-      '- Riserva "Stivali impermeabili" SOLO a fango profondo, fiumi, laghi o zone allagate.',
-      '- Riserva "Carriola / carrello" o "Auto / furgone" SOLO a rifiuti pesanti, ingombranti (elettrodomestici, pneumatici, mobili, macerie) o grandi accumuli (> 3-4 sacchi pieni).',
+      `- Usa il più possibile queste voci esatte quando servono: ${AI_CONFIG.standardReportEquipment.map(function (x) { return '"' + x + '"'; }).join(', ')}.`,
+      '- NON esagerare MAI con attrezzature complesse per pochi rifiuti comuni o piccoli! Per una singola bottiglia, poche lattine o piccoli imballaggi leggeri consiglia SOLO ["Guanti", "Sacchi"] (o solo ["Guanti"]).',
+      '- Riserva "Scarpe robuste" a terreni sconnessi, rovi o vetri rotti; "Auto" e "2 persone" SOLO a rifiuti pesanti, ingombranti o grandi accumuli (> 3-4 sacchi pieni).',
       '- Se contieneRifiuti è false, restituisci [].',
       '',
       AI_CONFIG.hazardRulePrompt,
@@ -344,7 +390,7 @@ const AI_CONFIG = {
 
     return [
       'Sei un analista rigoroso di impronta carbonica personale (contesto Italia/Europa).',
-      'L\'utente ha già stimato deterministicamente i suoi fondamentali annuali:',
+      'L\'utente ha già stimato deterministicamente i suoi fondamentali annuali (inclusa quota media beni/servizi):',
       baseSummary || '(nessuna voce base)',
       '',
       'Testo libero scritto dall\'utente su altro, hobby, acquisti e abitudini extra:',
@@ -352,9 +398,7 @@ const AI_CONFIG = {
       '',
       'COMPITO:',
       '1. Scomponi il testo libero in SINGOLE VOCI realistiche in kg CO2e/anno (interi >= 0), SENZA duplicare voci già coperte nei fondamentali.',
-      '2. Separa chiaramente:',
-      '   - "vociGeneraliExtra": elementi di vita quotidiana, viaggi o consumi strutturali extra.',
-      '   - "vociCompensabili": hobby, passatempi, stampa 3D, prototipi, elettronica/acquisti extra, attività discrezionali che l\'utente vuole compensare raccogliendo rifiuti.',
+      '2. Inserisci tutte le voci extra (abitudini, viaggi, hobby, acquisti discrezionali) in "vociGeneraliExtra" e lascia "vociCompensabili": [].',
       '3. Ogni voce deve avere "nome", "co2KgAnno" (numero intero realistico, non esagerato) e "notaBreve" (max 120 caratteri).',
       '',
       sufficiencyRule,
@@ -391,7 +435,7 @@ const AI_CONFIG = {
       'COMPITO:',
       '1. Integra la novità nel report esistente aggiornando, rimuovendo o aggiungendo SOLO le voci coinvolte dalla nota.',
       '2. REGOLA FONDAMENTALE: NON azzerare, NON alterare e NON reinventare le altre voci non citate nella nota; mantienile identiche al report precedente.',
-      '3. Restituisci il JSON completo aggiornato ("vociBase", "vociGeneraliExtra", "vociCompensabili") mantenendo ben separati i fondamentali/generali dalla quota hobby/extra compensabile.',
+      '3. Restituisci il JSON completo aggiornato ("vociBase", "vociGeneraliExtra", "vociCompensabili").',
       '4. Scrivi un "riepilogoModifiche" chiaro di 1-2 righe in italiano che spieghi cosa è cambiato e di quanti kg CO2e/anno è variato il totale.',
       '',
       sufficiencyRule,
@@ -716,28 +760,196 @@ function eliminaAccountUtente(utenteValido) {
 }
 
 /* ============================================================================
- * CALCOLO IMPATTO LATO SERVER (PER UPDATE SICURO)
+ * CALCOLO IMPATTO LATO SERVER (SPECULARE A impact.js — SOLO COLONNE INFORMATIVE)
  * ============================================================================ */
 
+function parseSafeNumServer(val) {
+  if (typeof val === 'number') return isFinite(val) && val > 0 ? val : 0;
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (!trimmed) return 0;
+    const n = Number(trimmed.replace(',', '.'));
+    return isFinite(n) && n > 0 ? n : 0;
+  }
+  return 0;
+}
+
+function round2Server(n) {
+  const num = Number(n);
+  return isFinite(num) ? Math.round(num * 100) / 100 : 0;
+}
+
+function round4Server(n) {
+  const num = Number(n);
+  return isFinite(num) ? Math.round(num * 10000) / 10000 : 0;
+}
+
+function firstDefinedServer(obj, keys) {
+  if (!obj || typeof obj !== 'object') return undefined;
+  for (let i = 0; i < keys.length; i++) {
+    const v = obj[keys[i]];
+    if (v !== undefined && v !== null && v !== '') return v;
+  }
+  return undefined;
+}
+
+function normalizeServerRawMaterials(d) {
+  const src = d || {};
+  const pzMap = src.pieces && typeof src.pieces === 'object' ? src.pieces : {};
+  const kgMap = src.kgByCategory && typeof src.kgByCategory === 'object' ? src.kgByCategory : {};
+
+  let alluminioPz = Math.round(parseSafeNumServer(
+    firstDefinedServer(pzMap, ['alluminio']) ??
+    firstDefinedServer(src, ['alluminio', 'alluminioPz', 'AlluminioPz'])
+  ));
+  let altroMetalloPz = Math.round(parseSafeNumServer(
+    firstDefinedServer(pzMap, ['altro_metallo']) ??
+    firstDefinedServer(src, ['altro_metallo', 'altroMetallo', 'altroMetalloPz', 'AltroMetalloPz'])
+  ));
+  const legacyMetalPz = Math.round(parseSafeNumServer(
+    firstDefinedServer(pzMap, ['metallo']) ??
+    firstDefinedServer(src, ['metallo', 'metalloPz', 'MetalloPz'])
+  ));
+  if (legacyMetalPz > 0 && alluminioPz === 0 && altroMetalloPz === 0) {
+    if (IMPACT_CONFIG.LEGACY_METALLO_CATEGORY === 'alluminio') alluminioPz = legacyMetalPz;
+    else altroMetalloPz = legacyMetalPz;
+  }
+
+  const pieces = {
+    plastica: Math.round(parseSafeNumServer(
+      firstDefinedServer(pzMap, ['plastica']) ??
+      firstDefinedServer(src, ['plastica', 'plasticaPz', 'PlasticaPz'])
+    )),
+    alluminio: alluminioPz,
+    altro_metallo: altroMetalloPz,
+    vetro: Math.round(parseSafeNumServer(
+      firstDefinedServer(pzMap, ['vetro']) ??
+      firstDefinedServer(src, ['vetro', 'vetroPz', 'VetroPz'])
+    )),
+    mozziconi: Math.round(parseSafeNumServer(
+      firstDefinedServer(pzMap, ['mozziconi']) ??
+      firstDefinedServer(src, ['mozziconi', 'mozziconiPz', 'MozziconiPz'])
+    )),
+    indifferenziato: Math.round(parseSafeNumServer(
+      firstDefinedServer(pzMap, ['indifferenziato']) ??
+      firstDefinedServer(src, ['indifferenziato', 'indifferenziatoPz', 'IndifferenziatoPz'])
+    ))
+  };
+
+  let alluminioKg = round4Server(parseSafeNumServer(
+    firstDefinedServer(kgMap, ['alluminio']) ??
+    firstDefinedServer(src, ['alluminio_kg', 'alluminioKg', 'AlluminioKg'])
+  ));
+  let altroMetalloKg = round4Server(parseSafeNumServer(
+    firstDefinedServer(kgMap, ['altro_metallo']) ??
+    firstDefinedServer(src, ['altro_metallo_kg', 'altroMetalloKg', 'AltroMetalloKg'])
+  ));
+  const legacyMetalKg = round4Server(parseSafeNumServer(
+    firstDefinedServer(kgMap, ['metallo']) ??
+    firstDefinedServer(src, ['metallo_kg', 'metalloKg', 'MetalloKg'])
+  ));
+  if (legacyMetalKg > 0 && alluminioKg === 0 && altroMetalloKg === 0) {
+    if (IMPACT_CONFIG.LEGACY_METALLO_CATEGORY === 'alluminio') alluminioKg = legacyMetalKg;
+    else altroMetalloKg = legacyMetalKg;
+  }
+
+  const explicitKg = {
+    plastica: round4Server(parseSafeNumServer(
+      firstDefinedServer(kgMap, ['plastica']) ??
+      firstDefinedServer(src, ['plastica_kg', 'plasticaKg', 'PlasticaKg'])
+    )),
+    alluminio: alluminioKg,
+    altro_metallo: altroMetalloKg,
+    vetro: round4Server(parseSafeNumServer(
+      firstDefinedServer(kgMap, ['vetro']) ??
+      firstDefinedServer(src, ['vetro_kg', 'vetroKg', 'VetroKg'])
+    )),
+    mozziconi: round4Server(parseSafeNumServer(
+      firstDefinedServer(kgMap, ['mozziconi']) ??
+      firstDefinedServer(src, ['mozziconi_kg', 'mozziconiKg', 'MozziconiKg'])
+    )),
+    indifferenziato: round4Server(parseSafeNumServer(
+      firstDefinedServer(kgMap, ['indifferenziato']) ??
+      firstDefinedServer(src, ['indifferenziato_kg', 'indifferenziatoKg', 'IndifferenziatoKg'])
+    ))
+  };
+
+  const declaredTotalKg = round4Server(parseSafeNumServer(
+    firstDefinedServer(src, ['peso_kg', 'pesoKg', 'PesoKg'])
+  ));
+  return { pieces: pieces, explicitKg: explicitKg, declaredTotalKg: declaredTotalKg };
+}
+
 function computeServerImpact(d) {
-  const kg = Math.max(0, Number(d.pesoKg) || 0);
-  const p = Math.max(0, Math.round(Number(d.plasticaPz) || 0));
-  const m = Math.max(0, Math.round(Number(d.metalloPz) || 0));
-  const v = Math.max(0, Math.round(Number(d.vetroPz) || 0));
-  const moz = Math.max(0, Math.round(Number(d.mozziconiPz) || 0));
-  const ind = Math.max(0, Math.round(Number(d.indifferenziatoPz) || 0));
+  const norm = normalizeServerRawMaterials(d);
+  const cats = IMPACT_CONFIG.CATEGORIES;
+  const avg = IMPACT_CONFIG.CATEGORY_AVG_WEIGHT_KG;
+  const hasExplicit = cats.some(function (cat) { return norm.explicitKg[cat] > 0; });
 
-  const w = SERVER_IMPACT_FACTORS.waterPerPiece;
-  const pieceWater =
-    moz * w.mozziconi + p * w.plastica + m * w.metallo + v * w.vetro + ind * w.indifferenziato;
-  const acquaSalvataLitri = Math.max(pieceWater, Math.round(kg * SERVER_IMPACT_FACTORS.waterPerKgFloor));
+  const kgByCategory = {
+    plastica: 0,
+    alluminio: 0,
+    altro_metallo: 0,
+    vetro: 0,
+    mozziconi: 0,
+    indifferenziato: 0
+  };
 
-  const c = SERVER_IMPACT_FACTORS.co2PerPiece;
-  const pieceCo2 =
-    p * c.plastica + m * c.metallo + v * c.vetro + moz * c.mozziconi + ind * c.indifferenziato;
-  const co2RisparmiataKg = Math.round(Math.max(pieceCo2, kg * SERVER_IMPACT_FACTORS.co2PerKgFloor) * 100) / 100;
+  if (hasExplicit) {
+    cats.forEach(function (cat) {
+      if (norm.explicitKg[cat] > 0) kgByCategory[cat] = norm.explicitKg[cat];
+      else if (norm.pieces[cat] > 0) kgByCategory[cat] = round4Server(norm.pieces[cat] * avg[cat]);
+    });
+  } else {
+    const theo = {};
+    let sommaP = 0;
+    cats.forEach(function (cat) {
+      theo[cat] = norm.pieces[cat] * avg[cat];
+      sommaP += theo[cat];
+    });
+    if (norm.declaredTotalKg > 0) {
+      if (sommaP > 0) {
+        cats.forEach(function (cat) {
+          kgByCategory[cat] = round4Server(norm.declaredTotalKg * (theo[cat] / sommaP));
+        });
+      }
+    } else if (sommaP > 0) {
+      cats.forEach(function (cat) {
+        kgByCategory[cat] = round4Server(theo[cat]);
+      });
+    }
+  }
 
-  return { co2RisparmiataKg: co2RisparmiataKg, acquaSalvataLitri: acquaSalvataLitri };
+  let sumResolvedKg = 0;
+  cats.forEach(function (cat) { sumResolvedKg += kgByCategory[cat]; });
+  sumResolvedKg = round4Server(sumResolvedKg);
+  const pesoKg = norm.declaredTotalKg > 0 ? norm.declaredTotalKg : sumResolvedKg;
+
+  const co2Map = IMPACT_CONFIG.CO2_KG_PER_KG;
+  const co2RisparmiataKg = round4Server(
+    kgByCategory.plastica * co2Map.plastica +
+    kgByCategory.alluminio * co2Map.alluminio +
+    kgByCategory.altro_metallo * co2Map.altro_metallo +
+    kgByCategory.vetro * co2Map.vetro
+  );
+
+  let effectiveMozz = norm.pieces.mozziconi;
+  if (effectiveMozz === 0 && kgByCategory.mozziconi > 0) {
+    effectiveMozz = kgByCategory.mozziconi / IMPACT_CONFIG.UNIT_WEIGHTS_KG.mozzicone;
+  }
+  const acquaSalvataLitri = round2Server(
+    effectiveMozz * IMPACT_CONFIG.WATER_L_PER_PIECE.mozziconi +
+    kgByCategory.plastica * IMPACT_CONFIG.WATER_L_PER_KG.plastica
+  );
+
+  return {
+    pesoKg: pesoKg,
+    pieces: norm.pieces,
+    explicitKg: norm.explicitKg,
+    kgByCategory: kgByCategory,
+    co2RisparmiataKg: co2RisparmiataKg,
+    acquaSalvataLitri: acquaSalvataLitri
+  };
 }
 
 /* ============================================================================
@@ -770,7 +982,8 @@ function appendRaccoltaRow(sheet, utenteValido, d) {
   const headers = ensureColumns(sheet, RACCOLTE_HEADERS);
   const id = 'RC-' + new Date().getTime();
   const safeAiCalls = Math.max(0, Math.round(Number(d.chiamateIA || d.aiCalls || 0) || 0));
-  const safeModalita = String(d.modalita || '').trim() === 'Sacchi' ? 'Sacchi' : 'Foto/Manuale';
+  const rawMod = String(d.modalita || '').trim();
+  const safeModalita = rawMod === 'Sacchi' || rawMod === 'Mista' || rawMod === 'QuickAdd' ? rawMod : 'Foto/Manuale';
   const computed = computeServerImpact(d);
 
   const valuesByHeader = {
@@ -780,18 +993,26 @@ function appendRaccoltaRow(sheet, utenteValido, d) {
     Latitudine: d.latitudine !== null && d.latitudine !== undefined ? d.latitudine : '',
     Longitudine: d.longitudine !== null && d.longitudine !== undefined ? d.longitudine : '',
     Luogo: d.luogo || '',
-    Ambiente: normalizeAllowedEnvironment(d.ambiente) || 'Bosco/Sentiero',
-    PesoKg: Math.max(0, Number(d.pesoKg) || 0),
-    PlasticaPz: Math.max(0, Math.round(Number(d.plasticaPz) || 0)),
-    MetalloPz: Math.max(0, Math.round(Number(d.metalloPz) || 0)),
-    VetroPz: Math.max(0, Math.round(Number(d.vetroPz) || 0)),
-    MozziconiPz: Math.max(0, Math.round(Number(d.mozziconiPz) || 0)),
-    IndifferenziatoPz: Math.max(0, Math.round(Number(d.indifferenziatoPz) || 0)),
-    CO2RisparmiataKg: Number(d.co2RisparmiataKg) > 0 ? Number(d.co2RisparmiataKg) : computed.co2RisparmiataKg,
-    AcquaSalvataLitri: Number(d.acquaSalvataLitri) > 0 ? Math.round(Number(d.acquaSalvataLitri)) : computed.acquaSalvataLitri,
+    Ambiente: '',
+    PesoKg: computed.pesoKg,
+    PlasticaPz: computed.pieces.plastica,
+    MetalloPz: 0,
+    VetroPz: computed.pieces.vetro,
+    MozziconiPz: computed.pieces.mozziconi,
+    IndifferenziatoPz: computed.pieces.indifferenziato,
+    CO2RisparmiataKg: computed.co2RisparmiataKg,
+    AcquaSalvataLitri: computed.acquaSalvataLitri,
     Note: d.note || '',
     ChiamateIA: safeAiCalls,
-    Modalita: safeModalita
+    Modalita: safeModalita,
+    AlluminioPz: computed.pieces.alluminio,
+    AltroMetalloPz: computed.pieces.altro_metallo,
+    PlasticaKg: computed.explicitKg.plastica || computed.kgByCategory.plastica,
+    AlluminioKg: computed.explicitKg.alluminio || computed.kgByCategory.alluminio,
+    AltroMetalloKg: computed.explicitKg.altro_metallo || computed.kgByCategory.altro_metallo,
+    VetroKg: computed.explicitKg.vetro || computed.kgByCategory.vetro,
+    MozziconiKg: computed.explicitKg.mozziconi || computed.kgByCategory.mozziconi,
+    IndifferenziatoKg: computed.explicitKg.indifferenziato || computed.kgByCategory.indifferenziato
   };
 
   const row = headers.map(function (h) {
@@ -848,6 +1069,11 @@ function updateRaccoltaRow(sheet, utenteValido, targetId, d) {
     existingMap[h] = found.values[idx];
   });
 
+  const rawMod = d.modalita ? String(d.modalita).trim() : '';
+  const safeModalita = rawMod === 'Sacchi' || rawMod === 'Mista' || rawMod === 'QuickAdd' || rawMod === 'Foto/Manuale'
+    ? rawMod
+    : (existingMap.Modalita || 'Foto/Manuale');
+
   const updatedMap = {
     ID: existingMap.ID,
     DataOra: d.dataOra || existingMap.DataOra || new Date().toISOString(),
@@ -855,20 +1081,28 @@ function updateRaccoltaRow(sheet, utenteValido, targetId, d) {
     Latitudine: d.latitudine !== undefined ? (d.latitudine === null ? '' : d.latitudine) : existingMap.Latitudine,
     Longitudine: d.longitudine !== undefined ? (d.longitudine === null ? '' : d.longitudine) : existingMap.Longitudine,
     Luogo: d.luogo !== undefined ? String(d.luogo || '') : existingMap.Luogo,
-    Ambiente: normalizeAllowedEnvironment(d.ambiente) || existingMap.Ambiente || 'Bosco/Sentiero',
-    PesoKg: Math.max(0, Number(d.pesoKg) || 0),
-    PlasticaPz: Math.max(0, Math.round(Number(d.plasticaPz) || 0)),
-    MetalloPz: Math.max(0, Math.round(Number(d.metalloPz) || 0)),
-    VetroPz: Math.max(0, Math.round(Number(d.vetroPz) || 0)),
-    MozziconiPz: Math.max(0, Math.round(Number(d.mozziconiPz) || 0)),
-    IndifferenziatoPz: Math.max(0, Math.round(Number(d.indifferenziatoPz) || 0)),
+    Ambiente: existingMap.Ambiente !== undefined ? existingMap.Ambiente : '',
+    PesoKg: computed.pesoKg,
+    PlasticaPz: computed.pieces.plastica,
+    MetalloPz: 0,
+    VetroPz: computed.pieces.vetro,
+    MozziconiPz: computed.pieces.mozziconi,
+    IndifferenziatoPz: computed.pieces.indifferenziato,
     CO2RisparmiataKg: computed.co2RisparmiataKg,
     AcquaSalvataLitri: computed.acquaSalvataLitri,
     Note: d.note !== undefined ? String(d.note || '') : existingMap.Note,
     ChiamateIA: d.chiamateIA !== undefined
       ? Math.max(0, Math.round(Number(d.chiamateIA) || 0))
       : (Math.max(0, Math.round(Number(existingMap.ChiamateIA) || 0))),
-    Modalita: d.modalita ? (String(d.modalita).trim() === 'Sacchi' ? 'Sacchi' : 'Foto/Manuale') : (existingMap.Modalita || 'Foto/Manuale')
+    Modalita: safeModalita,
+    AlluminioPz: computed.pieces.alluminio,
+    AltroMetalloPz: computed.pieces.altro_metallo,
+    PlasticaKg: computed.explicitKg.plastica || computed.kgByCategory.plastica,
+    AlluminioKg: computed.explicitKg.alluminio || computed.kgByCategory.alluminio,
+    AltroMetalloKg: computed.explicitKg.altro_metallo || computed.kgByCategory.altro_metallo,
+    VetroKg: computed.explicitKg.vetro || computed.kgByCategory.vetro,
+    MozziconiKg: computed.explicitKg.mozziconi || computed.kgByCategory.mozziconi,
+    IndifferenziatoKg: computed.explicitKg.indifferenziato || computed.kgByCategory.indifferenziato
   };
 
   const newRow = headers.map(function (h) {
@@ -1549,38 +1783,16 @@ function normalizeIncomingImages(body) {
   return list;
 }
 
-function normalizeAllowedEnvironment(raw) {
-  if (!raw) return null;
-  const trimmed = String(raw).trim();
-  if (AI_CONFIG.allowedEnvironments.indexOf(trimmed) !== -1) {
-    return trimmed;
-  }
-  const s = trimmed.toLowerCase();
-  if (s.indexOf('fium') !== -1 || s.indexOf('lag') !== -1 || s.indexOf('torr') !== -1 || s.indexOf('river') !== -1 || s.indexOf('lake') !== -1) {
-    return 'Fiume/Lago';
-  }
-  if (s.indexOf('mar') !== -1 || s.indexOf('cost') !== -1 || s.indexOf('spiagg') !== -1 || s.indexOf('sea') !== -1 || s.indexOf('beach') !== -1) {
-    return 'Mare/Costa';
-  }
-  if (s.indexOf('urb') !== -1 || s.indexOf('citt') !== -1 || s.indexOf('strad') !== -1 || s.indexOf('parco') !== -1 || s.indexOf('city') !== -1) {
-    return 'Urbano';
-  }
-  if (s.indexOf('bosc') !== -1 || s.indexOf('sentier') !== -1 || s.indexOf('montagn') !== -1 || s.indexOf('forest') !== -1 || s.indexOf('trail') !== -1) {
-    return 'Bosco/Sentiero';
-  }
-  return null;
-}
-
 function clampNonNegativeInt(val, maxVal) {
-  const n = Math.round(Number(val));
+  const n = Math.round(parseSafeNumServer(val));
   if (!isFinite(n) || n <= 0) return 0;
   return Math.min(n, maxVal);
 }
 
 function clampNonNegativeWeight(val, maxVal) {
-  const n = Number(val);
+  const n = parseSafeNumServer(val);
   if (!isFinite(n) || n <= 0) return 0;
-  return Math.round(Math.min(n, maxVal) * 100) / 100;
+  return round4Server(Math.min(n, maxVal));
 }
 
 function sanitizeStringArray(raw, maxItems) {
@@ -1682,7 +1894,6 @@ function callGeminiApi(parts) {
 function validateAndNormalizeAiResult(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const descrizione = String(src.descrizione || '').trim();
-  const ambiente = normalizeAllowedEnvironment(src.ambiente);
 
   const explicitNoWaste =
     src.contieneRifiuti === false ||
@@ -1695,13 +1906,19 @@ function validateAndNormalizeAiResult(raw) {
   if (explicitNoWaste || descriptionSaysNoWaste) {
     return {
       contieneRifiuti: false,
-      ambiente: ambiente,
       pesoKg: 0,
       plasticaPz: 0,
-      metalloPz: 0,
+      alluminioPz: 0,
+      altroMetalloPz: 0,
       vetroPz: 0,
       mozziconiPz: 0,
       indifferenziatoPz: 0,
+      plasticaKg: 0,
+      alluminioKg: 0,
+      altroMetalloKg: 0,
+      vetroKg: 0,
+      mozziconiKg: 0,
+      indifferenziatoKg: 0,
       materialiPericolosi: [],
       descrizione: descrizione || 'Nessun rifiuto rilevato.'
     };
@@ -1711,13 +1928,36 @@ function validateAndNormalizeAiResult(raw) {
   const maxKg = AI_CONFIG.validationLimits.maxPesoKg;
 
   const plasticaPz = clampNonNegativeInt(src.plasticaPz, maxPz);
-  const metalloPz = clampNonNegativeInt(src.metalloPz, maxPz);
+  let alluminioPz = clampNonNegativeInt(src.alluminioPz, maxPz);
+  let altroMetalloPz = clampNonNegativeInt(src.altroMetalloPz, maxPz);
+  const legacyMetalPz = clampNonNegativeInt(src.metalloPz, maxPz);
+  if (legacyMetalPz > 0 && alluminioPz === 0 && altroMetalloPz === 0) {
+    if (IMPACT_CONFIG.LEGACY_METALLO_CATEGORY === 'alluminio') alluminioPz = legacyMetalPz;
+    else altroMetalloPz = legacyMetalPz;
+  }
   const vetroPz = clampNonNegativeInt(src.vetroPz, maxPz);
   const mozziconiPz = clampNonNegativeInt(src.mozziconiPz, maxPz);
   const indifferenziatoPz = clampNonNegativeInt(src.indifferenziatoPz, maxPz);
-  const pesoKg = clampNonNegativeWeight(src.pesoKg, maxKg);
 
-  const totalPieces = plasticaPz + metalloPz + vetroPz + mozziconiPz + indifferenziatoPz;
+  const plasticaKg = clampNonNegativeWeight(src.plasticaKg, maxKg);
+  let alluminioKg = clampNonNegativeWeight(src.alluminioKg, maxKg);
+  let altroMetalloKg = clampNonNegativeWeight(src.altroMetalloKg, maxKg);
+  const legacyMetalKg = clampNonNegativeWeight(src.metalloKg, maxKg);
+  if (legacyMetalKg > 0 && alluminioKg === 0 && altroMetalloKg === 0) {
+    if (IMPACT_CONFIG.LEGACY_METALLO_CATEGORY === 'alluminio') alluminioKg = legacyMetalKg;
+    else altroMetalloKg = legacyMetalKg;
+  }
+  const vetroKg = clampNonNegativeWeight(src.vetroKg, maxKg);
+  const mozziconiKg = clampNonNegativeWeight(src.mozziconiKg, maxKg);
+  const indifferenziatoKg = clampNonNegativeWeight(src.indifferenziatoKg, maxKg);
+
+  const sumCatKg = round4Server(
+    plasticaKg + alluminioKg + altroMetalloKg + vetroKg + mozziconiKg + indifferenziatoKg
+  );
+  const declaredPesoKg = clampNonNegativeWeight(src.pesoKg, maxKg);
+  const pesoKg = declaredPesoKg > 0 ? declaredPesoKg : sumCatKg;
+
+  const totalPieces = plasticaPz + alluminioPz + altroMetalloPz + vetroPz + mozziconiPz + indifferenziatoPz;
   const hasAnyWaste = totalPieces > 0 || pesoKg > 0;
   const materialiPericolosi = hasAnyWaste
     ? sanitizeStringArray(src.materialiPericolosi, AI_CONFIG.validationLimits.maxHazards)
@@ -1725,13 +1965,19 @@ function validateAndNormalizeAiResult(raw) {
 
   return {
     contieneRifiuti: hasAnyWaste,
-    ambiente: ambiente,
     pesoKg: hasAnyWaste ? pesoKg : 0,
     plasticaPz: hasAnyWaste ? plasticaPz : 0,
-    metalloPz: hasAnyWaste ? metalloPz : 0,
+    alluminioPz: hasAnyWaste ? alluminioPz : 0,
+    altroMetalloPz: hasAnyWaste ? altroMetalloPz : 0,
     vetroPz: hasAnyWaste ? vetroPz : 0,
     mozziconiPz: hasAnyWaste ? mozziconiPz : 0,
     indifferenziatoPz: hasAnyWaste ? indifferenziatoPz : 0,
+    plasticaKg: hasAnyWaste ? plasticaKg : 0,
+    alluminioKg: hasAnyWaste ? alluminioKg : 0,
+    altroMetalloKg: hasAnyWaste ? altroMetalloKg : 0,
+    vetroKg: hasAnyWaste ? vetroKg : 0,
+    mozziconiKg: hasAnyWaste ? mozziconiKg : 0,
+    indifferenziatoKg: hasAnyWaste ? indifferenziatoKg : 0,
     materialiPericolosi: materialiPericolosi,
     descrizione: descrizione || (hasAnyWaste ? '' : 'Nessun rifiuto rilevato.')
   };

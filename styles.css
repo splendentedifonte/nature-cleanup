@@ -6652,7 +6652,86 @@ dialog.modal.modal--tour-preview {
 }
 
 @media (max-width: 370px) {
-  .env-grid, .photo-actions, .location-actions { grid-template-columns: 1fr; }
+  .photo-actions, .location-actions { grid-template-columns: 1fr; }
+}
+
+/* ==========================================================================
+   Refactor Calcoli: Tracce Impronta Separate, Nota Hardcore, Info IA, Avviso Sacchi
+   ========================================================================== */
+
+.quick-items-grid > .quick-item-card:last-child:nth-child(3n + 1) {
+  grid-column: 1 / -1;
+  min-height: 52px;
+  flex-direction: row;
+  gap: 0.45rem;
+  padding: 0.55rem 0.8rem;
+}
+
+.ai-info-footnote {
+  margin: 0.5rem 0 0;
+  padding-top: 0.45rem;
+  border-top: 1px dashed var(--divider);
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+.footprint-water-note {
+  margin: 0.45rem 0 0;
+  font-size: 0.71rem;
+  line-height: 1.38;
+  color: var(--ink-muted);
+}
+
+.footprint-tracks-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.footprint-track-sub {
+  margin: 0 0 0.38rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.footprint-progress-box--co2 {
+  margin-top: 0.35rem;
+  padding-top: 0.7rem;
+}
+
+.footprint-progress-pct--co2 {
+  color: var(--brand-primary);
+}
+
+.footprint-hardcore-note {
+  margin: 0.55rem 0 0;
+  padding: 0.55rem 0.72rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--sem-warning-border);
+  background: var(--sem-warning-soft);
+  color: var(--ink-secondary);
+  font-size: 0.74rem;
+  line-height: 1.42;
+}
+
+.bag-plausibility-warn {
+  margin-top: 0.55rem;
+  padding: 0.55rem 0.72rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--sem-warning-border);
+  background: var(--sem-warning-soft);
+  color: var(--ink-primary);
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+
+:root[data-theme="light"] .footprint-hardcore-note,
+:root[data-theme="light"] .bag-plausibility-warn {
+  background: rgba(217, 119, 6, 0.08);
+  border-color: rgba(217, 119, 6, 0.32);
+  color: #78350f;
 }
 
 @media (prefers-reduced-motion: reduce) {

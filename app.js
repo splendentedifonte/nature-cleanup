@@ -19,7 +19,7 @@ import {
   extractComuneForCommunity,
   normalizeCleanupRecord,
   normalizeReportRecord
-} from './api.js?v=13';
+} from './api.js?v=14';
 import {
   processPhotoFile,
   getBrowserLocation,
@@ -29,10 +29,19 @@ import {
 import {
   IMPACT_CONFIG,
   calculateImpact,
+  calculateQuickAdd,
+  estimateBagOffline,
   calculateAiFootprint,
-  calculateNetImpact,
   calculateEquivalences,
   calculateBaseFootprint,
+  resolveAnnualFootprints,
+  computeAllDifficultyTargets,
+  getCommunityRegisteredCount as computeCommunityMemberCount,
+  computeCommunityGoals,
+  parseSafeNumber,
+  toNonNegativeInt,
+  round2,
+  round4,
   formatInt,
   formatKg,
   formatCo2,
@@ -44,7 +53,7 @@ import {
   formatWaterMl,
   formatLitersFull,
   formatDateTime
-} from './impact.js?v=11';
+} from './impact.js?v=12';
 
 const STORAGE_AUTH_KEY = 'natura_pulita_auth_v1';
 const STORAGE_CACHE_KEY = 'natura_pulita_cleanups_cache_v1';
@@ -53,64 +62,34 @@ const STORAGE_FOOTPRINT_CACHE_KEY = 'natura_pulita_footprint_cache_v1';
 const STORAGE_SOUNDS_KEY = 'natura_pulita_sounds_v1';
 const STORAGE_DIFFICULTY_KEY = 'natura_pulita_difficulty_v1';
 const STORAGE_THEME_KEY = 'np_theme';
-const STORAGE_QUICK_ENV_KEY = 'np_quick_env';
 const THEME_META_COLORS = {
   dark: '#081e22',
   light: '#F3F7F5'
 };
 
-const QUICK_ADD_VALID_ENVS = ['Bosco/Sentiero', 'Fiume/Lago', 'Mare/Costa', 'Urbano'];
-
-function normalizeQuickAddEnv(raw) {
-  const val = String(raw || '').trim();
-  return QUICK_ADD_VALID_ENVS.includes(val) ? val : 'Bosco/Sentiero';
-}
-
-const QUICK_ADD_PRESETS = {
-  mozzicone:         { label: 'Mozzicone',         field: 'mozziconi',       unitKg: 0.004 },
-  plastica_piccola:  { label: 'Plastica piccola',  field: 'plastica',        unitKg: 0.015 },
-  cartaccia:         { label: 'Cartaccia',         field: 'indifferenziato', unitKg: 0.015 },
-  bottiglia_lattina: { label: 'Bottiglia / Lattina', field: 'plastica',      unitKg: 0.03  },
-  vetro:             { label: 'Vetro',             field: 'vetro',           unitKg: 0.2   },
-  indifferenziato:   { label: 'Indifferenziato',   field: 'indifferenziato', unitKg: 0.05  }
-};
+const HARDCORE_CHALLENGE_NOTE =
+  'Nota Hardcore (100% CO₂e): compensare il 100% della propria impronta di carbonio da soli raccogliendo rifiuti è un metro di paragone sullo stile di vita, non un traguardo ordinario da solo.';
 
 const DIFFICULTY_META = {
   easy: {
-    label: 'Easy',
-    species: 'Axolotl',
-    shortSub: 'Hobby ed extra',
-    includes: 'Solo Hobby & Extra',
-    description: 'Punti a compensare solo i tuoi hobby e gli extra.',
-    fact: 'Vive solo in alcuni canali del Messico ed è in pericolo critico in natura.',
-    fallbackCo2: 65
+    ...IMPACT_CONFIG.CHALLENGE_LEVELS.levels.easy,
+    shortSub: '0,5% CO₂ · 5% Acqua',
+    fact: 'Vive solo in alcuni canali del Messico ed è in pericolo critico in natura.'
   },
   medium: {
-    label: 'Medium',
-    species: 'Vaquita',
-    shortSub: 'Hobby e spostamenti',
-    includes: 'Hobby + Spostamenti',
-    description: 'Punti a compensare i tuoi hobby + i tuoi spostamenti.',
-    fact: 'È il cetaceo più raro al mondo: ne restano pochissimi esemplari.',
-    fallbackCo2: 900
+    ...IMPACT_CONFIG.CHALLENGE_LEVELS.levels.medium,
+    shortSub: '1,5% CO₂ · 15% Acqua',
+    fact: 'È il cetaceo più raro al mondo: ne restano pochissimi esemplari.'
   },
   hard: {
-    label: 'Hard',
-    species: 'Ibis eremita',
-    shortSub: 'Hobby, spostamenti e cibo',
-    includes: 'Hobby + Spostamenti + Alimentazione',
-    description: 'Punti a compensare hobby, spostamenti e alimentazione.',
-    fact: 'Era scomparso dall’Europa, oggi sta tornando grazie a progetti di reintroduzione.',
-    fallbackCo2: 2200
+    ...IMPACT_CONFIG.CHALLENGE_LEVELS.levels.hard,
+    shortSub: '5% CO₂ · 40% Acqua',
+    fact: 'Era scomparso dall’Europa, oggi sta tornando grazie a progetti di reintroduzione.'
   },
   hardcore: {
-    label: 'Hardcore',
-    species: 'Pangolino',
-    shortSub: 'Tutta la tua impronta',
-    includes: '100% della tua impronta annuale',
-    description: 'Punti a compensare tutta la tua impronta annuale.',
-    fact: 'È il mammifero più trafficato al mondo, protetto dalle sue caratteristiche scaglie.',
-    fallbackCo2: 4200
+    ...IMPACT_CONFIG.CHALLENGE_LEVELS.levels.hardcore,
+    shortSub: '100% CO₂ · 100% Acqua',
+    fact: `È il mammifero più trafficato al mondo, protetto dalle sue caratteristiche scaglie. ${HARDCORE_CHALLENGE_NOTE}`
   }
 };
 
@@ -219,13 +198,10 @@ const SVG_IMAGE = '<svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="no
 const SVG_COMPASS = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>';
 const SVG_TRASH = '<svg class="ui-icon ui-icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
 
-const MAX_BAGS = 10;
-const BAG_VOLUME_PRESETS = ['10', '30', '60', '110'];
-const BAG_CONTENT_TYPES = ['Misto', 'Plastica', 'Indifferenziato', 'Vetro', 'Metallo'];
+const BAG_VOLUME_PRESETS = IMPACT_CONFIG.BAG_VOLUME_PRESETS;
+const BAG_CONTENT_TYPES = ['Misto', 'Plastica', 'Alluminio', 'Altro metallo', 'Vetro', 'Indifferenziato'];
 const PERSONAL_LIST_LIMIT = 5;
 const COMMUNITY_LIST_LIMIT = 10;
-const SINGLE_KG_GOAL_ANNUAL = 25;
-const DEFAULT_CO2_TREE_GOAL_KG = 65;
 
 const PREDEFINED_REPORT_EQUIPMENT = [
   'Guanti',
@@ -237,13 +213,22 @@ const PREDEFINED_REPORT_EQUIPMENT = [
 ];
 
 const MAX_ENTRIES = 16;
-const MATERIAL_FIELDS = [
-  { key: 'plastica', label: 'Plastica' },
-  { key: 'metallo', label: 'Metallo' },
-  { key: 'vetro', label: 'Vetro' },
-  { key: 'mozziconi', label: 'Mozziconi' },
-  { key: 'indifferenziato', label: 'Indifferenziato' }
-];
+const MATERIAL_FIELDS = IMPACT_CONFIG.CATEGORIES.map((key) => ({
+  key,
+  label: IMPACT_CONFIG.CATEGORY_LABELS[key]
+}));
+
+function createEmptyKgByCategory(prefill = {}) {
+  const src = prefill && typeof prefill === 'object' ? prefill : {};
+  return {
+    plastica: round4(Math.max(0, Number(src.plastica) || 0)),
+    alluminio: round4(Math.max(0, Number(src.alluminio) || 0)),
+    altro_metallo: round4(Math.max(0, Number(src.altro_metallo) || 0)),
+    vetro: round4(Math.max(0, Number(src.vetro) || 0)),
+    mozziconi: round4(Math.max(0, Number(src.mozziconi) || 0)),
+    indifferenziato: round4(Math.max(0, Number(src.indifferenziato) || 0))
+  };
+}
 
 let nextEntryId = 1;
 function createEmptyLooseEntry(prefill = {}) {
@@ -253,10 +238,12 @@ function createEmptyLooseEntry(prefill = {}) {
     photos: [], // Array<{ id, dataUrl, base64, mimeType, width, height, sizeKB, exif }>
     peso: prefill.peso !== undefined ? String(prefill.peso) : '0',
     plastica: Number(prefill.plastica) || 0,
-    metallo: Number(prefill.metallo) || 0,
+    alluminio: Number(prefill.alluminio) || 0,
+    altro_metallo: Number(prefill.altro_metallo) || 0,
     vetro: Number(prefill.vetro) || 0,
     mozziconi: Number(prefill.mozziconi) || 0,
     indifferenziato: Number(prefill.indifferenziato) || 0,
+    kgByCategory: createEmptyKgByCategory(prefill.kgByCategory),
     note: prefill.note || '',
     aiCalls: 0,
     aiFeedback: '',
@@ -278,12 +265,15 @@ function createEmptyBagEntry() {
     descrizione: '',
     photo: null, // { dataUrl, base64, mimeType, width, height, sizeKB, exif }
     estimated: false,
+    usedOfflineFallback: false,
     estPesoKg: 0,
     plastica: 0,
-    metallo: 0,
+    alluminio: 0,
+    altro_metallo: 0,
     vetro: 0,
     mozziconi: 0,
     indifferenziato: 0,
+    kgByCategory: createEmptyKgByCategory(),
     aiCalls: 0,
     aiFeedback: '',
     aiFeedbackType: '',
@@ -356,7 +346,6 @@ const state = {
   difficulty: 'easy',
   theme: 'dark',
   quickAddCounts: {},
-  quickAddEnv: 'Bosco/Sentiero', // 'easy' | 'medium' | 'hard' | 'hardcore'
   deferredInstallPrompt: null,
   // Tour guidato interattivo (su richiesta)
   tourActive: false,
@@ -567,12 +556,20 @@ const els = {
   btnOpenFootprintStart: $('btn-open-footprint-start'),
   btnOpenFootprintUpdate: $('btn-open-footprint-update'),
   footprintTotalVal: $('footprint-total-val'),
+  footprintTotalSub: $('footprint-total-sub'),
   footprintCompLabel: $('footprint-comp-label'),
   footprintCompVal: $('footprint-comp-val'),
   footprintCompSub: $('footprint-comp-sub'),
   footprintProgressLabel: $('footprint-progress-label'),
   footprintProgressPct: $('footprint-progress-pct'),
+  footprintWaterTargetSub: $('footprint-water-target-sub'),
   footprintProgressBar: $('footprint-progress-bar'),
+  footprintCo2ProgressLabel: $('footprint-co2-progress-label'),
+  footprintCo2ProgressPct: $('footprint-co2-progress-pct'),
+  footprintCo2TargetSub: $('footprint-co2-target-sub'),
+  footprintCo2ProgressBar: $('footprint-co2-progress-bar'),
+  footprintHardcoreNote: $('footprint-hardcore-note'),
+  footprintDetailsWrap: $('footprint-details-wrap'),
   btnToggleFootprintDetails: $('btn-toggle-footprint-details'),
   footprintDetailsPanel: $('footprint-details-panel'),
   footprintMetaLine: $('footprint-meta-line'),
@@ -647,7 +644,6 @@ const els = {
   quickAddDialog: $('quick-add-dialog'),
   btnCloseQuickAdd: $('btn-close-quick-add'),
   quickAddItems: $('quick-add-items'),
-  quickAddEnv: $('quick-add-env'),
   btnQuickAddSave: $('btn-quick-add-save'),
   deleteCleanupSummary: $('delete-cleanup-summary'),
   btnCancelDeleteCleanup: $('btn-cancel-delete-cleanup'),
@@ -743,7 +739,7 @@ function formatCo2Delta(savedKg, { unit = 'kg CO₂e', smart = false } = {}) {
 // Formatta l'acqua con punto delle migliaia (es. "4.393 L") e senza "+" senza doppio segno
 function formatWaterDisplay(litersValue) {
   const n = Number(litersValue) || 0;
-  const raw = formatWaterSmart(Math.abs(n), { signed: false });
+  const raw = formatWaterSmart(Math.abs(n));
   const grouped = raw.replace(/^(\d{4,})(?=\s|,|$)/, (m) => m.replace(/\B(?=(\d{3})+(?!\d))/g, '.'));
   return n < -1e-6 ? `−${grouped}` : grouped;
 }
@@ -759,18 +755,21 @@ function escapeHtml(str) {
 
 function parseDecimalInput(raw) {
   if (raw === null || raw === undefined) return 0;
-  const normalized = String(raw).replace(',', '.').replace(/[^0-9.]/g, '');
-  const n = Number.parseFloat(normalized);
+  const cleaned = String(raw).trim();
+  if (!cleaned) return 0;
+  const n = parseSafeNumber(cleaned, NaN);
   return Number.isFinite(n) && n >= 0 ? n : 0;
 }
 
 function parseIntInput(raw) {
-  const n = Number.parseInt(String(raw ?? '').replace(/[^0-9]/g, ''), 10);
-  return Number.isFinite(n) && n >= 0 ? n : 0;
+  if (raw === null || raw === undefined) return 0;
+  const cleaned = String(raw).trim();
+  if (!cleaned) return 0;
+  return toNonNegativeInt(cleaned);
 }
 
 function formatWeightForInput(num) {
-  const rounded = Math.round(Math.max(0, num) * 100) / 100;
+  const rounded = round4(Math.max(0, Number(num) || 0));
   return String(rounded).replace('.', ',');
 }
 
@@ -1860,13 +1859,10 @@ function loadAppPreferences() {
     state.difficulty = DIFFICULTY_META[rawDiff] ? rawDiff : 'easy';
     const rawTheme = localStorage.getItem(STORAGE_THEME_KEY);
     state.theme = rawTheme === 'light' ? 'light' : 'dark';
-    const rawQuickEnv = localStorage.getItem(STORAGE_QUICK_ENV_KEY);
-    state.quickAddEnv = normalizeQuickAddEnv(rawQuickEnv);
   } catch {
     state.uiSoundsEnabled = true;
     state.difficulty = 'easy';
     state.theme = 'dark';
-    state.quickAddEnv = 'Bosco/Sentiero';
   }
   applyTheme(state.theme, { save: false });
   renderDesktopEcosystem();
@@ -1884,106 +1880,22 @@ function saveUiSoundsPref(enabled) {
   }
 }
 
-function roundReadableLiters(liters) {
-  const n = Math.max(1000, Number(liters) || 1000);
-  if (n < 10000) return Math.round(n / 500) * 500;
-  if (n < 50000) return Math.round(n / 1000) * 1000;
-  return Math.round(n / 5000) * 5000;
-}
-
-function computeAllDifficultyTargets(fp) {
-  const hasProfile = Boolean(
-    fp && ((Number(fp.totaleCO2eKgAnno) || 0) > 0 || (Number(fp.quotaCompensabileKgAnno) || 0) > 0)
-  );
-  if (!hasProfile) {
-    return {
-      hasProfile: false,
-      targets: {
-        easy: DIFFICULTY_META.easy.fallbackCo2,
-        medium: DIFFICULTY_META.medium.fallbackCo2,
-        hard: DIFFICULTY_META.hard.fallbackCo2,
-        hardcore: DIFFICULTY_META.hardcore.fallbackCo2
-      }
-    };
-  }
-
-  let prof = fp.profilo || {};
-  if (typeof prof === 'string') {
-    try { prof = JSON.parse(prof); } catch { prof = {}; }
-  }
-  let vociBase = Array.isArray(prof.vociBase) ? prof.vociBase : [];
-  const vociExtra = Array.isArray(prof.vociGeneraliExtra) ? prof.vociGeneraliExtra : [];
-  const vociComp = Array.isArray(prof.vociCompensabili) ? prof.vociCompensabili : [];
-
-  if (vociBase.length === 0 && prof.fondamentali) {
-    try {
-      vociBase = calculateBaseFootprint(prof.fondamentali).vociBase || [];
-    } catch {
-      // ignore
-    }
-  }
-
-  const sumItems = (arr) => arr.reduce((s, v) => s + Math.max(0, Number(v?.co2KgAnno) || 0), 0);
-  const generalItems = [...vociBase, ...vociExtra];
-  const matchKg = (regex) => generalItems
-    .filter((v) => regex.test(`${v?.nome || ''} ${v?.notaBreve || ''}`.toLowerCase()))
-    .reduce((s, v) => s + Math.max(0, Number(v?.co2KgAnno) || 0), 0);
-
-  const compSum = sumItems(vociComp);
-  const hobbyKg = compSum > 0 ? compSum : Math.max(0, Number(fp.quotaCompensabileKgAnno) || 0);
-  const transportKg = matchKg(/spostament|trasport|auto|moto|scooter|treno|bus|metro|mezz|vol[oi]|aere|viagg|benzina|diesel|traghett|pendolar/);
-  const dietKg = matchKg(/alimentazion|dieta|cibo|carne|pesce|latticin|ristorante|mangiare|spesa alimentare/);
-
-  const itemsTotal = sumItems(vociBase) + sumItems(vociExtra) + compSum;
-  const rawTotal = Math.max(Number(fp.totaleCO2eKgAnno) || 0, itemsTotal, hobbyKg);
-  const hardcore = Math.max(20, Math.round(rawTotal));
-
-  // Somma reale delle categorie se presenti; altrimenti ripartizione percentuale realistica dell'impronta totale
-  let easy = hobbyKg > 0 ? Math.round(hobbyKg) : Math.max(10, Math.round(hardcore * 0.10));
-  let medium = transportKg > 0 ? easy + Math.round(transportKg) : Math.round(hardcore * 0.35);
-  let hard = dietKg > 0 ? medium + Math.round(dietKg) : Math.round(hardcore * 0.70);
-
-  // Garantisci sempre 4 obiettivi chiaramente distinti e crescenti
-  const minGap = Math.max(5, Math.round(hardcore * 0.05));
-  if (easy >= hardcore - minGap * 3) {
-    easy = Math.max(1, Math.round(hardcore * 0.12));
-  }
-  if (medium <= easy) {
-    medium = Math.round(easy + (hardcore - easy) * 0.35);
-  }
-  if (medium >= hardcore - minGap * 2) {
-    medium = Math.round(easy + (hardcore - easy) * 0.40);
-  }
-  if (hard <= medium) {
-    hard = Math.round(medium + (hardcore - medium) * 0.55);
-  }
-  if (hard >= hardcore) {
-    hard = Math.max(medium + 1, Math.round(medium + (hardcore - medium) * 0.65));
-  }
-  if (hardcore <= hard || medium <= easy || hard <= medium) {
-    easy = Math.max(1, Math.round(hardcore * 0.15));
-    medium = Math.max(easy + 1, Math.round(hardcore * 0.40));
-    hard = Math.max(medium + 1, Math.round(hardcore * 0.70));
-  }
-
-  return { hasProfile: true, targets: { easy, medium, hard, hardcore } };
-}
-
 function getCompensationTarget(level = state.difficulty) {
   const key = DIFFICULTY_META[level] ? level : 'easy';
   const meta = DIFFICULTY_META[key];
-  const { hasProfile, targets } = computeAllDifficultyTargets(state.footprintProfile);
-  const co2Kg = targets[key];
-  const waterLiters = roundReadableLiters(co2Kg * 75);
+  const computed = computeAllDifficultyTargets(state.footprintProfile);
   return {
     key,
     label: meta.label,
+    species: meta.species,
     shortSub: meta.shortSub,
-    includes: meta.includes,
-    description: meta.description,
-    co2Kg,
-    waterLiters,
-    hasProfile
+    co2Share: meta.co2Share,
+    waterShare: meta.waterShare,
+    co2Kg: computed.co2Kg[key],
+    waterLiters: computed.waterL[key],
+    totalCo2Kg: computed.totalCo2Kg,
+    totalWaterL: computed.totalWaterL,
+    hasProfile: computed.hasProfile
   };
 }
 
@@ -2207,7 +2119,9 @@ function loadCachedCleanups() {
     const raw = localStorage.getItem(STORAGE_CACHE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed)
+      ? parsed.map((item, idx) => normalizeCleanupRecord(item, idx))
+      : [];
   } catch {
     return [];
   }
@@ -2226,7 +2140,9 @@ function loadCachedReports() {
     const raw = localStorage.getItem(STORAGE_REPORTS_CACHE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed)
+      ? parsed.map((item, idx) => normalizeReportRecord(item, idx))
+      : [];
   } catch {
     return [];
   }
@@ -2850,42 +2766,76 @@ function getEntryEffectiveWeight(entry) {
   if (entry.kind === 'bag') {
     if (!entry.pesoUnknown) {
       const declared = parseDecimalInput(entry.peso);
-      if (declared > 0) return declared;
+      if (declared > 0) return round4(declared);
     }
-    return Number(entry.estPesoKg) || 0;
+    return round4(Number(entry.estPesoKg) || 0);
   }
-  return parseDecimalInput(entry.peso);
+  return round4(parseDecimalInput(entry.peso));
 }
 
 function getEntryTotalPieces(entry) {
   if (!entry) return 0;
-  return (
-    (Number(entry.plastica) || 0) +
-    (Number(entry.metallo) || 0) +
-    (Number(entry.vetro) || 0) +
-    (Number(entry.mozziconi) || 0) +
-    (Number(entry.indifferenziato) || 0)
-  );
+  return IMPACT_CONFIG.CATEGORIES.reduce((sum, key) => sum + (Number(entry[key]) || 0), 0);
+}
+
+function getEntryResolvedKgByCategory(entry) {
+  const cats = IMPACT_CONFIG.CATEGORIES;
+  const declaredWeight = getEntryEffectiveWeight(entry);
+  const rawKg = entry?.kgByCategory || {};
+
+  // Usa sempre calculateImpact come unica fonte di verità (Regole 1, 2 e 3,
+  // incluso il fallback pezzi × peso_medio per categorie prive di kg esplicito)
+  const resolved = calculateImpact({
+    peso_kg: declaredWeight,
+    plastica: Number(entry?.plastica) || 0,
+    alluminio: Number(entry?.alluminio) || 0,
+    altro_metallo: Number(entry?.altro_metallo) || 0,
+    vetro: Number(entry?.vetro) || 0,
+    mozziconi: Number(entry?.mozziconi) || 0,
+    indifferenziato: Number(entry?.indifferenziato) || 0,
+    kgByCategory: rawKg
+  });
+
+  const resolvedKg = { ...resolved.kgByCategory };
+  const resolvedSum = cats.reduce((s, k) => s + Math.max(0, Number(resolvedKg[k]) || 0), 0);
+
+  // Per i sacchi, se l'utente ha inserito manualmente un peso con bilancia, scala proporzionalmente
+  if (entry?.kind === 'bag' && !entry.pesoUnknown && declaredWeight > 0 && resolvedSum > 0 && Math.abs(declaredWeight - resolvedSum) > 0.0005) {
+    const ratio = declaredWeight / resolvedSum;
+    const scaled = {};
+    for (const k of cats) {
+      scaled[k] = round4(Math.max(0, Number(resolvedKg[k]) || 0) * ratio);
+    }
+    return scaled;
+  }
+
+  return resolvedKg;
 }
 
 function readFormMaterials() {
+  const cats = IMPACT_CONFIG.CATEGORIES;
   const totals = {
     peso_kg: 0,
     plastica: 0,
-    metallo: 0,
+    alluminio: 0,
+    altro_metallo: 0,
     vetro: 0,
     mozziconi: 0,
-    indifferenziato: 0
+    indifferenziato: 0,
+    kgByCategory: createEmptyKgByCategory()
   };
+
   for (const e of state.cleanupEntries) {
-    totals.peso_kg += getEntryEffectiveWeight(e);
-    totals.plastica += Number(e.plastica) || 0;
-    totals.metallo += Number(e.metallo) || 0;
-    totals.vetro += Number(e.vetro) || 0;
-    totals.mozziconi += Number(e.mozziconi) || 0;
-    totals.indifferenziato += Number(e.indifferenziato) || 0;
+    const entryKg = getEntryEffectiveWeight(e);
+    const entryResolvedKg = getEntryResolvedKgByCategory(e);
+    const resolvedSum = cats.reduce((s, k) => s + (entryResolvedKg[k] || 0), 0);
+    totals.peso_kg += entryKg > 0 ? entryKg : resolvedSum;
+    for (const k of cats) {
+      totals[k] += Number(e[k]) || 0;
+      totals.kgByCategory[k] = round4(totals.kgByCategory[k] + (entryResolvedKg[k] || 0));
+    }
   }
-  totals.peso_kg = Math.round(totals.peso_kg * 100) / 100;
+  totals.peso_kg = round4(totals.peso_kg);
   return totals;
 }
 
@@ -2942,16 +2892,6 @@ function hasAnyCleanupPhoto() {
   return state.cleanupEntries.some((e) =>
     e.kind === 'bag' ? Boolean(e.photo) : Array.isArray(e.photos) && e.photos.length > 0
   );
-}
-
-function applyDetectedEnvironment(ambiente) {
-  if (!ambiente) return null;
-  const radio = els.cleanupForm.querySelector('input[name="ambiente"][value="' + CSS.escape(ambiente) + '"]');
-  if (radio) {
-    radio.checked = true;
-    return ambiente;
-  }
-  return null;
 }
 
 function formatEntrySummary(entry, indexInKind) {
@@ -3093,23 +3033,25 @@ async function analyzeLooseEntry(entry) {
       images: entry.photos
     });
     entry.aiCalls += photoCount;
-    const envApplied = applyDetectedEnvironment(result.ambiente);
     entry.hazards = Array.isArray(result.materialiPericolosi) ? result.materialiPericolosi : [];
 
     if (result.contieneRifiuti === false) {
       if (!hadManual) {
         entry.peso = '0';
         for (const f of MATERIAL_FIELDS) entry[f.key] = 0;
+        entry.kgByCategory = createEmptyKgByCategory();
       }
       entry.aiFeedbackType = 'warning';
       entry.aiFeedback = 'Nessun rifiuto rilevato' + (result.descrizione ? ' (' + result.descrizione + ')' : '') + '.' + (hadManual ? ' I valori manuali sono stati mantenuti.' : '');
       showToast("L'IA non ha rilevato rifiuti.", 'info');
     } else {
       for (const f of MATERIAL_FIELDS) entry[f.key] = Number(result[f.key]) || 0;
-      if (result.peso_kg > 0) entry.peso = formatWeightForInput(result.peso_kg);
+      entry.kgByCategory = createEmptyKgByCategory(result.kgByCategory);
+      const aiResolvedWeight = result.peso_kg > 0 ? result.peso_kg : calculateImpact(result).peso_kg;
+      entry.peso = formatWeightForInput(aiResolvedWeight);
       if (result.descrizione && !entry.note.trim()) entry.note = result.descrizione;
       entry.aiFeedbackType = 'success';
-      entry.aiFeedback = 'Stima IA (' + photoCount + ' foto' + (envApplied ? ' · ' + envApplied : '') + ')' + (result.descrizione ? ': ' + result.descrizione : ' completata') + '.';
+      entry.aiFeedback = 'Stima IA (' + photoCount + ' foto)' + (result.descrizione ? ': ' + result.descrizione : ' completata') + '.';
       showToast('Voce pre-compilata dall’IA.', 'success');
     }
   } catch (err) {
@@ -3162,19 +3104,39 @@ async function estimateSingleBagEntry(entry, { silentToast = false } = {}) {
       bags: [payloadBag]
     });
     entry.aiCalls += 1;
-    const envApplied = applyDetectedEnvironment(result.ambiente);
+    entry.usedOfflineFallback = false;
     entry.hazards = Array.isArray(result.materialiPericolosi) ? result.materialiPericolosi : [];
     for (const f of MATERIAL_FIELDS) entry[f.key] = Number(result[f.key]) || 0;
-    if (result.peso_kg > 0) entry.estPesoKg = Number(result.peso_kg);
+    entry.kgByCategory = createEmptyKgByCategory(result.kgByCategory);
+    if (pesoKg > 0 && !entry.pesoUnknown) {
+      entry.estPesoKg = round4(pesoKg);
+    } else if (result.peso_kg > 0) {
+      entry.estPesoKg = round4(Number(result.peso_kg));
+    }
     entry.estimated = true;
     entry.aiFeedbackType = 'success';
-    entry.aiFeedback = 'Sacco stimato' + (envApplied ? ' · ' + envApplied : '') + (result.descrizione ? ': ' + result.descrizione : '') + '.';
+    entry.aiFeedback = 'Sacco stimato' + (result.descrizione ? ': ' + result.descrizione : '') + '.';
     if (!silentToast) showToast('Sacco stimato dall’IA.', 'success');
   } catch (err) {
-    const isRate = Boolean(err?.isRateLimit || err?.errorCode === 'AI_RATE_LIMIT');
-    entry.aiFeedbackType = isRate ? 'ratelimit' : 'error';
-    entry.aiFeedback = err.message || 'Stima sacco non riuscita.';
-    if (!silentToast) showToast(isRate ? 'Servizio IA affollato.' : 'Stima sacco non riuscita.', 'error');
+    // Fallback locale offline basato su IMPACT_CONFIG.BAG_FALLBACK_DENSITY_KG_PER_L
+    const offlineEst = estimateBagOffline(payloadBag);
+    if (offlineEst.peso_kg > 0) {
+      entry.usedOfflineFallback = true;
+      for (const f of MATERIAL_FIELDS) entry[f.key] = Number(offlineEst.pieces[f.key]) || 0;
+      entry.kgByCategory = createEmptyKgByCategory(offlineEst.kgByCategory);
+      entry.estPesoKg = offlineEst.peso_kg;
+      entry.estimated = true;
+      entry.aiFeedbackType = 'warning';
+      entry.aiFeedback = offlineEst.usedManualWeight
+        ? `IA non disponibile: usato il peso da bilancia (${formatKg(offlineEst.peso_kg)}) su ${IMPACT_CONFIG.CATEGORY_LABELS[offlineEst.category]}.`
+        : `IA offline: stima locale (${formatKg(offlineEst.peso_kg)}, densità ${offlineEst.densityUsed} kg/L per ${IMPACT_CONFIG.CATEGORY_LABELS[offlineEst.category]}).`;
+      if (!silentToast) showToast('IA non raggiungibile: applicata stima locale offline.', 'info');
+    } else {
+      const isRate = Boolean(err?.isRateLimit || err?.errorCode === 'AI_RATE_LIMIT');
+      entry.aiFeedbackType = isRate ? 'ratelimit' : 'error';
+      entry.aiFeedback = err.message || 'Stima sacco non riuscita. Inserisci peso o volume per la stima locale.';
+      if (!silentToast) showToast(isRate ? 'Servizio IA affollato.' : 'Stima sacco non riuscita.', 'error');
+    }
   } finally {
     entry.isBusy = false;
     syncCleanupHazardsBanner();
@@ -3311,6 +3273,8 @@ function buildLooseEntryBody(entry) {
   wInput.value = entry.peso;
   wInput.addEventListener('input', () => {
     entry.peso = wInput.value;
+    // Se l'utente modifica manualmente il peso sfuso, ricalcola kgByCategory dinamicamente
+    entry.kgByCategory = createEmptyKgByCategory();
     updateEntryHeaderTitle(entry);
     updateLiveImpactPreview();
   });
@@ -3351,6 +3315,7 @@ function buildLooseEntryBody(entry) {
 
     const syncVal = (next) => {
       entry[f.key] = Math.max(0, next);
+      entry.kgByCategory = createEmptyKgByCategory();
       inp.value = String(entry[f.key]);
       updateEntryHeaderTitle(entry);
       updateLiveImpactPreview();
@@ -3359,6 +3324,7 @@ function buildLooseEntryBody(entry) {
     plus.addEventListener('click', () => syncVal((entry[f.key] || 0) + 1));
     inp.addEventListener('input', () => {
       entry[f.key] = Math.max(0, parseIntInput(inp.value));
+      entry.kgByCategory = createEmptyKgByCategory();
       updateEntryHeaderTitle(entry);
       updateLiveImpactPreview();
     });
@@ -3481,6 +3447,19 @@ function buildBagEntryBody(entry) {
     entry.peso = wIn.value;
     updateEntryHeaderTitle(entry);
     updateLiveImpactPreview();
+    const eff = getEntryEffectiveWeight(entry);
+    let warnEl = body.querySelector('.bag-plausibility-warn');
+    if (eff > IMPACT_CONFIG.BAG_PLAUSIBILITY_WARNING_KG) {
+      if (!warnEl) {
+        warnEl = document.createElement('div');
+        warnEl.className = 'bag-plausibility-warn';
+        warnEl.setAttribute('role', 'alert');
+        body.append(warnEl);
+      }
+      warnEl.textContent = `Attenzione: peso di ${formatKg(eff)} per un singolo sacco (sopra ${IMPACT_CONFIG.BAG_PLAUSIBILITY_WARNING_KG} kg). Verifica che il valore sia realistico prima di salvare.`;
+    } else if (warnEl) {
+      warnEl.remove();
+    }
   });
   wField.append(wTop, wIn);
   body.append(wField);
@@ -3587,6 +3566,15 @@ function buildBagEntryBody(entry) {
     fb.style.marginTop = '0.5rem';
     fb.textContent = entry.aiFeedback;
     body.append(fb);
+  }
+
+  const effectiveBagKg = getEntryEffectiveWeight(entry);
+  if (effectiveBagKg > IMPACT_CONFIG.BAG_PLAUSIBILITY_WARNING_KG) {
+    const warn = document.createElement('div');
+    warn.className = 'bag-plausibility-warn';
+    warn.setAttribute('role', 'alert');
+    warn.textContent = `Attenzione: peso stimato di ${formatKg(effectiveBagKg)} per un singolo sacco (sopra ${IMPACT_CONFIG.BAG_PLAUSIBILITY_WARNING_KG} kg, es. sacco grande pieno di vetro). Verifica che il valore sia realistico prima di salvare.`;
+    body.append(warn);
   }
 
   if (entry.estimated) {
@@ -3706,36 +3694,36 @@ const IMPACT_INFO_CONTENT = {
   hero: {
     title: 'I tre numeri principali',
     paragraphs: [
-      'Riassume tutto ciò che hai tolto nel periodo scelto in alto (Oggi, Settimana, Mese, Anno o Sempre).',
-      '<strong>Rimossi</strong> indica peso e numero di oggetti tolti fisicamente dall’ambiente; <strong>Acqua</strong> stima i litri preservati da mozziconi e microplastiche (l’onda sale verso il tuo obiettivo); <strong>CO₂e</strong> mostra le emissioni evitate grazie al riciclo (l’albero cresce con il tuo risultato, oppure si spoglia se prevale l’indifferenziata).'
+      'Riassume tutto ciò che hai rimosso nel periodo scelto in alto (Oggi, Settimana, Mese, Anno o Sempre).',
+      '<strong>Rimossi</strong> indica peso e pezzi tolti fisicamente dall’ambiente; <strong>Acqua</strong> misura l’acqua grigia protetta da mozziconi (50 L/pz) e plastica (850 L/kg); <strong>CO₂e</strong> mostra le emissioni evitate avviando a riciclo plastica, alluminio, altro metallo e vetro (nessun malus sull’indifferenziato e nessuna sottrazione del costo IA).'
     ]
   },
   footprint: {
     title: 'La mia impronta',
     paragraphs: [
-      'È la tua area privata, mai visibile agli altri utenti. Rispondendo a poche domande in 1 minuto stimi quante emissioni produci in un anno.',
-      'Il <strong>fiume</strong> mostra a che punto sei nel compensare la quota scelta nelle Impostazioni (Easy, Medium, Hard o Hardcore). Tocca il fiume per una piccola sorpresa.'
+      'È la tua area privata, mai visibile agli altri utenti. Rispondendo a poche domande in 1 minuto stimi la tua impronta annuale di CO₂e (inclusi +1.800 kg medi per beni, servizi e infrastrutture) e l’indice convenzionale di impronta idrica grigia.',
+      'Le due tracce sono indipendenti: il <strong>fiume</strong> misura l’avanzamento sull’<strong>acqua grigia protetta</strong>, mentre la barra dedicata sotto misura la <strong>CO₂e evitata</strong> rispetto al livello scelto nelle Impostazioni (Easy, Medium, Hard o Hardcore). Tocca il fiume per una piccola sorpresa.'
     ]
   },
   equiv: {
     title: 'Equivalenze grafiche',
     paragraphs: [
       'Traduce i tuoi numeri in paragoni concreti per capire subito l’ordine di grandezza.',
-      '<strong>Bottiglie PET</strong> trasforma il peso raccolto in bottigliette da 0,5 L; <strong>Acqua protetta</strong> converte i litri in vasche o docce; <strong>Distanza in auto</strong> trasforma la CO₂e evitata in un viaggio progressivo a tappe a partire da Milano.'
+      '<strong>Bottiglie PET</strong> converte i soli kg di plastica raccolti in bottiglie da ~20 g; <strong>Acqua protetta</strong> esprime il volume equivalente in docce (~50 L) o vasche (~150 L); <strong>Distanza in auto</strong> traduce la CO₂e evitata in km (0,17 kg CO₂e/km) lungo un viaggio progressivo da Milano.'
     ]
   },
   'ai-balance': {
-    title: 'Bilancio netto IA',
+    title: 'Impronta chiamate IA',
     paragraphs: [
-      'Quando usi la fotocamera per far stimare i rifiuti all’intelligenza artificiale, il server consuma una minima quantità di energia (pochi decimi di grammo di CO₂ e pochi mL d’acqua a foto).',
-      'Qui la sottraiamo con trasparenza dal tuo risparmio: vedrai che il beneficio delle tue raccolte resta enormemente superiore.'
+      'Stima orientativa prudenziale tarata su analisi con foto: 1,5 Wh di energia, 0,75 g CO₂e (≈ 4,4 m in auto a 0,17 kg/km) e 4,5 mL di acqua di raffreddamento/processo per singola chiamata.',
+      'Questo riquadro è puramente informativo: il costo IA non viene mai sottratto dai tuoi totali né dalle barre di avanzamento, e l’acqua di raffreddamento è distinta dall’acqua grigia protetta.'
     ]
   },
   'community-goals': {
     title: 'Obiettivi della Community',
     paragraphs: [
-      'Mostra l’avanzamento collettivo di tutta la Community rispetto a un obiettivo condiviso.',
-      'Il traguardo è la somma dell’obiettivo annuale in modalità <strong>Medium</strong> (hobby e spostamenti) di tutti gli iscritti, sia per la CO₂e evitata sia per l’acqua protetta.'
+      'Mostra l’avanzamento collettivo di tutta la Community su due obiettivi separati: <strong>CO₂e evitata</strong> e <strong>Acqua grigia protetta</strong>.',
+      'L’obiettivo somma il tuo traguardo personale in modalità <strong>Medium</strong> più una quota fissa di riferimento per ogni altro membro registrato (100 kg CO₂e e 30.000 L acqua grigia per partecipante).'
     ]
   },
   'community-members': {
@@ -3910,7 +3898,7 @@ const TOUR_STEPS = [
     fixed: true,
     round: true,
     title: 'Aggiunta rapida al volo',
-    body: 'Se sei già in Nuova Raccolta, tocca di nuovo + per aprire l’Aggiunta rapida: tocca più volte un rifiuto (mozziconi, cartaccia, ecc.) per contarli, scegli l’ambiente e salva al volo.'
+    body: 'Se sei già in Nuova Raccolta, tocca di nuovo + per aprire l’Aggiunta rapida: tocca più volte un rifiuto (mozziconi, bottiglie PET, lattine, cartaccia, ecc.) per contarli e salva al volo.'
   },
   {
     page: 'Segnalazione',
@@ -3973,11 +3961,11 @@ const TOUR_STEPS = [
     selector: '#personal-footprint-card',
     fullCard: true,
     navHighlight: '#nav-btn-impact',
-    title: 'La tua impronta e il fiume',
+    title: 'La tua impronta e le due tracce',
     body: () => {
       const hasProfile = Boolean(state.footprintProfile?.profilo);
       const btnLabel = hasProfile ? 'Aggiorna impronta' : 'Calcola la mia impronta';
-      return `Premi "${btnLabel}" per stimare le tue emissioni annuali: il fiume si riempie man mano che le compensi con le raccolte.`;
+      return `Premi "${btnLabel}" per personalizzare la tua impronta annuale: il fiume segue l’acqua grigia protetta e la barra sotto segue la CO₂e evitata in modo indipendente.`;
     }
   },
   {
@@ -4357,38 +4345,41 @@ function stopGuidedTour() {
   syncScrollLock();
 }
 
-function renderNetBalancePanel({
-  co2Kg,
-  waterLiters,
+function renderAiInfoPanel({
   aiCalls,
-  avoidedEl,
+  waterEl,
   aiLabelEl,
   aiCostEl,
-  netEl,
+  carEl,
   badgeEl = null
 }) {
-  const net = calculateNetImpact({ co2Kg, waterLiters, aiCalls });
-  const calls = net.ai.aiCalls;
+  const ai = calculateAiFootprint(aiCalls);
+  const calls = ai.aiCalls;
+  const callWord = calls === 1 ? 'chiamata' : 'chiamate';
 
   if (badgeEl) {
-    badgeEl.textContent = `${formatInt(calls)} analisi`;
+    badgeEl.textContent = `${formatInt(calls)} ${callWord}`;
   }
 
-  avoidedEl.textContent = `${formatCo2Delta(net.avoidedCo2Kg, { smart: true })} · ~${formatWaterDisplay(net.avoidedWaterLiters)}`;
-  avoidedEl.classList.toggle('ai-balance-val--positive', net.avoidedCo2Kg > 0);
-  avoidedEl.classList.toggle('ai-balance-val--negative', net.avoidedCo2Kg < 0);
+  const whStr = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 0, maximumFractionDigits: 1 }).format(ai.energyWh);
+  const metersStr = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 0, maximumFractionDigits: ai.carMeters < 10 ? 1 : 0 }).format(ai.carMeters);
 
-  if (calls === 0) {
-    aiLabelEl.textContent = 'Costo IA (0)';
-    aiCostEl.textContent = '0 g CO₂e · 0 mL';
-  } else {
-    aiLabelEl.textContent = `Costo IA (${formatInt(calls)})`;
-    aiCostEl.textContent = `+${formatCo2Grams(net.ai.co2Grams)} · −${formatWaterMl(net.ai.waterMl)}`;
+  if (aiLabelEl) {
+    aiLabelEl.textContent = `Energia & CO₂e (${formatInt(calls)} ${callWord})`;
   }
-
-  netEl.textContent = `${formatCo2Delta(net.netCo2Kg, { smart: true })} · ~${formatWaterDisplay(net.netWaterLiters)}`;
-  netEl.classList.toggle('ai-balance-val--positive', net.netCo2Kg > 0);
-  netEl.classList.toggle('ai-balance-val--negative', net.netCo2Kg < 0);
+  if (aiCostEl) {
+    aiCostEl.textContent = calls === 0
+      ? '0 Wh · 0 g CO₂e'
+      : `${whStr} Wh · ${formatCo2Grams(ai.co2Grams)}`;
+  }
+  if (waterEl) {
+    waterEl.textContent = calls === 0 ? '0 mL' : formatWaterMl(ai.waterMl);
+  }
+  if (carEl) {
+    carEl.textContent = calls === 0
+      ? '0 g CO₂e ≈ 0 m in auto'
+      : `${formatCo2Grams(ai.co2Grams)} ≈ ${metersStr} m in auto`;
+  }
 }
 
 function updateLiveImpactPreview() {
@@ -4396,8 +4387,7 @@ function updateLiveImpactPreview() {
   const totalAiCalls = getTotalCleanupAiCalls();
   const impact = calculateImpact(vals);
   const eq = calculateEquivalences({
-    totalKg: vals.peso_kg,
-    totalPlastica: vals.plastica,
+    kgPlastica: impact.kgByCategory.plastica,
     co2Kg: impact.co2_kg,
     waterLiters: impact.acqua_litri
   });
@@ -4419,30 +4409,27 @@ function updateLiveImpactPreview() {
   }
 
   const chipParts = MATERIAL_FIELDS
-    .filter((f) => vals[f.key] > 0)
+    .filter((f) => vals[f.key] > 0 || (vals.kgByCategory[f.key] || 0) > 0)
     .map((f) => {
       const sp = document.createElement('span');
       sp.className = 'mini-chip tnum';
-      sp.textContent = `${f.label} ${formatInt(vals[f.key])}`;
+      const pz = vals[f.key] || 0;
+      const kg = vals.kgByCategory[f.key] || 0;
+      sp.textContent = pz > 0 ? `${f.label} ${formatInt(pz)}` : `${f.label} ${formatKg(kg)}`;
       return sp;
     });
   els.summaryMaterialsChips.replaceChildren(...chipParts);
   els.summaryMaterialsChips.hidden = chipParts.length === 0;
 
   if (els.previewCo2Label) {
-    els.previewCo2Label.textContent = impact.co2_kg < 0 ? 'CO₂e emessa' : 'CO₂e evitata';
+    els.previewCo2Label.textContent = 'CO₂e evitata';
   }
   els.previewCo2.textContent = formatCo2Delta(impact.co2_kg);
-  els.previewCo2.classList.toggle('is-negative', impact.co2_kg < 0);
-  els.previewCo2Eq.textContent =
-    impact.co2_kg < 0
-      ? 'Malus smaltimento indiff.'
-      : `≈ ${formatInt(eq.carKmAvoided)} km auto evitati`;
+  els.previewCo2.classList.remove('is-negative');
+  els.previewCo2Eq.textContent = `≈ ${formatInt(eq.carKmAvoided)} km auto evitati`;
   els.previewWater.textContent = `~${formatLiters(impact.acqua_litri)}`;
-  els.previewWaterEq.textContent =
-    eq.bathtubsEquivalent >= 2
-      ? `≈ ${formatInt(eq.bathtubsEquivalent)} vasche`
-      : `≈ ${formatInt(eq.showersEquivalent)} docce`;
+  const previewWaterWord = eq.waterUnitCount === 1 ? eq.waterUnitSingular : eq.waterUnitLabel;
+  els.previewWaterEq.textContent = `≈ ${formatInt(eq.waterUnitCount)} ${previewWaterWord} (vol. eq.)`;
 
   // Totali sempre visibili sotto la lista accordion mista (sacchi + sfusi)
   els.entriesLiveWeight.textContent = formatKg(vals.peso_kg);
@@ -4450,14 +4437,12 @@ function updateLiveImpactPreview() {
   els.entriesLiveImpact.textContent = `${formatCo2Delta(impact.co2_kg)} · ~${formatLiters(impact.acqua_litri)}`;
   els.entriesLiveAi.textContent = `${formatInt(totalAiCalls)} IA`;
 
-  renderNetBalancePanel({
-    co2Kg: impact.co2_kg,
-    waterLiters: impact.acqua_litri,
+  renderAiInfoPanel({
     aiCalls: totalAiCalls,
-    avoidedEl: els.previewBalAvoided,
+    waterEl: els.previewBalAvoided,
     aiLabelEl: els.previewBalAiLabel,
     aiCostEl: els.previewBalAiCost,
-    netEl: els.previewBalNet
+    carEl: els.previewBalNet
   });
 }
 
@@ -4501,10 +4486,12 @@ function startEditCleanup(cleanup) {
   const editedEntry = createEmptyLooseEntry({
     peso: formatWeightForInput(cleanup.peso_kg),
     plastica: cleanup.plastica || 0,
-    metallo: cleanup.metallo || 0,
+    alluminio: cleanup.alluminio || 0,
+    altro_metallo: cleanup.altro_metallo || 0,
     vetro: cleanup.vetro || 0,
     mozziconi: cleanup.mozziconi || 0,
-    indifferenziato: cleanup.indifferenziato || 0
+    indifferenziato: cleanup.indifferenziato || 0,
+    kgByCategory: cleanup.kgByCategory
   });
   state.cleanupEntries = [editedEntry];
   state.activeEntryId = editedEntry.id;
@@ -4525,9 +4512,6 @@ function startEditCleanup(cleanup) {
 
   els.fieldDatetime.value = toDatetimeLocalValue(cleanup.timestamp || new Date());
   els.fieldNote.value = stripReportLinkTag(cleanup.note || '');
-
-  const radio = els.cleanupForm.querySelector(`input[name="ambiente"][value="${CSS.escape(cleanup.ambiente)}"]`);
-  if (radio) radio.checked = true;
 
   renderEntriesList();
   updateLiveImpactPreview();
@@ -4663,8 +4647,17 @@ async function handleSaveCleanup(event) {
     return;
   }
 
-  const envChecked = els.cleanupForm.querySelector('input[name="ambiente"]:checked');
-  const ambiente = envChecked ? envChecked.value : 'Bosco/Sentiero';
+  // Avviso di plausibilità se un singolo sacco supera 25 kg
+  const heavyBag = state.cleanupEntries.find(
+    (e) => e.kind === 'bag' && getEntryEffectiveWeight(e) > IMPACT_CONFIG.BAG_PLAUSIBILITY_WARNING_KG
+  );
+  if (heavyBag) {
+    const heavyKg = getEntryEffectiveWeight(heavyBag);
+    const proceed = window.confirm(
+      `Uno dei sacchi supera ${IMPACT_CONFIG.BAG_PLAUSIBILITY_WARNING_KG} kg (${formatKg(heavyKg)}). Confermi che il peso stimato è realistico e vuoi salvare comunque?`
+    );
+    if (!proceed) return;
+  }
 
   const dtVal = els.fieldDatetime.value;
   const parsedDate = dtVal ? new Date(dtVal) : new Date();
@@ -4676,7 +4669,7 @@ async function handleSaveCleanup(event) {
     els.fieldLuogo.value.trim() ||
     (state.location.lat !== null && state.location.lng !== null
       ? `${state.location.lat.toFixed(4)}, ${state.location.lng.toFixed(4)}`
-      : ambiente);
+      : 'Raccolta sul territorio');
 
   const isEditing = Boolean(state.editingCleanupId);
   const editId = state.editingCleanupId;
@@ -4702,13 +4695,19 @@ async function handleSaveCleanup(event) {
     latitudine: state.location.lat,
     longitudine: state.location.lng,
     luogo,
-    ambiente,
-    pesoKg: Math.round(vals.peso_kg * 100) / 100,
+    pesoKg: round4(vals.peso_kg),
     plasticaPz: vals.plastica,
-    metalloPz: vals.metallo,
+    alluminioPz: vals.alluminio,
+    altroMetalloPz: vals.altro_metallo,
     vetroPz: vals.vetro,
     mozziconiPz: vals.mozziconi,
     indifferenziatoPz: vals.indifferenziato,
+    plasticaKg: impact.kgByCategory.plastica,
+    alluminioKg: impact.kgByCategory.alluminio,
+    altroMetalloKg: impact.kgByCategory.altro_metallo,
+    vetroKg: impact.kgByCategory.vetro,
+    mozziconiKg: impact.kgByCategory.mozziconi,
+    indifferenziatoKg: impact.kgByCategory.indifferenziato,
     co2RisparmiataKg: impact.co2_kg,
     acquaSalvataLitri: impact.acqua_litri,
     chiamateIA: getTotalCleanupAiCalls(),
@@ -5399,24 +5398,36 @@ function computeSummaryStats(cleanups) {
   let totalWater = 0;
   let totalPieces = 0;
   let totalPlastica = 0;
+  let totalPlasticKg = 0;
   let totalMozziconi = 0;
   let totalAiCalls = 0;
   const participants = new Set();
 
   for (const c of cleanups) {
-    totalKg += c.peso_kg;
-    totalCo2 += c.co2_kg;
-    totalWater += c.acqua_litri;
-    totalPlastica += c.plastica;
-    totalMozziconi += c.mozziconi;
+    totalKg += Number(c.peso_kg) || 0;
+    totalCo2 += Number(c.co2_kg) || 0;
+    totalWater += Number(c.acqua_litri) || 0;
+    totalPlastica += Number(c.plastica) || 0;
+    totalPlasticKg += Number(c.kgByCategory?.plastica) || 0;
+    totalMozziconi += Number(c.mozziconi) || 0;
     totalAiCalls += Number(c.aiCalls) || 0;
-    totalPieces += c.plastica + c.metallo + c.vetro + c.mozziconi + c.indifferenziato;
+    totalPieces +=
+      (Number(c.plastica) || 0) +
+      (Number(c.alluminio) || 0) +
+      (Number(c.altro_metallo) || 0) +
+      (Number(c.vetro) || 0) +
+      (Number(c.mozziconi) || 0) +
+      (Number(c.indifferenziato) || 0);
     if (c.nome) participants.add(c.nome.trim().toLowerCase());
   }
 
+  totalKg = round4(totalKg);
+  totalCo2 = round4(totalCo2);
+  totalWater = round2(totalWater);
+  totalPlasticKg = round4(totalPlasticKg);
+
   const eq = calculateEquivalences({
-    totalKg,
-    totalPlastica,
+    kgPlastica: totalPlasticKg,
     co2Kg: totalCo2,
     waterLiters: totalWater
   });
@@ -5427,6 +5438,7 @@ function computeSummaryStats(cleanups) {
     totalWater,
     totalPieces,
     totalPlastica,
+    totalPlasticKg,
     totalMozziconi,
     totalAiCalls,
     participantCount: participants.size,
@@ -5454,85 +5466,61 @@ function updateHeroTrio({
   co2SubEl,
   stats,
   recordCount,
-  isCommunity = false,
-  participantCount = 1
+  isCommunity = false
 }) {
-  const net = calculateNetImpact({
-    co2Kg: stats.totalCo2,
-    waterLiters: stats.totalWater,
-    aiCalls: stats.totalAiCalls
-  });
-  const netCo2 = net.netCo2Kg;
+  // Nessuna sottrazione del costo IA dai totali e nessun malus indifferenziato
+  const avoidedCo2 = Math.max(0, Number(stats.totalCo2) || 0);
+  const protectedWater = Math.max(0, Number(stats.totalWater) || 0);
 
   // Centro statico: peso e pezzi
   kgEl.textContent = formatKg(stats.totalKg);
   const runWord = recordCount === 1 ? 'uscita' : 'uscite';
   countEl.textContent = `${formatInt(stats.totalPieces)} pz · ${recordCount} ${runWord}`;
 
-  // Sinistra: Acqua protetta con onda fluida sempre visibile (max 82% così la cresta resta sempre in moto)
+  // Sinistra: Acqua grigia protetta con onda fluida sempre visibile
   const target = getCompensationTarget();
   const communityGoals = isCommunity ? getCommunityMediumGoals() : null;
   const goal = isCommunity ? communityGoals.waterLiters : target.waterLiters;
-  const waterPct = stats.totalWater > 0
-    ? Math.min(84, Math.max(20, Math.round((stats.totalWater / goal) * 84)))
+  const waterPct = protectedWater > 0
+    ? Math.min(84, Math.max(20, Math.round((protectedWater / Math.max(1, goal)) * 84)))
     : 12;
   if (waterFillEl) {
     waterFillEl.style.setProperty('--water-pct', `${waterPct}%`);
   }
-  waterEl.textContent = `~${formatLiters(stats.totalWater)}`;
-  waterSubEl.textContent =
-    stats.eq.bathtubsEquivalent >= 2
-      ? `${formatInt(stats.eq.bathtubsEquivalent)} vasche`
-      : `${formatInt(stats.eq.showersEquivalent)} docce`;
+  waterEl.textContent = `~${formatLiters(protectedWater)}`;
+  const heroWaterWord = stats.eq.waterUnitCount === 1 ? stats.eq.waterUnitSingular : stats.eq.waterUnitLabel;
+  waterSubEl.textContent = `${formatInt(stats.eq.waterUnitCount)} ${heroWaterWord}`;
 
-  // Destra: Albero CO2e dinamico (nessun '+' quando evitata; '−' solo se emessa)
-  const isNeg = netCo2 < 0;
-  const treeGoal = isCommunity
-    ? communityGoals.co2Kg
-    : target.co2Kg;
-  const treeRatio = isNeg ? 0 : Math.max(0, Math.min(1, netCo2 / Math.max(1, treeGoal)));
+  // Destra: Albero CO2e dinamico (sempre >= 0, mai sottratto il costo IA)
+  const treeGoal = isCommunity ? communityGoals.co2Kg : target.co2Kg;
+  const treeRatio = Math.max(0, Math.min(1, avoidedCo2 / Math.max(1, treeGoal)));
   const treeGrowth = (0.76 + treeRatio * 0.34).toFixed(3);
   if (co2CardEl) {
-    co2CardEl.dataset.co2State = isNeg ? 'negative' : 'positive';
+    co2CardEl.dataset.co2State = 'positive';
     co2CardEl.style.setProperty('--tree-growth', treeGrowth);
   }
   if (co2LabelEl) {
-    co2LabelEl.textContent = isNeg ? 'CO₂e emessa' : 'CO₂e evitata';
+    co2LabelEl.textContent = 'CO₂e evitata';
   }
-  co2El.textContent = formatCo2Delta(netCo2, { unit: 'kg' });
-  co2SubEl.textContent = isNeg
-    ? 'malus netto'
-    : `${formatInt(stats.eq.carKmAvoided)} km auto`;
+  co2El.textContent = formatCo2Delta(avoidedCo2, { unit: 'kg' });
+  co2SubEl.textContent = `${formatInt(stats.eq.carKmAvoided)} km auto`;
 }
 
 function getCommunityRegisteredCount() {
-  const allUsers = new Set();
-  for (const c of state.cleanups) {
-    if (c.nome) allUsers.add(c.nome.trim().toLowerCase());
-  }
-  for (const r of state.reports) {
-    if (r.utente) allUsers.add(r.utente.trim().toLowerCase());
-  }
-  if (state.auth?.nome) {
-    allUsers.add(state.auth.nome.trim().toLowerCase());
-  }
-  return Math.max(1, allUsers.size);
+  return computeCommunityMemberCount({
+    cleanups: state.cleanups,
+    reports: state.reports,
+    currentUserName: state.auth?.nome || ''
+  });
 }
 
 function getCommunityMediumGoals() {
-  const memberCount = getCommunityRegisteredCount();
-  const fallbackMedium = DIFFICULTY_META.medium.fallbackCo2;
-  const myMedium = getCompensationTarget('medium');
-  const myShare = state.auth?.nome && myMedium.hasProfile ? myMedium.co2Kg : fallbackMedium;
-  const co2Kg = Math.max(fallbackMedium, Math.round(myShare + (memberCount - 1) * fallbackMedium));
-  const waterLiters = roundReadableLiters(co2Kg * 75);
-  return { memberCount, co2Kg, waterLiters };
-}
-
-function getCommunityScaleParticipants(stats) {
-  const inPeriod = Number(stats?.participantCount) || 0;
-  if (inPeriod > 0) return inPeriod;
-  return getCommunityRegisteredCount();
+  return computeCommunityGoals({
+    myFootprintProfile: state.footprintProfile,
+    cleanups: state.cleanups,
+    reports: state.reports,
+    currentUserName: state.auth?.nome || ''
+  });
 }
 
 /* ==========================================================================
@@ -5648,7 +5636,7 @@ function renderVisualEquivalences(stats) {
 
   if (tab === 'bottles') {
     const count = Math.max(0, Math.round(stats.eq.bottlesEquivalent || 0));
-    els.equivHeadlineStat.textContent = `${formatInt(count)} bottiglie`;
+    els.equivHeadlineStat.textContent = `${formatInt(count)} ${count === 1 ? 'bottiglia' : 'bottiglie'}`;
     const slots = 24;
     const scale = count > slots ? pickNiceScale(count / slots) : 1;
     const filled = count === 0 ? 0 : Math.min(slots, Math.max(1, Math.round(count / scale)));
@@ -5658,10 +5646,10 @@ function renderVisualEquivalences(stats) {
       return `<span class="${cls}"${delay}>${SVG_BOTTLE_ICON}</span>`;
     }).join('');
     const scaleNote = scale > 1
-      ? `Scala: 1 bottiglia = ${formatInt(scale)} bottiglie PET da 0,5 L`
-      : 'Ogni icona rappresenta 1 bottiglia PET da 0,5 L';
+      ? `Scala: 1 icona = ${formatInt(scale)} bottiglie PET (~20 g · solo da kg plastica)`
+      : 'Ogni icona vale 1 bottiglia PET da ~20 g (calcolata solo sui kg di plastica)';
     stage.innerHTML = `
-      <p class="equiv-headline">Pari a <strong class="tnum nowrap">${formatInt(count)} bottiglie PET</strong> (<span class="nowrap">0,5 L</span>) tolte dalla natura.</p>
+      <p class="equiv-headline"><strong class="tnum nowrap">${formatInt(count)}</strong> equivalenti in bottiglie PET da <span class="nowrap">~20 g</span> (${formatKg(stats.totalPlasticKg || 0)} di plastica).</p>
       <div class="equiv-icon-grid" aria-hidden="true">${cells}</div>
       <p class="equiv-scale-note tnum">${scaleNote}</p>
     `;
@@ -5669,15 +5657,13 @@ function renderVisualEquivalences(stats) {
   }
 
   if (tab === 'water') {
-    const liters = Math.max(0, Math.round(stats.totalWater || 0));
-    const tubs = Math.max(0, Math.round(stats.eq.bathtubsEquivalent || 0));
-    const showers = Math.max(0, Math.round(stats.eq.showersEquivalent || 0));
+    const liters = Math.max(0, Number(stats.totalWater) || 0);
+    const unitCount = Math.max(0, Math.round(stats.eq.waterUnitCount || 0));
+    const unitLabel = stats.eq.waterUnitLabel || 'docce';
+    const unitSingular = stats.eq.waterUnitSingular || 'doccia';
+    const unitWord = unitCount === 1 ? unitSingular : unitLabel;
     els.equivHeadlineStat.textContent = `~${formatWaterDisplay(liters)}`;
     const slots = 12;
-    const useTubs = tubs >= 2;
-    const unitCount = useTubs ? tubs : showers;
-    const unitLabel = useTubs ? 'vasche' : 'docce';
-    const unitSingular = useTubs ? 'vasca' : 'doccia';
     const scale = unitCount > slots ? pickNiceScale(unitCount / slots) : 1;
     const filled = liters === 0 ? 0 : Math.min(slots, Math.max(1, Math.round(unitCount / scale)));
     const cells = Array.from({ length: slots }, (_, i) => {
@@ -5686,19 +5672,19 @@ function renderVisualEquivalences(stats) {
       return `<span class="${cls}"${delay}>${SVG_DROP_ICON}</span>`;
     }).join('');
     const scaleNote = scale > 1
-      ? `Scala: 1 goccia = ${formatInt(scale)} ${unitLabel}`
-      : `Ogni goccia vale circa 1 ${unitSingular}`;
+      ? `Scala: 1 goccia = ${formatInt(scale)} ${unitLabel} (volume equivalente)`
+      : `Ogni goccia rappresenta circa 1 ${unitSingular} (volume equivalente)`;
     stage.innerHTML = `
-      <p class="equiv-headline"><strong class="tnum nowrap">~${formatWaterDisplay(liters)}</strong> d’acqua protetti · <span class="tnum nowrap">≈ ${formatInt(unitCount)} ${unitLabel}</span>.</p>
+      <p class="equiv-headline"><strong class="tnum nowrap">~${formatWaterDisplay(liters)}</strong> di acqua grigia protetta · volume equivalente a <span class="tnum nowrap">≈ ${formatInt(unitCount)} ${unitWord}</span>.</p>
       <div class="equiv-icon-grid equiv-icon-grid--drops" aria-hidden="true">${cells}</div>
       <p class="equiv-scale-note tnum">${scaleNote}</p>
     `;
     return;
   }
 
-  // tab === 'car' — unico viaggio progressivo a tappe cumulative da Milano
-  const net = calculateNetImpact({ co2Kg: stats.totalCo2, waterLiters: stats.totalWater, aiCalls: stats.totalAiCalls });
-  const km = net.netCo2Kg > 0 ? Math.max(0, Math.round(stats.eq.carKmAvoided || 0)) : 0;
+  // tab === 'car' — unico viaggio progressivo a tappe cumulative da Milano (calcolato su stats.totalCo2 / 0.17)
+  const avoidedCo2 = Math.max(0, Number(stats.totalCo2) || 0);
+  const km = Math.max(0, Math.round(stats.eq.carKmAvoided || 0));
   els.equivHeadlineStat.textContent = `${formatInt(km)} km`;
   const journey = getProgressiveJourney(km);
   const ratio = journey.progressRatio;
@@ -5717,7 +5703,7 @@ function renderVisualEquivalences(stats) {
   }).join('');
 
   stage.innerHTML = `
-    <p class="equiv-headline">Come evitare <strong class="tnum nowrap">${formatInt(km)} km</strong> in auto (<span class="tnum nowrap">${formatCo2Delta(net.netCo2Kg)}</span>).</p>
+    <p class="equiv-headline">Come evitare <strong class="tnum nowrap">${formatInt(km)} km</strong> in auto (<span class="tnum nowrap">${formatCo2Delta(avoidedCo2)}</span> · 0,17 kg/km).</p>
     <div class="equiv-route">
       <svg class="equiv-route-svg" viewBox="0 0 320 124" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Viaggio progressivo: ${ariaStops}">
         <defs>
@@ -6107,42 +6093,41 @@ function renderRiverProgress(containerEl, rawPct, { idPrefix = 'fp', tone = 'tea
   }
 }
 
-function setLinearProgressBar(barEl, rawPct) {
+function setLinearProgressBar(barEl, rawPct, { minVisualPct = 0 } = {}) {
   if (!barEl) return;
-  const clamped = Math.max(0, Math.min(100, Number(rawPct) || 0));
-  barEl.setAttribute('aria-valuenow', String(Math.round(clamped)));
+  const numPct = Number.isFinite(Number(rawPct)) ? Math.max(0, Number(rawPct)) : 0;
+  const ariaVal = Math.min(100, Math.round(numPct));
+  const visualPct = Math.max(minVisualPct, Math.min(100, numPct));
+  barEl.setAttribute('aria-valuenow', String(ariaVal));
   const fill = barEl.querySelector('.linear-progress__fill');
   if (fill) {
-    fill.style.width = `${clamped.toFixed(1)}%`;
+    fill.style.width = `${visualPct.toFixed(1)}%`;
   }
 }
 
 function renderCommunityGoalsCard(stats) {
   const { memberCount, co2Kg: groupCo2Goal, waterLiters: groupWaterGoal } = getCommunityMediumGoals();
-  const netCo2 = calculateNetImpact({
-    co2Kg: stats.totalCo2,
-    waterLiters: stats.totalWater,
-    aiCalls: stats.totalAiCalls
-  }).netCo2Kg;
+  const avoidedCo2 = Math.max(0, Number(stats.totalCo2) || 0);
+  const protectedWater = Math.max(0, Number(stats.totalWater) || 0);
 
-  const co2RawPct = (Math.max(0, netCo2) / Math.max(1, groupCo2Goal)) * 100;
-  const co2Clamped = Math.max(0, Math.min(100, Math.round(co2RawPct)));
+  const co2RawPct = (avoidedCo2 / Math.max(1, groupCo2Goal)) * 100;
+  const co2LabelPct = Math.max(0, Math.round(co2RawPct));
 
-  const waterRawPct = (stats.totalWater / Math.max(1, groupWaterGoal)) * 100;
-  const waterClamped = Math.max(0, Math.min(100, Math.round(waterRawPct)));
+  const waterRawPct = (protectedWater / Math.max(1, groupWaterGoal)) * 100;
+  const waterLabelPct = Math.max(0, Math.round(waterRawPct));
 
   const membersWord = memberCount === 1 ? 'iscritto' : 'iscritti';
   els.communityGoalsScaleBadge.textContent = `${memberCount} ${membersWord}`;
 
-  els.communityGoalKgPct.textContent = `${co2RawPct >= 100 ? Math.round(co2RawPct) : co2Clamped}%`;
-  setLinearProgressBar(els.communityGoalKgBar, co2RawPct);
+  els.communityGoalKgPct.textContent = `${co2LabelPct}%`;
+  setLinearProgressBar(els.communityGoalKgBar, co2RawPct, { minVisualPct: 7 });
   els.communityGoalKgSub.textContent =
-    `${formatCo2Delta(netCo2, { smart: true })} · Obiettivo Community: somma modalità Medium di ${memberCount} ${membersWord} (${formatTonnesOrKgCo2(groupCo2Goal)})`;
+    `${formatCo2Delta(avoidedCo2, { smart: true })} · Obiettivo Community (${memberCount} ${membersWord}): ${formatTonnesOrKgCo2(groupCo2Goal)}`;
 
-  els.communityGoalWaterPct.textContent = `${waterRawPct >= 100 ? Math.round(waterRawPct) : waterClamped}%`;
-  setLinearProgressBar(els.communityGoalWaterBar, waterRawPct);
+  els.communityGoalWaterPct.textContent = `${waterLabelPct}%`;
+  setLinearProgressBar(els.communityGoalWaterBar, waterRawPct, { minVisualPct: 7 });
   els.communityGoalWaterSub.textContent =
-    `~${formatWaterDisplay(stats.totalWater)} protetti · Obiettivo Community: ~${formatWaterDisplay(groupWaterGoal)} (somma modalità Medium di ${memberCount} ${membersWord})`;
+    `~${formatWaterDisplay(protectedWater)} protetti · Obiettivo Community (${memberCount} ${membersWord}): ~${formatWaterDisplay(groupWaterGoal)}`;
 
   const goalPeriodKey = state.impactTimeFilter === 'year'
     ? `year-${state.impactSelectedYear}`
@@ -6169,7 +6154,6 @@ function renderImpactView() {
 
   const records = isCommunity ? getFilteredCommunityCleanups() : getFilteredPersonalCleanups();
   const stats = computeSummaryStats(records);
-  const participantCount = isCommunity ? getCommunityScaleParticipants(stats) : 1;
 
   updateHeroTrio({
     waterFillEl: els.impactWaterFill,
@@ -6183,8 +6167,7 @@ function renderImpactView() {
     co2SubEl: els.impactKpiCo2Sub,
     stats,
     recordCount: records.length,
-    isCommunity,
-    participantCount
+    isCommunity
   });
 
   if (els.personalDirectCreditNote) {
@@ -6208,14 +6191,12 @@ function renderImpactView() {
 
   renderVisualEquivalences(stats);
 
-  renderNetBalancePanel({
-    co2Kg: stats.totalCo2,
-    waterLiters: stats.totalWater,
+  renderAiInfoPanel({
     aiCalls: stats.totalAiCalls,
-    avoidedEl: els.impactBalAvoided,
+    waterEl: els.impactBalAvoided,
     aiLabelEl: els.impactBalAiLabel,
     aiCostEl: els.impactBalAiCost,
-    netEl: els.impactBalNet,
+    carEl: els.impactBalNet,
     badgeEl: els.impactAiCallsBadge
   });
 
@@ -6289,7 +6270,7 @@ function showCleanupMapDetail(detailEl, c, { privacyMode = false } = {}) {
   const meta = document.createElement('p');
   meta.className = 'map-detail-card__meta';
   const modeSuffix = c.modalita === 'Sacchi' || c.modalita === 'Mista' ? ` · ${c.modalita}` : '';
-  meta.textContent = `${c.nome} · ${c.ambiente}${modeSuffix} · ${formatDateTime(c.timestamp)}`;
+  meta.textContent = `${c.nome}${modeSuffix} · ${formatDateTime(c.timestamp)}`;
   info.append(title, meta);
 
   const closeBtn = document.createElement('button');
@@ -6311,9 +6292,10 @@ function showCleanupMapDetail(detailEl, c, { privacyMode = false } = {}) {
   };
   addChip(formatKg(c.peso_kg));
   addChip(`~${formatLiters(c.acqua_litri)} acqua`, 'mini-chip--water');
-  addChip(formatCo2Delta(c.co2_kg), `mini-chip--co2 ${c.co2_kg < 0 ? 'is-negative' : ''}`.trim());
+  addChip(formatCo2Delta(c.co2_kg), 'mini-chip--co2');
   if (c.plastica) addChip(`Plastica ${c.plastica}`);
-  if (c.metallo) addChip(`Metallo ${c.metallo}`);
+  if (c.alluminio) addChip(`Alluminio ${c.alluminio}`);
+  if (c.altro_metallo) addChip(`Altro metallo ${c.altro_metallo}`);
   if (c.vetro) addChip(`Vetro ${c.vetro}`);
   if (c.mozziconi) addChip(`Mozziconi ${c.mozziconi}`);
   if (c.indifferenziato) addChip(`Indiff. ${c.indifferenziato}`);
@@ -7015,7 +6997,7 @@ function renderHistoryInto({
       meta.className = 'history-item__meta';
       meta.textContent = privacyMode
         ? `${c.nome} · ${formatDateTime(c.timestamp)}`
-        : `${c.ambiente} · ${formatDateTime(c.timestamp)}`;
+        : `${formatDateTime(c.timestamp)}`;
 
       const chev = document.createElement('span');
       chev.className = 'history-item__chevron';
@@ -7040,7 +7022,6 @@ function renderHistoryInto({
         chips.append(span);
       };
 
-      addChip(c.ambiente);
       const meLowerItem = (state.auth?.nome || '').trim().toLowerCase();
       const isSharedItem = !privacyMode && isCleanupSharedCreditForMe(c, meLowerItem);
       const canModifyItem = allowActions && isCleanupOwnedByMe(c, meLowerItem);
@@ -7050,7 +7031,8 @@ function renderHistoryInto({
       if (c.modalita === 'Sacchi' || c.modalita === 'Mista') addChip(c.modalita);
       addChip(`~${formatLiters(c.acqua_litri)} acqua`, 'mini-chip--water');
       if (c.plastica) addChip(`Plastica ${c.plastica}`);
-      if (c.metallo) addChip(`Metallo ${c.metallo}`);
+      if (c.alluminio) addChip(`Alluminio ${c.alluminio}`);
+      if (c.altro_metallo) addChip(`Altro metallo ${c.altro_metallo}`);
       if (c.vetro) addChip(`Vetro ${c.vetro}`);
       if (c.mozziconi) addChip(`Mozziconi ${c.mozziconi}`);
       if (c.indifferenziato) addChip(`Indiff. ${c.indifferenziato}`);
@@ -7117,30 +7099,33 @@ function renderHistoryInto({
    La mia impronta annuale (Privata — Card Personale + Dialog Ibrido + IA)
    ========================================================================== */
 
-function getPersonalNetCo2KgForYear(year = getCurrentCalendarYear()) {
+function getPersonalYearTotals(year = getCurrentCalendarYear()) {
   const targetYear = Number.isInteger(year) ? year : getCurrentCalendarYear();
   const yearMine = filterRecordsByPeriod(getPersonalCleanups(), 'year', targetYear);
   const stats = computeSummaryStats(yearMine);
-  const footprintAiCalls = targetYear === getCurrentCalendarYear() ? (state.footprintProfile?.chiamateIA || 0) : 0;
-  const totalAiCalls = stats.totalAiCalls + footprintAiCalls;
-  const net = calculateNetImpact({
-    co2Kg: stats.totalCo2,
-    waterLiters: stats.totalWater,
-    aiCalls: totalAiCalls
-  });
   return {
     yearCount: yearMine.length,
-    avoidedCo2Kg: stats.totalCo2,
-    netCo2Kg: Math.max(0, net.netCo2Kg),
-    footprintAiCalls
+    avoidedCo2Kg: Math.max(0, stats.totalCo2),
+    protectedWaterL: Math.max(0, stats.totalWater)
   };
 }
 
 function renderFootprintBreakdown(profileObj) {
+  const rawBase = Array.isArray(profileObj?.vociBase) ? [...profileObj.vociBase] : [];
+  if (rawBase.length > 0 && !rawBase.some((v) => /beni,\s*servizi|infrastrutture/i.test(String(v?.nome || '')))) {
+    rawBase.push({
+      nome: 'Beni, servizi e infrastrutture',
+      co2KgAnno: IMPACT_CONFIG.ANNUAL_FOOTPRINT.fixedGoodsServicesKgCo2Year,
+      notaBreve: 'Stima media annua di consumi, beni e servizi pubblici'
+    });
+  }
+  const extraItems = [
+    ...(profileObj?.vociGeneraliExtra || []),
+    ...(profileObj?.vociCompensabili || [])
+  ];
   const groups = [
-    { title: 'Fondamentali annuali', items: profileObj?.vociBase || [] },
-    { title: 'Altre voci generali', items: profileObj?.vociGeneraliExtra || [] },
-    { title: 'Quota compensabile (hobby & extra)', items: profileObj?.vociCompensabili || [] }
+    { title: 'Fondamentali annuali (incl. beni e servizi)', items: rawBase },
+    { title: 'Altre voci e abitudini extra', items: extraItems }
   ].filter((g) => g.items.length > 0);
 
   if (groups.length === 0) {
@@ -7191,41 +7176,75 @@ function renderFootprintBreakdown(profileObj) {
 
 function renderPersonalFootprintCard() {
   const fp = state.footprintProfile;
-  if (!fp || !fp.profilo) {
-    els.footprintEmptyState.hidden = false;
-    els.footprintFilledState.hidden = true;
-    renderFootprintSpeciesBadge(0);
-    return;
+  const resolved = resolveAnnualFootprints(fp);
+  const hasProfile = resolved.hasProfile && Boolean(fp?.profilo);
+
+  els.footprintEmptyState.hidden = hasProfile;
+  els.footprintFilledState.hidden = !hasProfile;
+  if (els.footprintDetailsWrap) {
+    els.footprintDetailsWrap.hidden = !hasProfile;
   }
 
-  els.footprintEmptyState.hidden = true;
-  els.footprintFilledState.hidden = false;
-
-  const totalKg = fp.totaleCO2eKgAnno || 0;
   const currentYear = getCurrentCalendarYear();
   const displayYear = state.impactTimeFilter === 'year' ? state.impactSelectedYear : currentYear;
-  const yearStats = getPersonalNetCo2KgForYear(displayYear);
+  const yearStats = getPersonalYearTotals(displayYear);
 
   const target = getCompensationTarget();
-  const targetKg = Math.max(1, target.co2Kg);
+  const targetWaterL = Math.max(1, target.waterLiters);
+  const targetCo2Kg = Math.max(1, target.co2Kg);
 
-  els.footprintTotalVal.textContent = `~${formatTonnesOrKgCo2(totalKg)} / anno`;
+  // Due tracce indipendenti:
+  // 1) Fiume -> Acqua grigia protetta
+  const waterRawPct = (yearStats.protectedWaterL / targetWaterL) * 100;
+  const waterLabelPct = Math.max(0, Math.round(waterRawPct));
+
+  // 2) Indicatore separato -> CO2e evitata
+  const co2RawPct = (yearStats.avoidedCo2Kg / targetCo2Kg) * 100;
+  const co2LabelPct = Math.max(0, Math.round(co2RawPct));
+
+  renderFootprintSpeciesBadge(Math.min(100, Math.max(waterLabelPct, co2LabelPct)));
+
+  els.footprintProgressLabel.textContent = `Acqua grigia · ${target.label} (${displayYear})`;
+  els.footprintProgressPct.textContent = `${waterLabelPct}%`;
+  if (els.footprintWaterTargetSub) {
+    els.footprintWaterTargetSub.textContent = `~${formatWaterDisplay(yearStats.protectedWaterL)} su ~${formatWaterDisplay(targetWaterL)}`;
+  }
+  renderRiverProgress(els.footprintProgressBar, waterRawPct, { idPrefix: 'fp', tone: 'water' });
+
+  if (els.footprintCo2ProgressLabel) {
+    els.footprintCo2ProgressLabel.textContent = `CO₂e evitata · ${target.label} (${displayYear})`;
+  }
+  if (els.footprintCo2ProgressPct) {
+    els.footprintCo2ProgressPct.textContent = `${co2LabelPct}%`;
+  }
+  if (els.footprintCo2TargetSub) {
+    els.footprintCo2TargetSub.textContent = `${formatCo2Smart(yearStats.avoidedCo2Kg)} su ${formatTonnesOrKgCo2(targetCo2Kg)}`;
+  }
+  setLinearProgressBar(els.footprintCo2ProgressBar, co2RawPct, { minVisualPct: 7 });
+
+  if (els.footprintHardcoreNote) {
+    els.footprintHardcoreNote.hidden = target.key !== 'hardcore';
+  }
+
+  if (waterRawPct >= 100) {
+    triggerGoalCelebrationOnce(`personal-water-${target.key}-${displayYear}`, els.personalFootprintCard);
+  }
+  if (co2RawPct >= 100) {
+    triggerGoalCelebrationOnce(`personal-co2-${target.key}-${displayYear}`, els.personalFootprintCard);
+  }
+
+  if (!hasProfile) return;
+
+  els.footprintTotalVal.textContent = `~${formatTonnesOrKgCo2(resolved.totalCo2Kg)} / anno`;
+  if (els.footprintTotalSub) {
+    els.footprintTotalSub.textContent = `Include +${formatInt(IMPACT_CONFIG.ANNUAL_FOOTPRINT.fixedGoodsServicesKgCo2Year)} kg beni e servizi`;
+  }
   if (els.footprintCompLabel) {
-    els.footprintCompLabel.textContent = `Obiettivo ${target.label}`;
+    els.footprintCompLabel.textContent = 'Impronta idrica grigia';
   }
-  els.footprintCompVal.textContent = `${formatTonnesOrKgCo2(targetKg)} / anno`;
+  els.footprintCompVal.textContent = `~${formatLiters(resolved.totalWaterL)} / anno`;
   if (els.footprintCompSub) {
-    els.footprintCompSub.textContent = target.shortSub;
-  }
-
-  const rawPct = (yearStats.netCo2Kg / targetKg) * 100;
-  const clampedPct = Math.max(0, Math.min(100, Math.round(rawPct)));
-  renderFootprintSpeciesBadge(clampedPct);
-  els.footprintProgressLabel.textContent = `Compensazione ${target.label} · ${displayYear}`;
-  els.footprintProgressPct.textContent = `${rawPct >= 100 ? Math.round(rawPct) : clampedPct}%`;
-  renderRiverProgress(els.footprintProgressBar, rawPct, { idPrefix: 'fp', tone: 'teal' });
-  if (rawPct >= 100) {
-    triggerGoalCelebrationOnce(`personal-footprint-${target.key}-${displayYear}`, els.personalFootprintCard);
+    els.footprintCompSub.textContent = 'Indice convenzionale';
   }
 
   const aiFootprint = calculateAiFootprint(fp.chiamateIA || 0);
@@ -7234,7 +7253,7 @@ function renderPersonalFootprintCard() {
     metaParts.push(`Aggiornata il ${formatDateTime(fp.dataAggiornamento)}`);
   }
   if (fp.chiamateIA > 0) {
-    metaParts.push(`IA impronta: ${fp.chiamateIA} ${fp.chiamateIA === 1 ? 'chiamata' : 'chiamate'} (+${formatCo2Grams(aiFootprint.co2Grams)} · −${formatWaterMl(aiFootprint.waterMl)})`);
+    metaParts.push(`IA impronta (informativa): ${fp.chiamateIA} ${fp.chiamateIA === 1 ? 'chiamata' : 'chiamate'} (${formatCo2Grams(aiFootprint.co2Grams)} · ${formatWaterMl(aiFootprint.waterMl)})`);
   }
   if (fp.profilo.riepilogoModifiche) {
     metaParts.push(fp.profilo.riepilogoModifiche);
@@ -7269,7 +7288,7 @@ function updateFootprintBasePreview() {
 
   const base = calculateBaseFootprint(answers);
   els.footprintBasePreview.textContent =
-    `Stima fondamentali: ~${formatTonnesOrKgCo2(base.totaleBaseKgAnno)} / anno`;
+    `Fondamentali: ~${formatTonnesOrKgCo2(base.totaleBaseKgAnno)}/anno (incl. +${formatInt(IMPACT_CONFIG.ANNUAL_FOOTPRINT.fixedGoodsServicesKgCo2Year)} kg beni/servizi) · ~${formatLiters(base.totaleAcquaGrigiaLAnno)}/anno acqua grigia`;
   return base;
 }
 
@@ -7307,9 +7326,9 @@ function setFootprintDialogTab(tab) {
   els.panelFootprintFull.hidden = effectiveTab !== 'full';
 
   if (hasProfile) {
-    const fp = state.footprintProfile;
+    const resolved = resolveAnnualFootprints(state.footprintProfile);
     els.footprintNoteRecap.textContent =
-      `Profilo attuale: ~${formatTonnesOrKgCo2(fp.totaleCO2eKgAnno)} / anno · Quota hobby & extra: ${formatInt(fp.quotaCompensabileKgAnno)} kg/anno`;
+      `Profilo attuale: ~${formatTonnesOrKgCo2(resolved.totalCo2Kg)} / anno · Impronta idrica grigia: ~${formatLiters(resolved.totalWaterL)} / anno`;
   }
 }
 
@@ -7675,15 +7694,9 @@ function syncQuickAddUI({ bumpedKey = null } = {}) {
     });
   }
 
-  if (els.quickAddEnv) {
-    els.quickAddEnv.querySelectorAll('[data-quick-env]').forEach((btn) => {
-      btn.setAttribute('aria-pressed', String(btn.dataset.quickEnv === state.quickAddEnv));
-    });
-  }
-
   const total = getQuickAddTotalCount();
   if (els.btnQuickAddSave) {
-    els.btnQuickAddSave.disabled = !(total > 0 && state.quickAddEnv);
+    els.btnQuickAddSave.disabled = !(total > 0);
     els.btnQuickAddSave.textContent = total > 0 ? `Salva (${total})` : 'Salva';
   }
 }
@@ -7740,54 +7753,35 @@ function closeQuickAddSheet() {
 
 function handleQuickAddSave() {
   if (!state.auth) return;
-  const entries = Object.keys(QUICK_ADD_PRESETS)
-    .map((key) => [key, Math.max(0, Math.min(99, Math.round(Number(state.quickAddCounts[key]) || 0)))])
-    .filter(([, qty]) => qty >= 1);
+  const qa = calculateQuickAdd(state.quickAddCounts);
+  if (qa.entries.length === 0) return;
 
-  if (entries.length === 0) return;
-
-  const envLabel = normalizeQuickAddEnv(state.quickAddEnv);
-  const backendAmbiente = envLabel;
-  const counts = {
-    plastica: 0,
-    metallo: 0,
-    vetro: 0,
-    mozziconi: 0,
-    indifferenziato: 0
-  };
-  let rawKg = 0;
-  for (const [key, qty] of entries) {
-    const preset = QUICK_ADD_PRESETS[key];
-    counts[preset.field] += qty;
-    rawKg += preset.unitKg * qty;
-  }
-
-  const pesoKg = Math.max(0.01, Math.round(rawKg * 100) / 100);
-  const impact = calculateImpact({
-    peso_kg: pesoKg,
-    ...counts
-  });
-
-  const noteItems = entries.map(([key, qty]) => `${qty}× ${QUICK_ADD_PRESETS[key].label}`).join(', ');
-  const toastItems = entries.map(([key, qty]) => `+${qty} ${QUICK_ADD_PRESETS[key].label}`).join(', ');
+  const noteItems = qa.entries.map((e) => `${e.qty}× ${e.label}`).join(', ');
+  const toastItems = qa.entries.map((e) => `+${e.qty} ${e.label}`).join(', ');
 
   const data = {
     dataOra: new Date().toISOString(),
     latitudine: null,
     longitudine: null,
-    luogo: `Aggiunta rapida (${envLabel})`,
-    ambiente: backendAmbiente,
-    pesoKg,
-    plasticaPz: counts.plastica,
-    metalloPz: counts.metallo,
-    vetroPz: counts.vetro,
-    mozziconiPz: counts.mozziconi,
-    indifferenziatoPz: counts.indifferenziato,
-    co2RisparmiataKg: impact.co2_kg,
-    acquaSalvataLitri: impact.acqua_litri,
+    luogo: 'Aggiunta rapida',
+    pesoKg: qa.peso_kg,
+    plasticaPz: qa.pieces.plastica,
+    alluminioPz: qa.pieces.alluminio,
+    altroMetalloPz: qa.pieces.altro_metallo,
+    vetroPz: qa.pieces.vetro,
+    mozziconiPz: qa.pieces.mozziconi,
+    indifferenziatoPz: qa.pieces.indifferenziato,
+    plasticaKg: qa.kgByCategory.plastica,
+    alluminioKg: qa.kgByCategory.alluminio,
+    altroMetalloKg: qa.kgByCategory.altro_metallo,
+    vetroKg: qa.kgByCategory.vetro,
+    mozziconiKg: qa.kgByCategory.mozziconi,
+    indifferenziatoKg: qa.kgByCategory.indifferenziato,
+    co2RisparmiataKg: qa.impact.co2_kg,
+    acquaSalvataLitri: qa.impact.acqua_litri,
     chiamateIA: 0,
-    modalita: 'Foto/Manuale',
-    note: `Aggiunta rapida: ${noteItems} (${envLabel})`
+    modalita: 'QuickAdd',
+    note: `Aggiunta rapida: ${noteItems}`
   };
 
   const tempId = `QA-${Date.now()}`;
@@ -7804,7 +7798,7 @@ function handleQuickAddSave() {
   closeQuickAddSheet();
   soundFx.playSaveCleanup();
   spawnTouchParticles(els.navBtnNew, 'emerald', 8);
-  showToast(`${toastItems} · ${envLabel}`, 'success');
+  showToast(toastItems, 'success');
 
   // Sincronizza subito in background con Google Sheets (senza bloccare l'UX)
   saveCleanup({
@@ -8259,7 +8253,7 @@ function bindEvents() {
     els.quickAddItems.querySelectorAll('[data-quick-item]').forEach((card) => {
       const key = card.dataset.quickItem;
       const incrementItem = () => {
-        if (!key || !QUICK_ADD_PRESETS[key]) return;
+        if (!key || !IMPACT_CONFIG.QUICK_ADD_ITEMS[key]) return;
         const curr = Math.max(0, Math.round(Number(state.quickAddCounts[key]) || 0));
         if (curr >= 99) return;
         state.quickAddCounts[key] = curr + 1;
@@ -8284,20 +8278,6 @@ function bindEvents() {
           syncQuickAddUI();
         });
       }
-    });
-  }
-  if (els.quickAddEnv) {
-    els.quickAddEnv.querySelectorAll('[data-quick-env]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        soundFx.playTick();
-        state.quickAddEnv = normalizeQuickAddEnv(btn.dataset.quickEnv);
-        try {
-          localStorage.setItem(STORAGE_QUICK_ENV_KEY, state.quickAddEnv);
-        } catch {
-          // ignore
-        }
-        syncQuickAddUI();
-      });
     });
   }
   if (els.btnQuickAddSave) {
